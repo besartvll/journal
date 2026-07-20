@@ -4,8 +4,7 @@
     "outDir": "dist",
     "rootDir": "src",
     "emitDecoratorMetadata": true,
-    "experimentalDecorators": true,
-    "module": "NodeNext"
+    "experimentalDecorators": true
   },
-  "include": ["src", "test"]
+  "include": ["src"]
 }

@@ -9,8 +9,7 @@ import {
   Mail,
   PenLine,
   Search,
-  Settings,
-  Users
+  Settings
 } from "lucide-react";
 
 const nav = [

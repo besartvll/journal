@@ -7,5 +7,6 @@ coverage
 .env.local
 *.log
 *.err
+*.tsbuildinfo
 uploads
 tmp

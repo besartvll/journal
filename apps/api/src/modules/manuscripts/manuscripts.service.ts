@@ -26,6 +26,31 @@ const enumToWorkflowLabel = (status: string) =>
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(" ");
 
+type RedactableManuscript = {
+  reviewerAssignments: unknown[];
+  communications: Array<{ recipientType: string } & Record<string, unknown>>;
+  decisions: Array<{
+    includedReviewerComments: unknown;
+    excludedConfidentialComments: boolean;
+    notes: unknown;
+  } & Record<string, unknown>>;
+  internalNotes: unknown;
+} & Record<string, unknown>;
+
+export function redactManuscriptForAuthor(manuscript: RedactableManuscript) {
+  return {
+    ...manuscript,
+    reviewerAssignments: [],
+    communications: manuscript.communications.filter((entry) => entry.recipientType === "Authors"),
+    decisions: manuscript.decisions.map((decision) => ({
+      ...decision,
+      includedReviewerComments: decision.excludedConfidentialComments ? null : decision.includedReviewerComments,
+      notes: null
+    })),
+    internalNotes: null
+  };
+}
+
 @Injectable()
 export class ManuscriptsService {
   constructor(
@@ -221,6 +246,9 @@ export class ManuscriptsService {
     const canReadAll = user.permissions.includes(PERMISSIONS.manuscriptsReadAll);
     if (!canReadAll && manuscript.createdById !== user.sub) {
       throw new BadRequestException("You do not have access to this manuscript");
+    }
+    if (!canReadAll) {
+      return redactManuscriptForAuthor(manuscript);
     }
     return manuscript;
   }

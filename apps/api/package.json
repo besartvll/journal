@@ -2,12 +2,12 @@
   "name": "@jms/api",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",
     "start": "node dist/main.js",
-    "lint": "eslint src test --ext .ts",
+    "lint": "eslint src test",
     "test": "jest",
     "test:e2e": "jest --config test/jest-e2e.json"
   },

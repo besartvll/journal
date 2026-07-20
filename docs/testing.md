@@ -1,23 +1,25 @@
-# Testing Guide
+# Testing
 
-Required suites:
+Verified in this phase:
 
-- Unit tests for shared workflow and validation rules.
-- API tests for auth, RBAC, manuscript access, communication logging, reminders.
-- Database constraint tests for corresponding author, author order, duplicate reviewer assignments.
-- Email-template rendering tests.
-- File-access tests for signed URLs and double-blind visibility.
-- Playwright end-to-end tests for submission, reviewer response, review submission, decision letter sending.
+- `npm run build`: PASS.
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS.
+- `npm test --workspaces --if-present`: PASS, 10 tests.
+- `npm run db:generate`: PASS.
 
-Implemented starter tests:
+Existing coverage:
 
-- `packages/shared/src/workflow.spec.ts`
-- `apps/api/test/security.spec.ts`
-- `apps/api/src/modules/review-schedule/review-schedule.service.spec.ts`
+- Shared workflow identifier and author-order validation tests.
+- Review schedule date/status tests.
+- Security regression for author-facing manuscript redaction.
 
-Run with:
+Required next suites:
 
-```bash
-npm test
-npm run test:e2e --workspace @jms/web
-```
+- Auth registration, verification, login, refresh rotation, logout, reset-token lifecycle.
+- Manuscript submission drafts, final lock, author validation, concurrent ID generation.
+- Reviewer invitation, accept/decline, assignment ownership, review submission.
+- Decision, revision, production, publication lifecycle.
+- File upload/access IDOR tests.
+- Reminder job deduplication and retry tests.
+- Browser e2e tests for the full manuscript lifecycle.

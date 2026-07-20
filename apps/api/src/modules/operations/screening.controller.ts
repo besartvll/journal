@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { IsArray, IsNumber, IsOptional, IsString, IsUUID } from "class-validator";
 import { PERMISSIONS } from "@jms/shared";
+import type { Prisma } from "@jms/database";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -51,7 +52,7 @@ export class ScreeningController {
         action: "screening.save",
         entityType: "EditorialScreening",
         entityId: dto.manuscriptId,
-        newValues: dto
+        newValues: dto as unknown as Prisma.InputJsonObject
       }
     });
   }

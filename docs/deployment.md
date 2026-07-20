@@ -1,29 +1,21 @@
-# Deployment Guide
+# Deployment
 
-## Production Checklist
+Current deployment assets:
 
-- Replace all secrets in `.env`.
-- Use managed PostgreSQL with backups and SSL.
+- `apps/api/Dockerfile`
+- `apps/web/Dockerfile`
+- `docker-compose.yml`
+- `.env.example`
+- Environment validation in `packages/config`
+
+Production checklist:
+
+- Use managed PostgreSQL with tested migrations and backups.
 - Use managed Redis or a persistent Redis deployment for BullMQ.
-- Use S3-compatible object storage with bucket policies disabled for public reads.
-- Configure SMTP credentials and verified sender domains.
-- Run Prisma migrations in CI/CD before starting API instances.
-- Run `manual-constraints.sql` as a follow-up migration for PostgreSQL partial indexes.
-- Serve the API behind TLS with strict CORS.
-- Serve the Next.js app behind TLS and configure `NEXT_PUBLIC_API_URL`.
-- Enable centralized structured log collection.
-- Create database-level protections for immutable audit logs and decision snapshots.
-
-## Local Docker
-
-```bash
-docker compose up --build
-```
-
-Services:
-
-- API: `http://localhost:4000`
-- Swagger: `http://localhost:4000/docs`
-- Web: `http://localhost:3000`
-- Mailpit: `http://localhost:8025`
-- MinIO console: `http://localhost:9001`
+- Use private S3-compatible storage with signed URLs only.
+- Use real SMTP credentials through secrets management.
+- Set strong `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `PASSWORD_PEPPER`.
+- Run `npm run db:generate`, migrations, seed/reference-data setup, `npm run lint`, `npm run typecheck`, `npm test --workspaces --if-present`, and `npm run build` in CI.
+- Serve API and web over HTTPS.
+- Restrict CORS to the production web origin.
+- Enable centralized structured logs and alerting for failed jobs/emails.

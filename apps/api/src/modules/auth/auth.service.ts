@@ -2,7 +2,6 @@ import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/
 import { JwtService } from "@nestjs/jwt";
 import * as argon2 from "argon2";
 import { nanoid } from "nanoid";
-import { PERMISSIONS } from "@jms/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { RegisterDto, ResetPasswordDto } from "./dto";

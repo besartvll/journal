@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Put } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { IsObject, IsString } from "class-validator";
 import { PERMISSIONS } from "@jms/shared";
+import type { Prisma } from "@jms/database";
 import { Permissions } from "../../common/permissions.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
 
@@ -10,7 +11,7 @@ class SettingDto {
   key!: string;
 
   @IsObject()
-  value!: Record<string, unknown>;
+  value!: Prisma.InputJsonValue;
 }
 
 @ApiBearerAuth()

@@ -46,4 +46,14 @@ The seed hash is intentionally marked for development replacement. Create real p
 
 ## Validation
 
-This workspace currently lacks `node`, `npm`, and `git` on PATH, so dependency installation and test/build execution could not be run here. The project includes Jest tests for workflow invariants and review schedule calculations, plus Docker and CI configuration for normal validation.
+The repaired toolchain has been verified with:
+
+```bash
+npm run db:generate
+npm run build
+npm run typecheck
+npm run lint
+npm test --workspaces --if-present
+```
+
+Current verified result: build, typecheck, lint, Prisma generation, and 10 Jest tests pass. Docker Compose, database migrations, seed execution, and full browser/API end-to-end lifecycle testing remain required before production use. See `docs/AUDIT_FINAL_REPORT.md` and `docs/AUDIT_REQUIREMENTS_MATRIX.md`.
