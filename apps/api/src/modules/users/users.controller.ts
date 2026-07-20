@@ -12,7 +12,7 @@ export class UsersController {
   constructor(private readonly users: UsersService) {}
 
   @Get()
-  @Permissions(PERMISSIONS.usersManage)
+  @Permissions(PERMISSIONS.usersView)
   list(@Query() query: PaginationDto) {
     return this.users.list(query);
   }

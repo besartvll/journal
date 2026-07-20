@@ -20,6 +20,7 @@ import { RemindersModule } from "./modules/reminders/reminders.module";
 import { DashboardModule } from "./modules/dashboard/dashboard.module";
 import { AuditModule } from "./modules/audit/audit.module";
 import { OperationsModule } from "./modules/operations/operations.module";
+import { RolesModule } from "./modules/roles/roles.module";
 import { RbacGuard } from "./common/rbac.guard";
 
 @Module({
@@ -47,6 +48,7 @@ import { RbacGuard } from "./common/rbac.guard";
     RemindersModule,
     DashboardModule,
     OperationsModule,
+    RolesModule,
   ],
   controllers: [HealthController],
   providers: [

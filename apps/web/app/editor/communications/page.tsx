@@ -1,10 +1,15 @@
 import { MailPlus } from "lucide-react";
 import { Button, StatusBadge } from "@jms/ui";
+import { PERMISSIONS } from "@jms/shared";
 import { AppShell, DataTable } from "../../../components/app-shell";
 
 export default function CommunicationsPage() {
   return (
-    <AppShell title="Communication log" crumb="Editor">
+    <AppShell
+      title="Communication log"
+      crumb="Editor"
+      requiredPermission={PERMISSIONS.communicationsView}
+    >
       <div className="mb-4 flex justify-end">
         <Button>
           <MailPlus size={16} /> Log external email

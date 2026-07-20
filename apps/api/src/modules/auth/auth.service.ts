@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
+import type { DefaultRole } from "@jms/shared";
 import * as argon2 from "argon2";
 import { nanoid } from "nanoid";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -124,7 +125,8 @@ export class AuthService {
     return this.issueTokens(user.id);
   }
 
-  async refresh(refreshToken: string) {
+  async refresh(refreshToken?: string) {
+    if (!refreshToken) throw new UnauthorizedException("Invalid session");
     const payload = await this.jwt.verifyAsync<{
       sub: string;
       sessionId: string;
@@ -148,7 +150,8 @@ export class AuthService {
     return this.issueTokens(payload.sub);
   }
 
-  async logout(refreshToken: string) {
+  async logout(refreshToken?: string) {
+    if (!refreshToken) return { ok: true };
     const payload = await this.jwt.verifyAsync<{ sessionId: string }>(
       refreshToken,
       {
@@ -160,6 +163,22 @@ export class AuthService {
       data: { revokedAt: new Date() },
     });
     return { ok: true };
+  }
+
+  async me(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      include: {
+        roles: {
+          include: {
+            role: {
+              include: { permissions: { include: { permission: true } } },
+            },
+          },
+        },
+      },
+    });
+    return this.serializeUser(user);
   }
 
   async forgotPassword(email: string) {
@@ -207,17 +226,15 @@ export class AuthService {
         },
       },
     });
-    const permissions = [
-      ...new Set(
-        user.roles.flatMap((entry) =>
-          entry.role.permissions.map((permission) => permission.permission.key),
-        ),
-      ),
-    ];
-    const roles = user.roles.map((entry) => entry.role.name);
+    const serialized = this.serializeUser(user);
     const sessionId = nanoid();
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, email: user.email, roles, permissions },
+      {
+        sub: user.id,
+        email: user.email,
+        roles: serialized.roles,
+        permissions: serialized.permissions,
+      },
       {
         secret: process.env.JWT_ACCESS_SECRET,
         expiresIn: process.env.JWT_ACCESS_TTL ?? "15m",
@@ -241,14 +258,95 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        roles,
-        permissions,
-      },
+      expiresIn: process.env.JWT_ACCESS_TTL ?? "15m",
+      redirectTo: serialized.redirectTo,
+      user: serialized,
     };
+  }
+
+  private serializeUser(user: {
+    id: string;
+    email: string;
+    fullName: string;
+    active: boolean;
+    emailVerifiedAt: Date | null;
+    roles: Array<{
+      journalId: string | null;
+      role: {
+        name: string;
+        permissions: Array<{ permission: { key: string } }>;
+      };
+    }>;
+  }) {
+    const roles = user.roles.map((entry) => entry.role.name as DefaultRole);
+    const permissions = [
+      ...new Set(
+        user.roles.flatMap((entry) =>
+          entry.role.permissions.map((permission) => permission.permission.key),
+        ),
+      ),
+    ];
+    const primaryRole = this.pickPrimaryRole(roles);
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      active: user.active,
+      emailVerified: Boolean(user.emailVerifiedAt),
+      roles,
+      primaryRole,
+      journalIds: [
+        ...new Set(
+          user.roles
+            .map((entry) => entry.journalId)
+            .filter((journalId): journalId is string => Boolean(journalId)),
+        ),
+      ],
+      permissions,
+      redirectTo: this.redirectForRole(primaryRole),
+    };
+  }
+
+  private pickPrimaryRole(roles: DefaultRole[]) {
+    const priority: DefaultRole[] = [
+      "System Administrator",
+      "Editor-in-Chief",
+      "Managing Editor",
+      "Handling Editor",
+      "Section Editor",
+      "Editorial Board Member",
+      "Reviewer",
+      "Author",
+      "Production Editor",
+      "Read-only Auditor",
+    ];
+    return priority.find((role) => roles.includes(role)) ?? null;
+  }
+
+  private redirectForRole(role: DefaultRole | null) {
+    switch (role) {
+      case "System Administrator":
+        return "/admin/dashboard";
+      case "Editor-in-Chief":
+      case "Managing Editor":
+        return "/editor/dashboard";
+      case "Handling Editor":
+        return "/handling-editor/dashboard";
+      case "Section Editor":
+        return "/section-editor/dashboard";
+      case "Editorial Board Member":
+        return "/editorial-board/dashboard";
+      case "Reviewer":
+        return "/reviewer/dashboard";
+      case "Author":
+        return "/author/dashboard";
+      case "Production Editor":
+        return "/production/dashboard";
+      case "Read-only Auditor":
+        return "/audit/dashboard";
+      default:
+        return "/access-pending";
+    }
   }
 
   private hashPassword(password: string) {

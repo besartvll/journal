@@ -33,7 +33,32 @@ export class UsersService {
         skip,
         take: query.pageSize,
         orderBy: { fullName: "asc" },
-        include: { roles: { include: { role: true } } },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          fullName: true,
+          institution: true,
+          country: true,
+          active: true,
+          emailVerifiedAt: true,
+          lastLoginAt: true,
+          createdAt: true,
+          updatedAt: true,
+          roles: {
+            select: {
+              journalId: true,
+              role: {
+                select: {
+                  id: true,
+                  name: true,
+                  systemRole: true,
+                },
+              },
+            },
+          },
+        },
       }),
       this.prisma.user.count({ where }),
     ]);

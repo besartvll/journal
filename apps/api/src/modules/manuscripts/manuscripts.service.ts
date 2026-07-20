@@ -23,6 +23,8 @@ const enumToWorkflowLabel = (status: string) =>
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(" ");
 
+const EMPTY_UUID = "00000000-0000-0000-0000-000000000000";
+
 type RedactableManuscript = {
   reviewerAssignments: unknown[];
   communications: Array<{ recipientType: string } & Record<string, unknown>>;
@@ -224,24 +226,53 @@ export class ManuscriptsService {
     const canReadAll = user.permissions.includes(
       PERMISSIONS.manuscriptsReadAll,
     );
+    const canReadOwn = user.permissions.includes(
+      PERMISSIONS.manuscriptsReadOwn,
+    );
+    const canReadAssigned = user.permissions.includes(
+      PERMISSIONS.manuscriptsReadAssigned,
+    );
+    const accessFilters = [];
+    if (canReadOwn) {
+      accessFilters.push(
+        { createdById: user.sub },
+        { authors: { some: { author: { userId: user.sub } } } },
+      );
+    }
+    if (canReadAssigned) {
+      accessFilters.push(
+        { editorAssignments: { some: { editorId: user.sub, active: true } } },
+        {
+          reviewerAssignments: {
+            some: { reviewer: { userId: user.sub }, active: true },
+          },
+        },
+      );
+    }
+    const andFilters = [];
+    if (query.search) {
+      andFilters.push({
+        OR: [
+          {
+            manuscriptId: {
+              contains: query.search,
+              mode: "insensitive" as const,
+            },
+          },
+          {
+            title: { contains: query.search, mode: "insensitive" as const },
+          },
+        ],
+      });
+    }
+    if (!canReadAll) {
+      andFilters.push({
+        OR: accessFilters.length ? accessFilters : [{ id: EMPTY_UUID }],
+      });
+    }
     const where = {
       deletedAt: null,
-      ...(query.search
-        ? {
-            OR: [
-              {
-                manuscriptId: {
-                  contains: query.search,
-                  mode: "insensitive" as const,
-                },
-              },
-              {
-                title: { contains: query.search, mode: "insensitive" as const },
-              },
-            ],
-          }
-        : {}),
-      ...(canReadAll ? {} : { createdById: user.sub }),
+      ...(andFilters.length ? { AND: andFilters } : {}),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.manuscript.findMany({
@@ -272,6 +303,10 @@ export class ManuscriptsService {
         currentVersion: true,
         versions: { orderBy: { versionNumber: "desc" } },
         authors: { include: { author: true }, orderBy: { authorOrder: "asc" } },
+        editorAssignments: {
+          where: { active: true },
+          select: { editorId: true, active: true },
+        },
         reviewerAssignments: {
           include: { reviewer: true },
           orderBy: { createdAt: "desc" },
@@ -284,12 +319,22 @@ export class ManuscriptsService {
     const canReadAll = user.permissions.includes(
       PERMISSIONS.manuscriptsReadAll,
     );
-    if (!canReadAll && manuscript.createdById !== user.sub) {
+    const canReadOwn =
+      manuscript.createdById === user.sub ||
+      manuscript.authors.some((entry) => entry.author.userId === user.sub);
+    const canReadAssigned =
+      manuscript.editorAssignments.some(
+        (entry) => entry.editorId === user.sub && entry.active,
+      ) ||
+      manuscript.reviewerAssignments.some(
+        (entry) => entry.reviewer.userId === user.sub && entry.active,
+      );
+    if (!canReadAll && !canReadOwn && !canReadAssigned) {
       throw new BadRequestException(
         "You do not have access to this manuscript",
       );
     }
-    if (!canReadAll) {
+    if (!canReadAll && canReadOwn) {
       return redactManuscriptForAuthor(manuscript);
     }
     return manuscript;

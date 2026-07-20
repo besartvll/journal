@@ -1,11 +1,13 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
+import { PrismaService } from "../prisma/prisma.service";
 import { PERMISSIONS_KEY } from "./permissions.decorator";
 import { PUBLIC_KEY } from "./public.decorator";
 
@@ -14,6 +16,7 @@ export class RbacGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -28,9 +31,21 @@ export class RbacGuard implements CanActivate {
     const token = header.startsWith("Bearer ") ? header.slice(7) : undefined;
     if (!token) throw new UnauthorizedException("Missing bearer token");
 
-    request.user = await this.jwt.verifyAsync(token, {
-      secret: process.env.JWT_ACCESS_SECRET,
+    try {
+      request.user = await this.jwt.verifyAsync(token, {
+        secret: process.env.JWT_ACCESS_SECRET,
+      });
+    } catch {
+      throw new UnauthorizedException("Invalid bearer token");
+    }
+
+    const activeUser = await this.prisma.user.findUnique({
+      where: { id: request.user.sub },
+      select: { id: true, active: true, deletedAt: true },
     });
+    if (!activeUser || !activeUser.active || activeUser.deletedAt) {
+      throw new UnauthorizedException("Account is inactive");
+    }
 
     const required =
       this.reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [
@@ -40,6 +55,8 @@ export class RbacGuard implements CanActivate {
     if (!required.length) return true;
 
     const permissions = new Set<string>(request.user.permissions ?? []);
-    return required.some((permission) => permissions.has(permission));
+    const allowed = required.some((permission) => permissions.has(permission));
+    if (!allowed) throw new ForbiddenException("Insufficient permission");
+    return true;
   }
 }

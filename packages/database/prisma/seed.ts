@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, User } from "@prisma/client";
 import { PERMISSIONS, ROLE_PERMISSION_MATRIX } from "@jms/shared";
 import * as argon2 from "argon2";
 
@@ -100,58 +100,116 @@ async function main() {
     });
   }
 
-  const admin = await prisma.user.upsert({
-    where: { email: "admin@example.org" },
-    update: {},
-    create: {
+  const seedUsers = [
+    {
       email: "admin@example.org",
-      passwordHash,
       firstName: "System",
       lastName: "Administrator",
       fullName: "System Administrator",
+      role: "System Administrator",
       institution: "JEA",
-      country: "Kosovo",
-      emailVerifiedAt: new Date(),
     },
-  });
-
-  const managingEditor = await prisma.user.upsert({
-    where: { email: "managing.editor@example.org" },
-    update: {},
-    create: {
+    {
+      email: "editor.in.chief@example.org",
+      firstName: "Elira",
+      lastName: "Chief",
+      fullName: "Elira Chief",
+      role: "Editor-in-Chief",
+      institution: "JEA",
+    },
+    {
       email: "managing.editor@example.org",
-      passwordHash,
       firstName: "Mira",
       lastName: "Editor",
       fullName: "Mira Editor",
+      role: "Managing Editor",
       institution: "JEA",
-      country: "Kosovo",
-      emailVerifiedAt: new Date(),
     },
-  });
-
-  const authorUser = await prisma.user.upsert({
-    where: { email: "author@example.org" },
-    update: {},
-    create: {
+    {
+      email: "handling.editor@example.org",
+      firstName: "Ibrahim",
+      lastName: "Hoxha",
+      fullName: "Ibrahim Hoxha",
+      role: "Handling Editor",
+      institution: "JEA",
+    },
+    {
+      email: "section.editor@example.org",
+      firstName: "Nora",
+      lastName: "Section",
+      fullName: "Nora Section",
+      role: "Section Editor",
+      institution: "JEA",
+    },
+    {
+      email: "board.member@example.org",
+      firstName: "Arben",
+      lastName: "Board",
+      fullName: "Arben Board",
+      role: "Editorial Board Member",
+      institution: "JEA",
+    },
+    {
+      email: "reviewer@example.org",
+      firstName: "Lena",
+      lastName: "Reviewer",
+      fullName: "Dr. Lena Reviewer",
+      role: "Reviewer",
+      institution: "London School of Economics",
+    },
+    {
       email: "author@example.org",
-      passwordHash,
       firstName: "Arta",
       lastName: "Krasniqi",
       fullName: "Arta Krasniqi",
+      role: "Author",
       institution: "University of Pristina",
-      country: "Kosovo",
-      emailVerifiedAt: new Date(),
     },
-  });
+    {
+      email: "production.editor@example.org",
+      firstName: "Drita",
+      lastName: "Production",
+      fullName: "Drita Production",
+      role: "Production Editor",
+      institution: "JEA",
+    },
+    {
+      email: "auditor@example.org",
+      firstName: "Rinor",
+      lastName: "Auditor",
+      fullName: "Rinor Auditor",
+      role: "Read-only Auditor",
+      institution: "JEA",
+    },
+  ] as const;
 
-  for (const [user, roleName] of [
-    [admin, "System Administrator"],
-    [managingEditor, "Managing Editor"],
-    [authorUser, "Author"],
-  ] as const) {
+  const users = new Map<string, User>();
+  for (const entry of seedUsers) {
+    const user = await prisma.user.upsert({
+      where: { email: entry.email },
+      update: {
+        fullName: entry.fullName,
+        active: true,
+        emailVerifiedAt: new Date(),
+      },
+      create: {
+        email: entry.email,
+        passwordHash,
+        firstName: entry.firstName,
+        lastName: entry.lastName,
+        fullName: entry.fullName,
+        institution: entry.institution,
+        country: "Kosovo",
+        emailVerifiedAt: new Date(),
+      },
+    });
+    users.set(entry.email, user);
+  }
+
+  for (const entry of seedUsers) {
+    const user = users.get(entry.email)!;
     const role = await prisma.role.findUniqueOrThrow({
-      where: { name: roleName },
+      where: { name: entry.role },
     });
     await prisma.userRole.upsert({
       where: {
@@ -165,6 +223,10 @@ async function main() {
       create: { userId: user.id, roleId: role.id, journalId: journal.id },
     });
   }
+
+  const managingEditor = users.get("managing.editor@example.org")!;
+  const authorUser = users.get("author@example.org")!;
+  const reviewerUser = users.get("reviewer@example.org")!;
 
   const author = await prisma.author.upsert({
     where: { email: "author@example.org" },
@@ -195,8 +257,9 @@ async function main() {
 
   const reviewer = await prisma.reviewer.upsert({
     where: { email: "reviewer@example.org" },
-    update: {},
+    update: { userId: reviewerUser.id },
     create: {
+      userId: reviewerUser.id,
       name: "Dr. Lena Reviewer",
       email: "reviewer@example.org",
       institution: "London School of Economics",
@@ -215,8 +278,19 @@ async function main() {
   const articleType = await prisma.articleType.findFirstOrThrow({
     where: { journalId: journal.id, name: "Research Article" },
   });
-  const manuscript = await prisma.manuscript.create({
-    data: {
+  const manuscript = await prisma.manuscript.upsert({
+    where: {
+      journalId_manuscriptId: {
+        journalId: journal.id,
+        manuscriptId: "26-JEA-0001",
+      },
+    },
+    update: {
+      status: "UNDER_REVIEW",
+      handlingEditorId: managingEditor.id,
+      createdById: authorUser.id,
+    },
+    create: {
       journalId: journal.id,
       manuscriptId: "26-JEA-0001",
       submissionDate: new Date("2026-07-01T10:00:00Z"),
@@ -249,8 +323,13 @@ async function main() {
     },
   });
 
-  const version = await prisma.manuscriptVersion.create({
-    data: {
+  const version = await prisma.manuscriptVersion.upsert({
+    where: { versionId: "26-JEA-0001-001" },
+    update: {
+      status: "UNDER_REVIEW",
+      lockedAt: new Date(),
+    },
+    create: {
       manuscriptId: manuscript.id,
       versionNumber: 1,
       versionId: "26-JEA-0001-001",
@@ -269,8 +348,15 @@ async function main() {
     data: { currentVersionId: version.id, correspondingAuthorId: author.id },
   });
 
-  await prisma.reviewerAssignment.create({
-    data: {
+  await prisma.reviewerAssignment.upsert({
+    where: { assignmentId: "26-JEA-0001-001-REV01" },
+    update: {
+      reviewerId: reviewer.id,
+      handlingEditorId: managingEditor.id,
+      status: "OVERDUE",
+      active: true,
+    },
+    create: {
       assignmentId: "26-JEA-0001-001-REV01",
       manuscriptId: manuscript.id,
       versionId: version.id,

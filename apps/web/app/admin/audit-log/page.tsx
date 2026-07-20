@@ -1,8 +1,13 @@
+import { PERMISSIONS } from "@jms/shared";
 import { AppShell, DataTable } from "../../../components/app-shell";
 
 export default function AuditLogPage() {
   return (
-    <AppShell title="Audit log" crumb="Administrator">
+    <AppShell
+      title="Audit log"
+      crumb="Administrator"
+      requiredPermission={PERMISSIONS.auditRead}
+    >
       <DataTable>
         <table className="w-full text-left text-sm">
           <thead className="bg-stone-50 text-xs uppercase text-stone-500">

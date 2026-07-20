@@ -1,10 +1,18 @@
 import { Save } from "lucide-react";
 import { Button, Field } from "@jms/ui";
+import { PERMISSIONS } from "@jms/shared";
 import { AppShell } from "../../../components/app-shell";
 
 export default function SettingsPage() {
   return (
-    <AppShell title="Journal settings" crumb="Administrator">
+    <AppShell
+      title="Journal settings"
+      crumb="Administrator"
+      requiredPermission={[
+        PERMISSIONS.settingsView,
+        PERMISSIONS.settingsManage,
+      ]}
+    >
       <div className="grid gap-5 bg-white p-5 shadow-sm md:grid-cols-2">
         <Field label="Journal name">
           <input defaultValue="Journal of Economy and its Applications" />

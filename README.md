@@ -39,10 +39,29 @@ Swagger is served from `http://localhost:4000/docs`.
 ## Seed Accounts
 
 - `admin@example.org`
+- `editor.in.chief@example.org`
 - `managing.editor@example.org`
+- `handling.editor@example.org`
+- `section.editor@example.org`
+- `board.member@example.org`
+- `reviewer@example.org`
 - `author@example.org`
+- `production.editor@example.org`
+- `auditor@example.org`
 
-The seed hash is intentionally marked for development replacement. Create real passwords through registration/reset flows in a live environment.
+All seeded accounts use `SEED_USER_PASSWORD` when set, otherwise `ChangeMe123!`. These credentials are development-only and must not be reused in production.
+
+## RBAC Documentation
+
+- `docs/AUTHENTICATION.md`
+- `docs/RBAC_ARCHITECTURE.md`
+- `docs/ROLE_PERMISSION_MATRIX.md`
+- `docs/RBAC_DASHBOARD_AUDIT.md`
+- `docs/DASHBOARDS.md`
+- `docs/NAVIGATION.md`
+- `docs/USER_WORKSPACES.md`
+- `docs/RBAC_SECURITY_AUDIT.md`
+- `docs/FINAL_RBAC_COMPLETION_REPORT.md`
 
 ## Validation
 
@@ -56,4 +75,4 @@ npm run lint
 npm test --workspaces --if-present
 ```
 
-Current verified result: build, typecheck, lint, Prisma generation, and 10 Jest tests pass. Docker Compose, database migrations, seed execution, and full browser/API end-to-end lifecycle testing remain required before production use. See `docs/AUDIT_FINAL_REPORT.md` and `docs/AUDIT_REQUIREMENTS_MATRIX.md`.
+Current verified result: build, typecheck, lint, Prisma generation, and Jest tests pass. Docker Compose, database migrations, seed execution, and full browser/API end-to-end lifecycle testing remain required before production use. See `docs/AUDIT_FINAL_REPORT.md`, `docs/AUDIT_REQUIREMENTS_MATRIX.md`, and `docs/FINAL_RBAC_COMPLETION_REPORT.md`.

@@ -1,5 +1,7 @@
-import { Body, Controller, Post } from "@nestjs/common";
+import { Body, Controller, Get, Post, Req, Res } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import type { Request, Response } from "express";
+import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Public } from "../../common/public.decorator";
 import { AuthService } from "./auth.service";
 import {
@@ -17,25 +19,54 @@ export class AuthController {
 
   @Public()
   @Post("register")
-  register(@Body() dto: RegisterDto) {
-    return this.auth.register(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.auth.register(dto);
+    this.setRefreshCookie(res, session.refreshToken);
+    return this.publicSession(session);
   }
 
   @Public()
   @Post("login")
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const session = await this.auth.login(dto);
+    this.setRefreshCookie(res, session.refreshToken);
+    return this.publicSession(session);
   }
 
   @Public()
   @Post("refresh")
-  refresh(@Body() dto: RefreshDto) {
-    return this.auth.refresh(dto.refreshToken);
+  async refresh(
+    @Body() dto: RefreshDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = dto.refreshToken ?? this.readCookie(req, "jms_refresh");
+    const session = await this.auth.refresh(token);
+    this.setRefreshCookie(res, session.refreshToken);
+    return this.publicSession(session);
   }
 
   @Post("logout")
-  logout(@Body() dto: RefreshDto) {
-    return this.auth.logout(dto.refreshToken);
+  async logout(
+    @Body() dto: RefreshDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = dto.refreshToken ?? this.readCookie(req, "jms_refresh");
+    const result = await this.auth.logout(token);
+    this.clearRefreshCookie(res);
+    return result;
+  }
+
+  @Get("me")
+  me(@CurrentUser() user: RequestUser) {
+    return this.auth.me(user.sub);
   }
 
   @Public()
@@ -48,5 +79,42 @@ export class AuthController {
   @Post("reset-password")
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.auth.resetPassword(dto);
+  }
+
+  private publicSession(session: Awaited<ReturnType<AuthService["login"]>>) {
+    return {
+      accessToken: session.accessToken,
+      user: session.user,
+      expiresIn: session.expiresIn,
+      redirectTo: session.redirectTo,
+    };
+  }
+
+  private setRefreshCookie(res: Response, refreshToken: string) {
+    res.cookie("jms_refresh", refreshToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api/auth",
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+  }
+
+  private clearRefreshCookie(res: Response) {
+    res.clearCookie("jms_refresh", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api/auth",
+    });
+  }
+
+  private readCookie(req: Request, name: string) {
+    const cookies = req.headers.cookie ?? "";
+    const match = cookies
+      .split(";")
+      .map((cookie) => cookie.trim())
+      .find((cookie) => cookie.startsWith(`${name}=`));
+    return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined;
   }
 }

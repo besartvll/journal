@@ -39,3 +39,22 @@ Frontend: `http://localhost:3000`
 API: `http://localhost:4000`
 
 Swagger: `http://localhost:4000/docs`
+
+## Seeded Development Users
+
+Run `npm run db:seed` after migrations. The seed creates every default role and one development user per role for the Journal of Economy and its Applications.
+
+All accounts use `SEED_USER_PASSWORD` when set, otherwise `ChangeMe123!`.
+
+- `admin@example.org`
+- `editor.in.chief@example.org`
+- `managing.editor@example.org`
+- `handling.editor@example.org`
+- `section.editor@example.org`
+- `board.member@example.org`
+- `reviewer@example.org`
+- `author@example.org`
+- `production.editor@example.org`
+- `auditor@example.org`
+
+These credentials are development-only and must never be reused in production.

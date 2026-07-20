@@ -1,5 +1,6 @@
 import { CalendarClock, Filter } from "lucide-react";
 import { Button, StatusBadge } from "@jms/ui";
+import { PERMISSIONS } from "@jms/shared";
 import { AppShell, DataTable } from "../../../components/app-shell";
 
 const schedule = [
@@ -31,7 +32,14 @@ const schedule = [
 
 export default function ReviewSchedulePage() {
   return (
-    <AppShell title="Review schedule" crumb="Editor">
+    <AppShell
+      title="Review schedule"
+      crumb="Editor"
+      requiredPermission={[
+        PERMISSIONS.reviewsViewAssigned,
+        PERMISSIONS.reviewersInvite,
+      ]}
+    >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           <select aria-label="Status filter" className="w-48">
