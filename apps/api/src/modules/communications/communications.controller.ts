@@ -35,7 +35,7 @@ class ManualCommunicationDto {
 export class CommunicationsController {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly communications: CommunicationsService
+    private readonly communications: CommunicationsService,
   ) {}
 
   @Get()
@@ -43,8 +43,12 @@ export class CommunicationsController {
   async list(@Query() query: PaginationDto) {
     const skip = (query.page - 1) * query.pageSize;
     const [items, total] = await this.prisma.$transaction([
-      this.prisma.communicationLog.findMany({ skip, take: query.pageSize, orderBy: { communicationDate: "desc" } }),
-      this.prisma.communicationLog.count()
+      this.prisma.communicationLog.findMany({
+        skip,
+        take: query.pageSize,
+        orderBy: { communicationDate: "desc" },
+      }),
+      this.prisma.communicationLog.count(),
     ]);
     return { items, total, page: query.page, pageSize: query.pageSize };
   }
@@ -52,7 +56,10 @@ export class CommunicationsController {
   @Get("manuscript/:id")
   @Permissions(PERMISSIONS.manuscriptsReadOwn, PERMISSIONS.manuscriptsReadAll)
   listForManuscript(@Param("id") id: string) {
-    return this.prisma.communicationLog.findMany({ where: { manuscriptId: id }, orderBy: { communicationDate: "desc" } });
+    return this.prisma.communicationLog.findMany({
+      where: { manuscriptId: id },
+      orderBy: { communicationDate: "desc" },
+    });
   }
 
   @Post("manual")

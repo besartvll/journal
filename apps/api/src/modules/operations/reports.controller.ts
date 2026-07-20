@@ -13,12 +13,29 @@ export class ReportsController {
   @Get("summary")
   @Permissions(PERMISSIONS.reportsRead)
   async summary() {
-    const [byStatus, byArticleType, reviewerWorkload, communicationFailures] = await Promise.all([
-      this.prisma.manuscript.groupBy({ by: ["status"], _count: true }),
-      this.prisma.manuscript.groupBy({ by: ["articleTypeId"], _count: true }),
-      this.prisma.reviewer.findMany({ select: { id: true, name: true, currentActiveReviews: true, totalReviewsCompleted: true, onTimeReviewRate: true }, orderBy: { currentActiveReviews: "desc" }, take: 25 }),
-      this.prisma.emailQueue.count({ where: { status: "FAILED" } })
-    ]);
-    return { byStatus, byArticleType, reviewerWorkload, communicationFailures, exportFormats: ["xlsx", "csv", "pdf"] };
+    const [byStatus, byArticleType, reviewerWorkload, communicationFailures] =
+      await Promise.all([
+        this.prisma.manuscript.groupBy({ by: ["status"], _count: true }),
+        this.prisma.manuscript.groupBy({ by: ["articleTypeId"], _count: true }),
+        this.prisma.reviewer.findMany({
+          select: {
+            id: true,
+            name: true,
+            currentActiveReviews: true,
+            totalReviewsCompleted: true,
+            onTimeReviewRate: true,
+          },
+          orderBy: { currentActiveReviews: "desc" },
+          take: 25,
+        }),
+        this.prisma.emailQueue.count({ where: { status: "FAILED" } }),
+      ]);
+    return {
+      byStatus,
+      byArticleType,
+      reviewerWorkload,
+      communicationFailures,
+      exportFormats: ["xlsx", "csv", "pdf"],
+    };
   }
 }

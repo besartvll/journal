@@ -28,11 +28,14 @@ export class SettingsController {
 
   @Put("journal/:journalId")
   @Permissions(PERMISSIONS.settingsManage)
-  upsertJournalSetting(@Param("journalId") journalId: string, @Body() dto: SettingDto) {
+  upsertJournalSetting(
+    @Param("journalId") journalId: string,
+    @Body() dto: SettingDto,
+  ) {
     return this.prisma.journalSetting.upsert({
       where: { journalId_key: { journalId, key: dto.key } },
       update: { value: dto.value },
-      create: { journalId, key: dto.key, value: dto.value }
+      create: { journalId, key: dto.key, value: dto.value },
     });
   }
 }

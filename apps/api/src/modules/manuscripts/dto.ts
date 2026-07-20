@@ -10,7 +10,7 @@ import {
   MinLength,
   ValidateNested,
   IsInt,
-  Min
+  Min,
 } from "class-validator";
 
 export class ManuscriptAuthorDto {

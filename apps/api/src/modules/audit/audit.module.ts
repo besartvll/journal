@@ -5,6 +5,6 @@ import { AuditController } from "./audit.controller";
 @Module({
   providers: [AuditService],
   controllers: [AuditController],
-  exports: [AuditService]
+  exports: [AuditService],
 })
 export class AuditModule {}

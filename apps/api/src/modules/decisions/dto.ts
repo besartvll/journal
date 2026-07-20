@@ -1,4 +1,10 @@
-import { IsArray, IsDateString, IsOptional, IsString, IsUUID } from "class-validator";
+import {
+  IsArray,
+  IsDateString,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from "class-validator";
 
 export class CreateDecisionDto {
   @IsUUID()
@@ -8,7 +14,14 @@ export class CreateDecisionDto {
   versionId!: string;
 
   @IsString()
-  decisionType!: "DESK_REJECT" | "REJECT" | "MAJOR_REVISION" | "MINOR_REVISION" | "ACCEPT" | "WITHDRAWN" | "ADMINISTRATIVE_CLOSURE";
+  decisionType!:
+    | "DESK_REJECT"
+    | "REJECT"
+    | "MAJOR_REVISION"
+    | "MINOR_REVISION"
+    | "ACCEPT"
+    | "WITHDRAWN"
+    | "ADMINISTRATIVE_CLOSURE";
 
   @IsOptional()
   @IsString()

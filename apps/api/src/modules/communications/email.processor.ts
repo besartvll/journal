@@ -9,12 +9,18 @@ export class EmailProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<{ idempotencyKey: string; communicationLogId: string }>) {
-    const queued = await this.prisma.emailQueue.findUniqueOrThrow({ where: { idempotencyKey: job.data.idempotencyKey } });
+  async process(
+    job: Job<{ idempotencyKey: string; communicationLogId: string }>,
+  ) {
+    const queued = await this.prisma.emailQueue.findUniqueOrThrow({
+      where: { idempotencyKey: job.data.idempotencyKey },
+    });
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT ?? 1025),
-      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined
+      auth: process.env.SMTP_USER
+        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+        : undefined,
     });
     try {
       const sent = await transporter.sendMail({
@@ -23,25 +29,35 @@ export class EmailProcessor extends WorkerHost {
         cc: queued.ccEmails,
         subject: queued.subject,
         html: queued.htmlBody,
-        text: queued.plainTextBody
+        text: queued.plainTextBody,
       });
       await this.prisma.emailQueue.update({
         where: { id: queued.id },
-        data: { status: "SENT", sentAt: new Date(), attempts: { increment: 1 }, smtpMessageId: sent.messageId }
+        data: {
+          status: "SENT",
+          sentAt: new Date(),
+          attempts: { increment: 1 },
+          smtpMessageId: sent.messageId,
+        },
       });
       await this.prisma.communicationLog.update({
         where: { id: job.data.communicationLogId },
-        data: { deliveryStatus: "SENT", smtpMessageId: sent.messageId }
+        data: { deliveryStatus: "SENT", smtpMessageId: sent.messageId },
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown email failure";
+      const message =
+        error instanceof Error ? error.message : "Unknown email failure";
       await this.prisma.emailQueue.update({
         where: { id: queued.id },
-        data: { status: "FAILED", attempts: { increment: 1 }, failureReason: message }
+        data: {
+          status: "FAILED",
+          attempts: { increment: 1 },
+          failureReason: message,
+        },
       });
       await this.prisma.communicationLog.update({
         where: { id: job.data.communicationLogId },
-        data: { deliveryStatus: "FAILED", notes: message }
+        data: { deliveryStatus: "FAILED", notes: message },
       });
       throw error;
     }

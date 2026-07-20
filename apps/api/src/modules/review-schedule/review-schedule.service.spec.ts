@@ -13,10 +13,10 @@ describe("calculateReviewScheduleStatus", () => {
           invitationSentAt: new Date("2026-07-01T12:00:00Z"),
           reviewDueAt: new Date("2026-07-10T12:00:00Z"),
           reviewSubmittedAt: new Date("2026-07-09T12:00:00Z"),
-          status: "COMPLETED"
+          status: "COMPLETED",
         },
-        now
-      )
+        now,
+      ),
     ).toMatchObject({ status: "Completed", daysOverdue: null });
   });
 
@@ -30,10 +30,10 @@ describe("calculateReviewScheduleStatus", () => {
           invitationSentAt: new Date("2026-07-01T12:00:00Z"),
           reviewDueAt: new Date("2026-07-18T12:00:00Z"),
           reviewSubmittedAt: null,
-          status: "REVIEW_IN_PROGRESS"
+          status: "REVIEW_IN_PROGRESS",
         },
-        now
-      )
+        now,
+      ),
     ).toMatchObject({ status: "Overdue", daysOverdue: 2 });
   });
 
@@ -47,10 +47,10 @@ describe("calculateReviewScheduleStatus", () => {
           invitationSentAt: new Date("2026-07-01T12:00:00Z"),
           reviewDueAt: new Date("2026-07-24T12:00:00Z"),
           reviewSubmittedAt: null,
-          status: "REVIEW_IN_PROGRESS"
+          status: "REVIEW_IN_PROGRESS",
         },
-        now
-      )
+        now,
+      ),
     ).toMatchObject({ status: "Due Soon", daysRemaining: 4 });
   });
 });

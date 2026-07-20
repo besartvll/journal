@@ -11,26 +11,36 @@ export class ReviewerAssignmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly communications: CommunicationsService
+    private readonly communications: CommunicationsService,
   ) {}
 
   async invite(dto: InviteReviewerDto, user: RequestUser) {
     const [version, reviewer] = await Promise.all([
-      this.prisma.manuscriptVersion.findUniqueOrThrow({ where: { id: dto.versionId }, include: { manuscript: { include: { journal: true } } } }),
-      this.prisma.reviewer.findUniqueOrThrow({ where: { id: dto.reviewerId } })
+      this.prisma.manuscriptVersion.findUniqueOrThrow({
+        where: { id: dto.versionId },
+        include: { manuscript: { include: { journal: true } } },
+      }),
+      this.prisma.reviewer.findUniqueOrThrow({ where: { id: dto.reviewerId } }),
     ]);
-    if (reviewer.blacklisted || !reviewer.active) throw new BadRequestException("Reviewer is not available");
+    if (reviewer.blacklisted || !reviewer.active)
+      throw new BadRequestException("Reviewer is not available");
     const duplicate = await this.prisma.reviewerAssignment.findFirst({
       where: {
         versionId: dto.versionId,
         reviewerId: dto.reviewerId,
         active: true,
-        status: { notIn: ["DECLINED", "CANCELLED", "COMPLETED"] }
-      }
+        status: { notIn: ["DECLINED", "CANCELLED", "COMPLETED"] },
+      },
     });
-    if (duplicate) throw new BadRequestException("Reviewer already has an active assignment for this manuscript version");
+    if (duplicate)
+      throw new BadRequestException(
+        "Reviewer already has an active assignment for this manuscript version",
+      );
 
-    const sequence = (await this.prisma.reviewerAssignment.count({ where: { versionId: dto.versionId } })) + 1;
+    const sequence =
+      (await this.prisma.reviewerAssignment.count({
+        where: { versionId: dto.versionId },
+      })) + 1;
     const now = new Date();
     const assignment = await this.prisma.reviewerAssignment.create({
       data: {
@@ -41,13 +51,23 @@ export class ReviewerAssignmentsService {
         reviewerName: reviewer.name,
         handlingEditorId: user.sub,
         invitationSentAt: now,
-        invitationResponseDueAt: new Date(now.getTime() + version.manuscript.journal.defaultInvitationResponseDays * 86_400_000),
-        reviewDueAt: new Date(now.getTime() + version.manuscript.journal.defaultReviewDays * 86_400_000),
+        invitationResponseDueAt: new Date(
+          now.getTime() +
+            version.manuscript.journal.defaultInvitationResponseDays *
+              86_400_000,
+        ),
+        reviewDueAt: new Date(
+          now.getTime() +
+            version.manuscript.journal.defaultReviewDays * 86_400_000,
+        ),
         status: "INVITATION_SENT",
-        notes: dto.notes
-      }
+        notes: dto.notes,
+      },
     });
-    await this.prisma.manuscript.update({ where: { id: dto.manuscriptId }, data: { status: "REVIEWERS_INVITED" } });
+    await this.prisma.manuscript.update({
+      where: { id: dto.manuscriptId },
+      data: { status: "REVIEWERS_INVITED" },
+    });
     await this.communications.logSystemEmail({
       manuscriptId: dto.manuscriptId,
       versionId: dto.versionId,
@@ -56,14 +76,14 @@ export class ReviewerAssignmentsService {
       communicationType: "Reviewer Invitation",
       subject: `Reviewer Invitation - ${version.manuscript.manuscriptId}`,
       relatedReviewerAssignmentId: assignment.id,
-      notes: `Please respond by ${assignment.invitationResponseDueAt?.toISOString().slice(0, 10)}.`
+      notes: `Please respond by ${assignment.invitationResponseDueAt?.toISOString().slice(0, 10)}.`,
     });
     await this.audit.log({
       userId: user.sub,
       action: "reviewer.invite",
       entityType: "ReviewerAssignment",
       entityId: assignment.id,
-      newValues: { assignmentId: assignment.assignmentId }
+      newValues: { assignmentId: assignment.assignmentId },
     });
     return assignment;
   }
@@ -76,15 +96,15 @@ export class ReviewerAssignmentsService {
         invitationResponseAt: new Date(),
         conflictOfInterestDeclaration: dto.conflictOfInterestDeclaration,
         confidentialityAgreementAccepted: dto.response === "ACCEPTED",
-        status: dto.response === "ACCEPTED" ? "REVIEW_IN_PROGRESS" : "DECLINED"
-      }
+        status: dto.response === "ACCEPTED" ? "REVIEW_IN_PROGRESS" : "DECLINED",
+      },
     });
     await this.audit.log({
       userId: user.sub,
       action: "reviewer.response",
       entityType: "ReviewerAssignment",
       entityId: id,
-      newValues: dto
+      newValues: dto,
     });
     return assignment;
   }
@@ -94,7 +114,7 @@ export class ReviewerAssignmentsService {
     return this.prisma.reviewerAssignment.findMany({
       where: canSeeAll ? {} : { handlingEditorId: user.sub },
       include: { reviewer: true, manuscript: true, version: true },
-      orderBy: { updatedAt: "desc" }
+      orderBy: { updatedAt: "desc" },
     });
   }
 }

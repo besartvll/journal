@@ -8,6 +8,6 @@ import { EmailProcessor } from "./email.processor";
   imports: [BullModule.registerQueue({ name: "email" })],
   controllers: [CommunicationsController],
   providers: [CommunicationsService, EmailProcessor],
-  exports: [CommunicationsService]
+  exports: [CommunicationsService],
 })
 export class CommunicationsModule {}

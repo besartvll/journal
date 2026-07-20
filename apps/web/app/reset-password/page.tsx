@@ -6,9 +6,15 @@ export default function ResetPasswordPage() {
   return (
     <AuthPanel title="Set new password">
       <form className="grid gap-4">
-        <Field label="New password"><input type="password" /></Field>
-        <Field label="Confirm password"><input type="password" /></Field>
-        <Button><KeyRound size={16} /> Update password</Button>
+        <Field label="New password">
+          <input type="password" />
+        </Field>
+        <Field label="Confirm password">
+          <input type="password" />
+        </Field>
+        <Button>
+          <KeyRound size={16} /> Update password
+        </Button>
       </form>
     </AuthPanel>
   );

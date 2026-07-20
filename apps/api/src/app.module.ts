@@ -26,11 +26,11 @@ import { RbacGuard } from "./common/rbac.guard";
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      validate: (config) => parseEnv(config)
+      validate: (config) => parseEnv(config),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     BullModule.forRoot({
-      connection: { url: process.env.REDIS_URL ?? "redis://localhost:6379" }
+      connection: { url: process.env.REDIS_URL ?? "redis://localhost:6379" },
     }),
     JwtModule.register({ global: true }),
     PrismaModule,
@@ -46,12 +46,12 @@ import { RbacGuard } from "./common/rbac.guard";
     DecisionsModule,
     RemindersModule,
     DashboardModule,
-    OperationsModule
+    OperationsModule,
   ],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_GUARD, useClass: RbacGuard }
-  ]
+    { provide: APP_GUARD, useClass: RbacGuard },
+  ],
 })
 export class AppModule {}

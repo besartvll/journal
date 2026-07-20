@@ -9,8 +9,8 @@ export default tseslint.config(
       "**/.next/**",
       "**/node_modules/**",
       "**/coverage/**",
-      "**/next-env.d.ts"
-    ]
+      "**/next-env.d.ts",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -20,9 +20,9 @@ export default tseslint.config(
       ecmaVersion: "latest",
       sourceType: "commonjs",
       globals: {
-        ...globals.node
-      }
-    }
+        ...globals.node,
+      },
+    },
   },
   {
     files: ["**/*.{ts,tsx}"],
@@ -32,8 +32,8 @@ export default tseslint.config(
       globals: {
         ...globals.browser,
         ...globals.node,
-        ...globals.jest
-      }
+        ...globals.jest,
+      },
     },
     rules: {
       "@typescript-eslint/no-explicit-any": "warn",
@@ -41,9 +41,9 @@ export default tseslint.config(
         "warn",
         {
           argsIgnorePattern: "^_",
-          varsIgnorePattern: "^_"
-        }
-      ]
-    }
-  }
+          varsIgnorePattern: "^_",
+        },
+      ],
+    },
+  },
 );

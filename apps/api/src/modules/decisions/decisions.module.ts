@@ -6,6 +6,6 @@ import { CommunicationsModule } from "../communications/communications.module";
 @Module({
   imports: [CommunicationsModule],
   controllers: [DecisionsController],
-  providers: [DecisionsService]
+  providers: [DecisionsService],
 })
 export class DecisionsModule {}

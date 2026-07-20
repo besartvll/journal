@@ -25,7 +25,7 @@ export const MANUSCRIPT_STATUSES = [
   "Proof Corrections Received",
   "Ready for Publication",
   "Published",
-  "Archived"
+  "Archived",
 ] as const;
 
 export const DECISION_TYPES = [
@@ -35,7 +35,7 @@ export const DECISION_TYPES = [
   "Minor Revision",
   "Accept",
   "Withdrawn",
-  "Administrative Closure"
+  "Administrative Closure",
 ] as const;
 
 export const ASSIGNMENT_STATUSES = [
@@ -50,7 +50,7 @@ export const ASSIGNMENT_STATUSES = [
   "Overdue",
   "Submitted",
   "Completed",
-  "Cancelled"
+  "Cancelled",
 ] as const;
 
 export const REVIEW_SCHEDULE_STATUSES = [
@@ -62,7 +62,7 @@ export const REVIEW_SCHEDULE_STATUSES = [
   "Awaiting Acceptance",
   "Invitation Overdue",
   "Declined",
-  "Cancelled"
+  "Cancelled",
 ] as const;
 
 export type ManuscriptStatus = (typeof MANUSCRIPT_STATUSES)[number];
@@ -73,16 +73,19 @@ const submittedTransitions = [
   "Administrative Check",
   "Awaiting Editor Assignment",
   "Desk Rejected",
-  "Withdrawn"
+  "Withdrawn",
 ] as ManuscriptStatus[];
 
-export const MANUSCRIPT_TRANSITIONS: Record<ManuscriptStatus, ManuscriptStatus[]> = {
+export const MANUSCRIPT_TRANSITIONS: Record<
+  ManuscriptStatus,
+  ManuscriptStatus[]
+> = {
   Draft: ["Submitted", "Archived"],
   Submitted: submittedTransitions,
   "Administrative Check": [
     "Returned for Technical Corrections",
     "Awaiting Editor Assignment",
-    "Desk Rejected"
+    "Desk Rejected",
   ],
   "Returned for Technical Corrections": ["Revision Submitted", "Withdrawn"],
   "Awaiting Editor Assignment": ["Editor Assigned"],
@@ -92,17 +95,23 @@ export const MANUSCRIPT_TRANSITIONS: Record<ManuscriptStatus, ManuscriptStatus[]
   "Reviewer Selection": ["Reviewers Invited"],
   "Reviewers Invited": ["Under Review", "Reviews Partially Received"],
   "Under Review": ["Reviews Partially Received", "Reviews Completed"],
-  "Reviews Partially Received": ["Reviews Completed", "Awaiting Editorial Decision"],
+  "Reviews Partially Received": [
+    "Reviews Completed",
+    "Awaiting Editorial Decision",
+  ],
   "Reviews Completed": ["Awaiting Editorial Decision"],
   "Awaiting Editorial Decision": [
     "Major Revision Requested",
     "Minor Revision Requested",
     "Accepted",
-    "Rejected"
+    "Rejected",
   ],
   "Major Revision Requested": ["Revision Submitted", "Withdrawn"],
   "Minor Revision Requested": ["Revision Submitted", "Withdrawn"],
-  "Revision Submitted": ["Revision Under Review", "Awaiting Editorial Decision"],
+  "Revision Submitted": [
+    "Revision Under Review",
+    "Awaiting Editorial Decision",
+  ],
   "Revision Under Review": ["Reviews Completed", "Awaiting Editorial Decision"],
   Accepted: ["In Copyediting", "Ready for Publication"],
   Rejected: ["Archived"],
@@ -112,14 +121,18 @@ export const MANUSCRIPT_TRANSITIONS: Record<ManuscriptStatus, ManuscriptStatus[]
   "Proof Corrections Received": ["Ready for Publication"],
   "Ready for Publication": ["Published"],
   Published: ["Archived"],
-  Archived: []
+  Archived: [],
 };
 
 export function canTransition(from: ManuscriptStatus, to: ManuscriptStatus) {
   return MANUSCRIPT_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
-export function formatManuscriptId(year: number, journalShortName: string, sequence: number) {
+export function formatManuscriptId(
+  year: number,
+  journalShortName: string,
+  sequence: number,
+) {
   return `${String(year).slice(-2)}-${journalShortName.toUpperCase()}-${sequence
     .toString()
     .padStart(4, "0")}`;
@@ -129,6 +142,9 @@ export function formatVersionId(manuscriptId: string, versionNumber: number) {
   return `${manuscriptId}-${versionNumber.toString().padStart(3, "0")}`;
 }
 
-export function formatReviewerAssignmentId(versionId: string, sequence: number) {
+export function formatReviewerAssignmentId(
+  versionId: string,
+  sequence: number,
+) {
   return `${versionId}-REV${sequence.toString().padStart(2, "0")}`;
 }

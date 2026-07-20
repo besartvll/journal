@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+coverage
+.turbo
+*.tsbuildinfo
+package-lock.json
+web-dev.log
+web-dev.err

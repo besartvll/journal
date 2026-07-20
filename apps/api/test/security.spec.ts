@@ -5,8 +5,8 @@ describe("security and workflow invariants", () => {
     expect(() =>
       validateAuthorOrdering([
         { email: "a@example.org", authorOrder: 1, isCorresponding: true },
-        { email: "b@example.org", authorOrder: 2, isCorresponding: true }
-      ])
+        { email: "b@example.org", authorOrder: 2, isCorresponding: true },
+      ]),
     ).toThrow("exactly one corresponding author");
   });
 
@@ -14,8 +14,8 @@ describe("security and workflow invariants", () => {
     expect(() =>
       validateAuthorOrdering([
         { email: "a@example.org", authorOrder: 1, isCorresponding: true },
-        { email: "A@example.org", authorOrder: 2, isCorresponding: false }
-      ])
+        { email: "A@example.org", authorOrder: 2, isCorresponding: false },
+      ]),
     ).toThrow("cannot appear twice");
   });
 
@@ -23,8 +23,8 @@ describe("security and workflow invariants", () => {
     expect(() =>
       validateAuthorOrdering([
         { email: "a@example.org", authorOrder: 1, isCorresponding: true },
-        { email: "b@example.org", authorOrder: 3, isCorresponding: false }
-      ])
+        { email: "b@example.org", authorOrder: 3, isCorresponding: false },
+      ]),
     ).toThrow("must be sequential");
   });
 });

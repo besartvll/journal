@@ -7,6 +7,26 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://jms:jms@localhost:5432/jms?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-access-secret-must-be-at-least-32-characters
+      JWT_REFRESH_SECRET: ci-refresh-secret-must-be-at-least-32-characters
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 30d
+      API_PORT: 4000
+      WEB_APP_URL: http://localhost:3000
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_FROM: editorial-office@example.org
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: jms-files
+      S3_ACCESS_KEY: minio
+      S3_SECRET_KEY: minio-password
+      S3_FORCE_PATH_STYLE: "true"
+      PASSWORD_PEPPER: ci-password-pepper-at-least-16-chars
     services:
       postgres:
         image: postgres:16-alpine
@@ -25,6 +45,11 @@ jobs:
         image: redis:7-alpine
         ports:
           - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - uses: actions/checkout@v4
@@ -34,9 +59,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run db:generate
+      - run: npm run db:validate
+      - run: npm run db:deploy
+      - run: npm run db:seed
+      - run: npm run format:check
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
-        env:
-          DATABASE_URL: postgresql://jms:jms@localhost:5432/jms?schema=public
-          REDIS_URL: redis://localhost:6379
+      - run: docker build -f apps/api/Dockerfile .
+      - run: docker build -f apps/web/Dockerfile .

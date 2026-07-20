@@ -1,11 +1,14 @@
 import { PrismaClient } from "@prisma/client";
 import { PERMISSIONS, ROLE_PERMISSION_MATRIX } from "@jms/shared";
+import * as argon2 from "argon2";
 
 const prisma = new PrismaClient();
 
-const passwordHash = "$argon2id$v=19$m=65536,t=3,p=4$development-seed$replace-before-production";
-
 async function main() {
+  const seedPassword = process.env.SEED_USER_PASSWORD ?? "ChangeMe123!";
+  const passwordHash = await argon2.hash(
+    `${seedPassword}${process.env.PASSWORD_PEPPER ?? ""}`,
+  );
   const journal = await prisma.journal.upsert({
     where: { shortName: "JEA" },
     update: {},
@@ -21,40 +24,51 @@ async function main() {
       defaultLanguage: "en",
       supportedLanguages: ["en", "sq"],
       reviewModel: "DOUBLE_BLIND",
-      timeZone: "Europe/Budapest"
-    }
+      timeZone: "Europe/Budapest",
+    },
   });
 
   for (const permission of Object.values(PERMISSIONS)) {
     await prisma.permission.upsert({
       where: { key: permission },
       update: {},
-      create: { key: permission, description: permission.replaceAll(".", " ") }
+      create: { key: permission, description: permission.replaceAll(".", " ") },
     });
   }
 
-  for (const [roleName, permissions] of Object.entries(ROLE_PERMISSION_MATRIX)) {
+  for (const [roleName, permissions] of Object.entries(
+    ROLE_PERMISSION_MATRIX,
+  )) {
     const role = await prisma.role.upsert({
       where: { name: roleName },
       update: {},
-      create: { name: roleName, systemRole: true }
+      create: { name: roleName, systemRole: true },
     });
     for (const permissionKey of permissions) {
-      const permission = await prisma.permission.findUniqueOrThrow({ where: { key: permissionKey } });
+      const permission = await prisma.permission.findUniqueOrThrow({
+        where: { key: permissionKey },
+      });
       await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+        where: {
+          roleId_permissionId: { roleId: role.id, permissionId: permission.id },
+        },
         update: {},
-        create: { roleId: role.id, permissionId: permission.id }
+        create: { roleId: role.id, permissionId: permission.id },
       });
     }
   }
 
-  const articleTypes = ["Research Article", "Review Article", "Short Communication", "Case Study"];
+  const articleTypes = [
+    "Research Article",
+    "Review Article",
+    "Short Communication",
+    "Case Study",
+  ];
   for (const name of articleTypes) {
     await prisma.articleType.upsert({
       where: { journalId_name: { journalId: journal.id, name } },
       update: {},
-      create: { journalId: journal.id, name }
+      create: { journalId: journal.id, name },
     });
   }
 
@@ -63,12 +77,12 @@ async function main() {
     ["AL", "Albania"],
     ["US", "United States"],
     ["GB", "United Kingdom"],
-    ["DE", "Germany"]
+    ["DE", "Germany"],
   ] as const) {
     await prisma.country.upsert({
       where: { iso2: country[0] },
       update: { name: country[1] },
-      create: { iso2: country[0], name: country[1] }
+      create: { iso2: country[0], name: country[1] },
     });
   }
 
@@ -77,12 +91,12 @@ async function main() {
     ["E10", "General Aggregative Models"],
     ["F30", "International Finance"],
     ["G20", "Financial Institutions and Services"],
-    ["O10", "Economic Development"]
+    ["O10", "Economic Development"],
   ] as const) {
     await prisma.jelCode.upsert({
       where: { code },
       update: { label },
-      create: { code, label }
+      create: { code, label },
     });
   }
 
@@ -97,8 +111,8 @@ async function main() {
       fullName: "System Administrator",
       institution: "JEA",
       country: "Kosovo",
-      emailVerifiedAt: new Date()
-    }
+      emailVerifiedAt: new Date(),
+    },
   });
 
   const managingEditor = await prisma.user.upsert({
@@ -112,8 +126,8 @@ async function main() {
       fullName: "Mira Editor",
       institution: "JEA",
       country: "Kosovo",
-      emailVerifiedAt: new Date()
-    }
+      emailVerifiedAt: new Date(),
+    },
   });
 
   const authorUser = await prisma.user.upsert({
@@ -127,20 +141,28 @@ async function main() {
       fullName: "Arta Krasniqi",
       institution: "University of Pristina",
       country: "Kosovo",
-      emailVerifiedAt: new Date()
-    }
+      emailVerifiedAt: new Date(),
+    },
   });
 
   for (const [user, roleName] of [
     [admin, "System Administrator"],
     [managingEditor, "Managing Editor"],
-    [authorUser, "Author"]
+    [authorUser, "Author"],
   ] as const) {
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: roleName } });
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { name: roleName },
+    });
     await prisma.userRole.upsert({
-      where: { userId_roleId_journalId: { userId: user.id, roleId: role.id, journalId: journal.id } },
+      where: {
+        userId_roleId_journalId: {
+          userId: user.id,
+          roleId: role.id,
+          journalId: journal.id,
+        },
+      },
       update: {},
-      create: { userId: user.id, roleId: role.id, journalId: journal.id }
+      create: { userId: user.id, roleId: role.id, journalId: journal.id },
     });
   }
 
@@ -154,8 +176,8 @@ async function main() {
       fullName: "Arta Krasniqi",
       email: "author@example.org",
       institution: "University of Pristina",
-      country: "Kosovo"
-    }
+      country: "Kosovo",
+    },
   });
 
   const coauthor = await prisma.author.upsert({
@@ -167,8 +189,8 @@ async function main() {
       fullName: "Besnik Gashi",
       email: "coauthor@example.org",
       institution: "University of Tirana",
-      country: "Albania"
-    }
+      country: "Albania",
+    },
   });
 
   const reviewer = await prisma.reviewer.upsert({
@@ -186,18 +208,21 @@ async function main() {
       invitationAcceptanceRate: 82.5,
       onTimeReviewRate: 91.0,
       totalReviewsCompleted: 24,
-      reviewerRating: 4.7
-    }
+      reviewerRating: 4.7,
+    },
   });
 
-  const articleType = await prisma.articleType.findFirstOrThrow({ where: { journalId: journal.id, name: "Research Article" } });
+  const articleType = await prisma.articleType.findFirstOrThrow({
+    where: { journalId: journal.id, name: "Research Article" },
+  });
   const manuscript = await prisma.manuscript.create({
     data: {
       journalId: journal.id,
       manuscriptId: "26-JEA-0001",
       submissionDate: new Date("2026-07-01T10:00:00Z"),
       title: "Digital Trade Openness and Small Economy Growth",
-      abstract: "This development seed manuscript demonstrates a complete editorial workflow with authors, versioning, reviewer assignment, communication records, and deadline tracking for a small academic journal economy case study.",
+      abstract:
+        "This development seed manuscript demonstrates a complete editorial workflow with authors, versioning, reviewer assignment, communication records, and deadline tracking for a small academic journal economy case study.",
       articleTypeId: articleType.id,
       language: "en",
       status: "UNDER_REVIEW",
@@ -205,11 +230,23 @@ async function main() {
       createdById: authorUser.id,
       authors: {
         create: [
-          { authorId: author.id, authorOrder: 1, authorRole: "Corresponding Author", isCorresponding: true, affiliation: "University of Pristina" },
-          { authorId: coauthor.id, authorOrder: 2, authorRole: "Co-author", isCorresponding: false, affiliation: "University of Tirana" }
-        ]
-      }
-    }
+          {
+            authorId: author.id,
+            authorOrder: 1,
+            authorRole: "Corresponding Author",
+            isCorresponding: true,
+            affiliation: "University of Pristina",
+          },
+          {
+            authorId: coauthor.id,
+            authorOrder: 2,
+            authorRole: "Co-author",
+            isCorresponding: false,
+            affiliation: "University of Tirana",
+          },
+        ],
+      },
+    },
   });
 
   const version = await prisma.manuscriptVersion.create({
@@ -223,13 +260,13 @@ async function main() {
       submittedAt: manuscript.submissionDate ?? new Date(),
       submittedById: authorUser.id,
       lockedAt: new Date(),
-      metadataSnapshot: { seed: true, keywords: ["trade", "growth"] }
-    }
+      metadataSnapshot: { seed: true, keywords: ["trade", "growth"] },
+    },
   });
 
   await prisma.manuscript.update({
     where: { id: manuscript.id },
-    data: { currentVersionId: version.id, correspondingAuthorId: author.id }
+    data: { currentVersionId: version.id, correspondingAuthorId: author.id },
   });
 
   await prisma.reviewerAssignment.create({
@@ -248,8 +285,8 @@ async function main() {
       status: "OVERDUE",
       reminderCount: 2,
       lastReminderAt: new Date("2026-07-17T09:00:00Z"),
-      confidentialityAgreementAccepted: true
-    }
+      confidentialityAgreementAccepted: true,
+    },
   });
 
   const templateVariables = [
@@ -263,13 +300,16 @@ async function main() {
     "reviewDueDate",
     "revisionDueDate",
     "decision",
-    "platformUrl"
+    "platformUrl",
   ];
   for (const [communicationType, subjectTemplate] of [
-    ["Submission Acknowledgement", "Submission Acknowledgement - {{manuscriptId}}"],
+    [
+      "Submission Acknowledgement",
+      "Submission Acknowledgement - {{manuscriptId}}",
+    ],
     ["Reviewer Invitation", "Reviewer Invitation - {{manuscriptId}}"],
     ["Reviewer Reminder", "Reviewer Reminder - {{manuscriptId}}"],
-    ["Final Decision", "Final Decision - {{manuscriptId}}"]
+    ["Final Decision", "Final Decision - {{manuscriptId}}"],
   ] as const) {
     await prisma.emailTemplate.upsert({
       where: {
@@ -277,8 +317,8 @@ async function main() {
           journalId: journal.id,
           communicationType,
           language: "en",
-          version: 1
-        }
+          version: 1,
+        },
       },
       update: {},
       create: {
@@ -286,25 +326,65 @@ async function main() {
         templateName: communicationType,
         communicationType,
         subjectTemplate,
-        htmlBody: "<p>Dear {{authorName}}{{reviewerName}},</p><p>{{manuscriptTitle}}</p><p>Please visit {{platformUrl}}.</p>",
-        plainTextBody: "Dear {{authorName}}{{reviewerName}},\n\n{{manuscriptTitle}}\n\nPlease visit {{platformUrl}}.",
-        availableVariables: templateVariables
-      }
+        htmlBody:
+          "<p>Dear {{authorName}}{{reviewerName}},</p><p>{{manuscriptTitle}}</p><p>Please visit {{platformUrl}}.</p>",
+        plainTextBody:
+          "Dear {{authorName}}{{reviewerName}},\n\n{{manuscriptTitle}}\n\nPlease visit {{platformUrl}}.",
+        availableVariables: templateVariables,
+      },
     });
   }
 
   for (const [name, category, offsetDays, relativeTo, recipients] of [
     ["Review due in seven days", "review", -7, "reviewDueAt", ["Reviewer"]],
     ["Review due in three days", "review", -3, "reviewDueAt", ["Reviewer"]],
-    ["Review due today", "review", 0, "reviewDueAt", ["Reviewer", "Handling Editor"]],
-    ["Review three days overdue", "review", 3, "reviewDueAt", ["Reviewer", "Handling Editor"]],
-    ["Revision due in seven days", "revision", -7, "revisionDueAt", ["Corresponding Author"]],
-    ["Invitation response overdue alert", "invitation", 1, "invitationResponseDueAt", ["Handling Editor"]]
+    [
+      "Review due today",
+      "review",
+      0,
+      "reviewDueAt",
+      ["Reviewer", "Handling Editor"],
+    ],
+    [
+      "Review three days overdue",
+      "review",
+      3,
+      "reviewDueAt",
+      ["Reviewer", "Handling Editor"],
+    ],
+    [
+      "Revision due in seven days",
+      "revision",
+      -7,
+      "revisionDueAt",
+      ["Corresponding Author"],
+    ],
+    [
+      "Invitation response overdue alert",
+      "invitation",
+      1,
+      "invitationResponseDueAt",
+      ["Handling Editor"],
+    ],
   ] as const) {
     await prisma.reminderRule.upsert({
-      where: { journalId_category_offsetDays_relativeTo: { journalId: journal.id, category, offsetDays, relativeTo } },
+      where: {
+        journalId_category_offsetDays_relativeTo: {
+          journalId: journal.id,
+          category,
+          offsetDays,
+          relativeTo,
+        },
+      },
       update: {},
-      create: { journalId: journal.id, name, category, offsetDays, relativeTo, recipientTypes: recipients }
+      create: {
+        journalId: journal.id,
+        name,
+        category,
+        offsetDays,
+        relativeTo,
+        recipientTypes: recipients,
+      },
     });
   }
 
@@ -320,9 +400,9 @@ async function main() {
         "Under Review",
         "Awaiting Editorial Decision",
         "Accepted",
-        "Published"
-      ]
-    }
+        "Published",
+      ],
+    },
   });
 }
 

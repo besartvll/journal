@@ -12,7 +12,7 @@ export const manuscriptAuthorInputSchema = z.object({
   authorOrder: z.number().int().positive(),
   role: z.enum(["Corresponding Author", "Co-author"]),
   isCorresponding: z.boolean(),
-  contributionStatement: z.string().optional()
+  contributionStatement: z.string().optional(),
 });
 
 export const manuscriptSubmissionSchema = z.object({
@@ -29,13 +29,21 @@ export const manuscriptSubmissionSchema = z.object({
   fundingInformation: z.string().optional(),
   conflictOfInterest: z.string().min(1),
   dataAvailability: z.string().min(1),
-  authors: z.array(manuscriptAuthorInputSchema).min(1)
+  authors: z.array(manuscriptAuthorInputSchema).min(1),
 });
 
-export function validateAuthorOrdering(authors: Array<{ email: string; authorOrder: number; isCorresponding: boolean }>) {
+export function validateAuthorOrdering(
+  authors: Array<{
+    email: string;
+    authorOrder: number;
+    isCorresponding: boolean;
+  }>,
+) {
   const corresponding = authors.filter((author) => author.isCorresponding);
   if (corresponding.length !== 1) {
-    throw new Error("Every manuscript must have exactly one corresponding author.");
+    throw new Error(
+      "Every manuscript must have exactly one corresponding author.",
+    );
   }
 
   const emails = new Set<string>();

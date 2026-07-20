@@ -26,7 +26,11 @@ export class ReviewerAssignmentsController {
 
   @Patch(":id/respond")
   @Permissions(PERMISSIONS.reviewsSubmit)
-  respond(@Param("id") id: string, @Body() dto: ReviewerResponseDto, @CurrentUser() user: RequestUser) {
+  respond(
+    @Param("id") id: string,
+    @Body() dto: ReviewerResponseDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.assignments.respond(id, dto, user);
   }
 }

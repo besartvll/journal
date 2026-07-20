@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
@@ -32,8 +40,15 @@ export class ManuscriptsController {
   }
 
   @Patch(":id/status")
-  @Permissions(PERMISSIONS.manuscriptsUpdateMetadata, PERMISSIONS.manuscriptsScreen)
-  changeStatus(@Param("id") id: string, @Body() dto: StatusChangeDto, @CurrentUser() user: RequestUser) {
+  @Permissions(
+    PERMISSIONS.manuscriptsUpdateMetadata,
+    PERMISSIONS.manuscriptsScreen,
+  )
+  changeStatus(
+    @Param("id") id: string,
+    @Body() dto: StatusChangeDto,
+    @CurrentUser() user: RequestUser,
+  ) {
     return this.manuscripts.changeStatus(id, dto, user);
   }
 }

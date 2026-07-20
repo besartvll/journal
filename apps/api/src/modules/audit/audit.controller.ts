@@ -16,8 +16,12 @@ export class AuditController {
   async list(@Query() query: PaginationDto) {
     const skip = (query.page - 1) * query.pageSize;
     const [items, total] = await this.prisma.$transaction([
-      this.prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, skip, take: query.pageSize }),
-      this.prisma.auditLog.count()
+      this.prisma.auditLog.findMany({
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: query.pageSize,
+      }),
+      this.prisma.auditLog.count(),
     ]);
     return { items, total, page: query.page, pageSize: query.pageSize };
   }

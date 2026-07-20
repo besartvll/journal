@@ -1,6 +1,12 @@
 import { Body, Controller, Param, Patch, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { IsArray, IsBoolean, IsOptional, IsString, IsUUID } from "class-validator";
+import {
+  IsArray,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from "class-validator";
 import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
@@ -54,13 +60,22 @@ export class ReviewReportsController {
         draft: dto.draft,
         submittedAt: dto.draft ? undefined : new Date(),
         lockedAt: dto.draft ? undefined : new Date(),
-        answers: { create: dto.answers.map((answer) => ({ questionId: answer.questionId, value: answer.value as never })) }
-      }
+        answers: {
+          create: dto.answers.map((answer) => ({
+            questionId: answer.questionId,
+            value: answer.value as never,
+          })),
+        },
+      },
     });
     if (!dto.draft) {
       await this.prisma.reviewerAssignment.update({
         where: { id: dto.assignmentId },
-        data: { status: "COMPLETED", reviewSubmittedAt: new Date(), reviewAcknowledgmentSent: true }
+        data: {
+          status: "COMPLETED",
+          reviewSubmittedAt: new Date(),
+          reviewAcknowledgmentSent: true,
+        },
       });
     }
     return report;
@@ -71,7 +86,12 @@ export class ReviewReportsController {
   reopen(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.prisma.reviewReport.update({
       where: { id },
-      data: { draft: true, lockedAt: null, reopenedAt: new Date(), reopenedById: user.sub }
+      data: {
+        draft: true,
+        lockedAt: null,
+        reopenedAt: new Date(),
+        reopenedById: user.sub,
+      },
     });
   }
 }

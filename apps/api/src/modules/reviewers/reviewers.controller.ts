@@ -39,13 +39,13 @@ export class ReviewersController {
                 { email: { contains: query.q, mode: "insensitive" } },
                 { institution: { contains: query.q, mode: "insensitive" } },
                 { expertise: { has: query.q } },
-                { keywords: { has: query.q } }
-              ]
+                { keywords: { has: query.q } },
+              ],
             }
           : {}),
-        ...(query.country ? { country: query.country } : {})
+        ...(query.country ? { country: query.country } : {}),
       },
-      orderBy: [{ currentActiveReviews: "asc" }, { onTimeReviewRate: "desc" }]
+      orderBy: [{ currentActiveReviews: "asc" }, { onTimeReviewRate: "desc" }],
     });
   }
 }

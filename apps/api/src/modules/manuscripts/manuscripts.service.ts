@@ -4,7 +4,7 @@ import {
   canTransition,
   formatManuscriptId,
   formatVersionId,
-  validateAuthorOrdering
+  validateAuthorOrdering,
 } from "@jms/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -14,10 +14,7 @@ import { PaginationDto } from "../../common/pagination.dto";
 import { StatusChangeDto, SubmitManuscriptDto } from "./dto";
 
 const statusToEnum = (status: string) =>
-  status
-    .replaceAll(" ", "_")
-    .replaceAll("-", "_")
-    .toUpperCase();
+  status.replaceAll(" ", "_").replaceAll("-", "_").toUpperCase();
 
 const enumToWorkflowLabel = (status: string) =>
   status
@@ -29,11 +26,13 @@ const enumToWorkflowLabel = (status: string) =>
 type RedactableManuscript = {
   reviewerAssignments: unknown[];
   communications: Array<{ recipientType: string } & Record<string, unknown>>;
-  decisions: Array<{
-    includedReviewerComments: unknown;
-    excludedConfidentialComments: boolean;
-    notes: unknown;
-  } & Record<string, unknown>>;
+  decisions: Array<
+    {
+      includedReviewerComments: unknown;
+      excludedConfidentialComments: boolean;
+      notes: unknown;
+    } & Record<string, unknown>
+  >;
   internalNotes: unknown;
 } & Record<string, unknown>;
 
@@ -41,13 +40,17 @@ export function redactManuscriptForAuthor(manuscript: RedactableManuscript) {
   return {
     ...manuscript,
     reviewerAssignments: [],
-    communications: manuscript.communications.filter((entry) => entry.recipientType === "Authors"),
+    communications: manuscript.communications.filter(
+      (entry) => entry.recipientType === "Authors",
+    ),
     decisions: manuscript.decisions.map((decision) => ({
       ...decision,
-      includedReviewerComments: decision.excludedConfidentialComments ? null : decision.includedReviewerComments,
-      notes: null
+      includedReviewerComments: decision.excludedConfidentialComments
+        ? null
+        : decision.includedReviewerComments,
+      notes: null,
     })),
-    internalNotes: null
+    internalNotes: null,
   };
 }
 
@@ -56,14 +59,23 @@ export class ManuscriptsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly communications: CommunicationsService
+    private readonly communications: CommunicationsService,
   ) {}
 
   async submit(dto: SubmitManuscriptDto, user: RequestUser) {
     validateAuthorOrdering(dto.authors);
-    const journal = await this.prisma.journal.findUniqueOrThrow({ where: { id: dto.journalId } });
-    const sequence = (await this.prisma.manuscript.count({ where: { journalId: dto.journalId } })) + 1;
-    const manuscriptId = formatManuscriptId(new Date().getFullYear(), journal.shortName, sequence);
+    const journal = await this.prisma.journal.findUniqueOrThrow({
+      where: { id: dto.journalId },
+    });
+    const sequence =
+      (await this.prisma.manuscript.count({
+        where: { journalId: dto.journalId },
+      })) + 1;
+    const manuscriptId = formatManuscriptId(
+      new Date().getFullYear(),
+      journal.shortName,
+      sequence,
+    );
     const versionId = formatVersionId(manuscriptId, 1);
 
     return this.prisma.$transaction(async (tx) => {
@@ -82,11 +94,11 @@ export class ManuscriptsService {
             ethicalDeclarations: dto.ethicalDeclarations,
             fundingInformation: dto.fundingInformation,
             conflictOfInterest: dto.conflictOfInterest,
-            dataAvailability: dto.dataAvailability
+            dataAvailability: dto.dataAvailability,
           }),
           status: "SUBMITTED",
-          createdById: user.sub
-        }
+          createdById: user.sub,
+        },
       });
 
       const manuscriptAuthors = [];
@@ -98,7 +110,7 @@ export class ManuscriptsService {
             lastName: entry.lastName,
             fullName: `${entry.firstName} ${entry.lastName}`,
             institution: entry.institution,
-            country: entry.country
+            country: entry.country,
           },
           create: {
             firstName: entry.firstName,
@@ -106,8 +118,8 @@ export class ManuscriptsService {
             fullName: `${entry.firstName} ${entry.lastName}`,
             email: entry.email.toLowerCase(),
             institution: entry.institution,
-            country: entry.country
-          }
+            country: entry.country,
+          },
         });
         manuscriptAuthors.push(
           await tx.manuscriptAuthor.create({
@@ -118,10 +130,10 @@ export class ManuscriptsService {
               authorRole: entry.role,
               affiliation: entry.institution,
               isCorresponding: entry.isCorresponding,
-              contributionStatement: entry.contributionStatement
+              contributionStatement: entry.contributionStatement,
             },
-            include: { author: true }
-          })
+            include: { author: true },
+          }),
         );
       }
 
@@ -143,16 +155,21 @@ export class ManuscriptsService {
               name: row.author.fullName,
               email: row.author.email,
               order: row.authorOrder,
-              corresponding: row.isCorresponding
-            }))
-          }
-        }
+              corresponding: row.isCorresponding,
+            })),
+          },
+        },
       });
 
-      const corresponding = manuscriptAuthors.find((entry) => entry.isCorresponding);
+      const corresponding = manuscriptAuthors.find(
+        (entry) => entry.isCorresponding,
+      );
       await tx.manuscript.update({
         where: { id: manuscript.id },
-        data: { currentVersionId: version.id, correspondingAuthorId: corresponding?.authorId }
+        data: {
+          currentVersionId: version.id,
+          correspondingAuthorId: corresponding?.authorId,
+        },
       });
       await tx.manuscriptStatusHistory.create({
         data: {
@@ -161,17 +178,19 @@ export class ManuscriptsService {
           previousStatus: "DRAFT",
           newStatus: "SUBMITTED",
           changedById: user.sub,
-          reason: "Final submission"
-        }
+          reason: "Final submission",
+        },
       });
 
       for (const keyword of dto.keywords) {
         const keywordRecord = await tx.keyword.upsert({
           where: { value: keyword.toLowerCase() },
           update: {},
-          create: { value: keyword.toLowerCase() }
+          create: { value: keyword.toLowerCase() },
         });
-        await tx.manuscriptKeyword.create({ data: { manuscriptId: manuscript.id, keywordId: keywordRecord.id } });
+        await tx.manuscriptKeyword.create({
+          data: { manuscriptId: manuscript.id, keywordId: keywordRecord.id },
+        });
       }
 
       await this.audit.log({
@@ -179,7 +198,7 @@ export class ManuscriptsService {
         action: "manuscript.submit",
         entityType: "Manuscript",
         entityId: manuscript.id,
-        newValues: { manuscriptId, versionId }
+        newValues: { manuscriptId, versionId },
       });
 
       await this.communications.logSystemEmail({
@@ -193,7 +212,7 @@ export class ManuscriptsService {
         recipientType: "Authors",
         communicationType: "Submission Acknowledgement",
         subject: `Submission Acknowledgement - ${manuscriptId}`,
-        notes: "Automatic acknowledgement queued after final submission."
+        notes: "Automatic acknowledgement queued after final submission.",
       });
 
       return this.findOne(manuscript.id, user);
@@ -202,18 +221,27 @@ export class ManuscriptsService {
 
   async list(query: PaginationDto, user: RequestUser) {
     const skip = (query.page - 1) * query.pageSize;
-    const canReadAll = user.permissions.includes(PERMISSIONS.manuscriptsReadAll);
+    const canReadAll = user.permissions.includes(
+      PERMISSIONS.manuscriptsReadAll,
+    );
     const where = {
       deletedAt: null,
       ...(query.search
         ? {
             OR: [
-              { manuscriptId: { contains: query.search, mode: "insensitive" as const } },
-              { title: { contains: query.search, mode: "insensitive" as const } }
-            ]
+              {
+                manuscriptId: {
+                  contains: query.search,
+                  mode: "insensitive" as const,
+                },
+              },
+              {
+                title: { contains: query.search, mode: "insensitive" as const },
+              },
+            ],
           }
         : {}),
-      ...(canReadAll ? {} : { createdById: user.sub })
+      ...(canReadAll ? {} : { createdById: user.sub }),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.manuscript.findMany({
@@ -221,9 +249,16 @@ export class ManuscriptsService {
         skip,
         take: query.pageSize,
         orderBy: { updatedAt: "desc" },
-        include: { articleType: true, currentVersion: true, authors: { include: { author: true }, orderBy: { authorOrder: "asc" } } }
+        include: {
+          articleType: true,
+          currentVersion: true,
+          authors: {
+            include: { author: true },
+            orderBy: { authorOrder: "asc" },
+          },
+        },
       }),
-      this.prisma.manuscript.count({ where })
+      this.prisma.manuscript.count({ where }),
     ]);
     return { items, total, page: query.page, pageSize: query.pageSize };
   }
@@ -237,15 +272,22 @@ export class ManuscriptsService {
         currentVersion: true,
         versions: { orderBy: { versionNumber: "desc" } },
         authors: { include: { author: true }, orderBy: { authorOrder: "asc" } },
-        reviewerAssignments: { include: { reviewer: true }, orderBy: { createdAt: "desc" } },
+        reviewerAssignments: {
+          include: { reviewer: true },
+          orderBy: { createdAt: "desc" },
+        },
         decisions: { orderBy: { decisionDate: "desc" } },
         communications: { orderBy: { communicationDate: "desc" } },
-        statusHistory: { orderBy: { changedAt: "desc" } }
-      }
+        statusHistory: { orderBy: { changedAt: "desc" } },
+      },
     });
-    const canReadAll = user.permissions.includes(PERMISSIONS.manuscriptsReadAll);
+    const canReadAll = user.permissions.includes(
+      PERMISSIONS.manuscriptsReadAll,
+    );
     if (!canReadAll && manuscript.createdById !== user.sub) {
-      throw new BadRequestException("You do not have access to this manuscript");
+      throw new BadRequestException(
+        "You do not have access to this manuscript",
+      );
     }
     if (!canReadAll) {
       return redactManuscriptForAuthor(manuscript);
@@ -254,14 +296,23 @@ export class ManuscriptsService {
   }
 
   async changeStatus(id: string, dto: StatusChangeDto, user: RequestUser) {
-    const manuscript = await this.prisma.manuscript.findUniqueOrThrow({ where: { id } });
+    const manuscript = await this.prisma.manuscript.findUniqueOrThrow({
+      where: { id },
+    });
     const newStatus = statusToEnum(dto.newStatus);
-    if (!canTransition(enumToWorkflowLabel(manuscript.status) as never, dto.newStatus as never)) {
-      throw new BadRequestException(`Invalid transition from ${manuscript.status} to ${newStatus}`);
+    if (
+      !canTransition(
+        enumToWorkflowLabel(manuscript.status) as never,
+        dto.newStatus as never,
+      )
+    ) {
+      throw new BadRequestException(
+        `Invalid transition from ${manuscript.status} to ${newStatus}`,
+      );
     }
     const updated = await this.prisma.manuscript.update({
       where: { id },
-      data: { status: newStatus as never, updatedById: user.sub }
+      data: { status: newStatus as never, updatedById: user.sub },
     });
     await this.prisma.manuscriptStatusHistory.create({
       data: {
@@ -271,8 +322,8 @@ export class ManuscriptsService {
         newStatus: newStatus as never,
         changedById: user.sub,
         reason: dto.reason,
-        internalNote: dto.internalNote
-      }
+        internalNote: dto.internalNote,
+      },
     });
     await this.audit.log({
       userId: user.sub,
@@ -280,7 +331,7 @@ export class ManuscriptsService {
       entityType: "Manuscript",
       entityId: id,
       previousValues: { status: manuscript.status },
-      newValues: { status: newStatus }
+      newValues: { status: newStatus },
     });
     return updated;
   }

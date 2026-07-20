@@ -26,8 +26,8 @@ export class AuditService {
         newValues: input.newValues as object,
         requestId: input.requestId,
         ipAddress: input.ipAddress,
-        userAgent: input.userAgent
-      }
+        userAgent: input.userAgent,
+      },
     });
   }
 }

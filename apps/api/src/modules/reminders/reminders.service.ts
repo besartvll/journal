@@ -11,21 +11,29 @@ export class RemindersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly communications: CommunicationsService,
-    @InjectQueue("reminders") private readonly reminderQueue: Queue
+    @InjectQueue("reminders") private readonly reminderQueue: Queue,
   ) {}
 
   async scheduleDueReminders(now = new Date()) {
-    const rules = await this.prisma.reminderRule.findMany({ where: { active: true } });
+    const rules = await this.prisma.reminderRule.findMany({
+      where: { active: true },
+    });
     const activeAssignments = await this.prisma.reviewerAssignment.findMany({
-      where: { active: true, reviewSubmittedAt: null, status: { notIn: ["DECLINED", "CANCELLED", "COMPLETED"] } },
-      include: { reviewer: true, manuscript: true, version: true }
+      where: {
+        active: true,
+        reviewSubmittedAt: null,
+        status: { notIn: ["DECLINED", "CANCELLED", "COMPLETED"] },
+      },
+      include: { reviewer: true, manuscript: true, version: true },
     });
 
     const executions = [];
     for (const assignment of activeAssignments) {
       for (const rule of rules.filter((item) => item.category === "review")) {
         if (!assignment.reviewDueAt) continue;
-        const triggerDate = new Date(assignment.reviewDueAt.getTime() + rule.offsetDays * DAY);
+        const triggerDate = new Date(
+          assignment.reviewDueAt.getTime() + rule.offsetDays * DAY,
+        );
         if (triggerDate > now) continue;
         const executionKey = `${rule.id}:${assignment.id}:${triggerDate.toISOString().slice(0, 10)}`;
         const execution = await this.prisma.reminderExecution.upsert({
@@ -36,11 +44,15 @@ export class RemindersService {
             reviewerAssignmentId: assignment.id,
             manuscriptId: assignment.manuscriptId,
             dueAt: triggerDate,
-            executionKey
-          }
+            executionKey,
+          },
         });
         if (!execution.executedAt) {
-          await this.reminderQueue.add("execute", { executionId: execution.id }, { jobId: executionKey, attempts: 3 });
+          await this.reminderQueue.add(
+            "execute",
+            { executionId: execution.id },
+            { jobId: executionKey, attempts: 3 },
+          );
           executions.push(execution);
         }
       }
@@ -53,8 +65,10 @@ export class RemindersService {
       where: { id: executionId },
       include: {
         rule: true,
-        reviewerAssignment: { include: { reviewer: true, manuscript: true, version: true } }
-      }
+        reviewerAssignment: {
+          include: { reviewer: true, manuscript: true, version: true },
+        },
+      },
     });
     if (execution.executedAt || !execution.reviewerAssignment) return execution;
     const assignment = execution.reviewerAssignment;
@@ -66,15 +80,15 @@ export class RemindersService {
       communicationType: "Reviewer Reminder",
       subject: `Reviewer Reminder - ${assignment.manuscript.manuscriptId}`,
       relatedReviewerAssignmentId: assignment.id,
-      notes: `Review due date: ${assignment.reviewDueAt?.toISOString().slice(0, 10)}.`
+      notes: `Review due date: ${assignment.reviewDueAt?.toISOString().slice(0, 10)}.`,
     });
     await this.prisma.reviewerAssignment.update({
       where: { id: assignment.id },
-      data: { reminderCount: { increment: 1 }, lastReminderAt: new Date() }
+      data: { reminderCount: { increment: 1 }, lastReminderAt: new Date() },
     });
     return this.prisma.reminderExecution.update({
       where: { id: execution.id },
-      data: { executedAt: new Date(), deliveryStatus: "QUEUED" }
+      data: { executedAt: new Date(), deliveryStatus: "QUEUED" },
     });
   }
 }

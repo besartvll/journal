@@ -8,7 +8,7 @@ export const ROLES = [
   "Reviewer",
   "Author",
   "Production Editor",
-  "Read-only Auditor"
+  "Read-only Auditor",
 ] as const;
 
 export type DefaultRole = (typeof ROLES)[number];
@@ -35,7 +35,7 @@ export const PERMISSIONS = {
   communicationsSend: "communications.send",
   productionManage: "production.manage",
   reportsRead: "reports.read",
-  settingsManage: "settings.manage"
+  settingsManage: "settings.manage",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -50,7 +50,7 @@ export const ROLE_PERMISSION_MATRIX: Record<DefaultRole, Permission[]> = {
     PERMISSIONS.decisionsApprove,
     PERMISSIONS.communicationsSend,
     PERMISSIONS.reportsRead,
-    PERMISSIONS.auditRead
+    PERMISSIONS.auditRead,
   ],
   "Managing Editor": [
     PERMISSIONS.manuscriptsReadAll,
@@ -61,34 +61,34 @@ export const ROLE_PERMISSION_MATRIX: Record<DefaultRole, Permission[]> = {
     PERMISSIONS.reviewsRead,
     PERMISSIONS.decisionsCreate,
     PERMISSIONS.communicationsSend,
-    PERMISSIONS.reportsRead
+    PERMISSIONS.reportsRead,
   ],
   "Handling Editor": [
     PERMISSIONS.manuscriptsReadAssigned,
     PERMISSIONS.reviewersInvite,
     PERMISSIONS.reviewsRead,
     PERMISSIONS.decisionsCreate,
-    PERMISSIONS.communicationsSend
+    PERMISSIONS.communicationsSend,
   ],
   "Section Editor": [
     PERMISSIONS.manuscriptsReadAssigned,
     PERMISSIONS.reviewsRead,
-    PERMISSIONS.decisionsCreate
+    PERMISSIONS.decisionsCreate,
   ],
   "Editorial Board Member": [
     PERMISSIONS.manuscriptsReadAssigned,
-    PERMISSIONS.reviewsRead
+    PERMISSIONS.reviewsRead,
   ],
   Reviewer: [PERMISSIONS.manuscriptsReadAssigned, PERMISSIONS.reviewsSubmit],
   Author: [PERMISSIONS.manuscriptsSubmit, PERMISSIONS.manuscriptsReadOwn],
   "Production Editor": [
     PERMISSIONS.manuscriptsReadAll,
     PERMISSIONS.productionManage,
-    PERMISSIONS.communicationsSend
+    PERMISSIONS.communicationsSend,
   ],
   "Read-only Auditor": [
     PERMISSIONS.manuscriptsReadAll,
     PERMISSIONS.auditRead,
-    PERMISSIONS.reportsRead
-  ]
+    PERMISSIONS.reportsRead,
+  ],
 };

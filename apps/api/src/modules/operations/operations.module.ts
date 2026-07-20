@@ -13,7 +13,7 @@ import { ProductionController } from "./production.controller";
     FilesController,
     ReportsController,
     SettingsController,
-    ProductionController
-  ]
+    ProductionController,
+  ],
 })
 export class OperationsModule {}

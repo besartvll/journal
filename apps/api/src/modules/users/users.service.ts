@@ -12,9 +12,19 @@ export class UsersService {
       ? {
           OR: [
             { email: { contains: query.search, mode: "insensitive" as const } },
-            { fullName: { contains: query.search, mode: "insensitive" as const } },
-            { institution: { contains: query.search, mode: "insensitive" as const } }
-          ]
+            {
+              fullName: {
+                contains: query.search,
+                mode: "insensitive" as const,
+              },
+            },
+            {
+              institution: {
+                contains: query.search,
+                mode: "insensitive" as const,
+              },
+            },
+          ],
         }
       : {};
     const [items, total] = await this.prisma.$transaction([
@@ -23,9 +33,9 @@ export class UsersService {
         skip,
         take: query.pageSize,
         orderBy: { fullName: "asc" },
-        include: { roles: { include: { role: true } } }
+        include: { roles: { include: { role: true } } },
       }),
-      this.prisma.user.count({ where })
+      this.prisma.user.count({ where }),
     ]);
     return { items, total, page: query.page, pageSize: query.pageSize };
   }

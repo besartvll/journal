@@ -7,7 +7,8 @@ import { PrismaService } from "../../prisma/prisma.service";
 
 class ProductionDto {
   @IsString()
-  status!: "COPYEDITING" | "PROOFS" | "CORRECTIONS_RECEIVED" | "READY" | "PUBLISHED";
+  status!:
+    "COPYEDITING" | "PROOFS" | "CORRECTIONS_RECEIVED" | "READY" | "PUBLISHED";
 
   @IsOptional()
   @IsString()
@@ -27,16 +28,22 @@ export class ProductionController {
   @Get()
   @Permissions(PERMISSIONS.productionManage)
   list() {
-    return this.prisma.productionRecord.findMany({ include: { manuscript: true }, orderBy: { updatedAt: "desc" } });
+    return this.prisma.productionRecord.findMany({
+      include: { manuscript: true },
+      orderBy: { updatedAt: "desc" },
+    });
   }
 
   @Put("manuscript/:manuscriptId")
   @Permissions(PERMISSIONS.productionManage)
-  upsert(@Param("manuscriptId") manuscriptId: string, @Body() dto: ProductionDto) {
+  upsert(
+    @Param("manuscriptId") manuscriptId: string,
+    @Body() dto: ProductionDto,
+  ) {
     return this.prisma.productionRecord.upsert({
       where: { manuscriptId },
       update: dto,
-      create: { manuscriptId, ...dto }
+      create: { manuscriptId, ...dto },
     });
   }
 }

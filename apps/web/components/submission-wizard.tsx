@@ -15,7 +15,7 @@ const schema = z.object({
   coauthors: z.string().optional(),
   conflictOfInterest: z.string().min(1),
   dataAvailability: z.string().min(1),
-  confirmation: z.boolean().refine(Boolean)
+  confirmation: z.boolean().refine(Boolean),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -24,10 +24,10 @@ export function SubmissionWizard() {
   const {
     register,
     handleSubmit,
-    formState: { errors }
+    formState: { errors },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { articleType: "Research Article" }
+    defaultValues: { articleType: "Research Article" },
   });
 
   return (
@@ -46,19 +46,28 @@ export function SubmissionWizard() {
           </select>
         </Field>
         <Field label="Keywords">
-          <input {...register("keywords")} placeholder="trade, growth, econometrics" />
+          <input
+            {...register("keywords")}
+            placeholder="trade, growth, econometrics"
+          />
         </Field>
         <div className="md:col-span-2">
           <Field label="Manuscript title">
             <input {...register("title")} />
           </Field>
-          {errors.title && <p className="mt-1 text-sm text-red-700">{errors.title.message}</p>}
+          {errors.title && (
+            <p className="mt-1 text-sm text-red-700">{errors.title.message}</p>
+          )}
         </div>
         <div className="md:col-span-2">
           <Field label="Abstract">
             <textarea rows={6} {...register("abstract")} />
           </Field>
-          {errors.abstract && <p className="mt-1 text-sm text-red-700">{errors.abstract.message}</p>}
+          {errors.abstract && (
+            <p className="mt-1 text-sm text-red-700">
+              {errors.abstract.message}
+            </p>
+          )}
         </div>
       </section>
 
@@ -67,7 +76,10 @@ export function SubmissionWizard() {
           <input {...register("correspondingEmail")} />
         </Field>
         <Field label="Co-authors in order">
-          <input {...register("coauthors")} placeholder="Name <email>; Name <email>" />
+          <input
+            {...register("coauthors")}
+            placeholder="Name <email>; Name <email>"
+          />
         </Field>
         <Field label="Conflict of interest">
           <textarea rows={4} {...register("conflictOfInterest")} />
@@ -81,12 +93,21 @@ export function SubmissionWizard() {
         <div className="flex min-h-32 items-center justify-center rounded-md border border-dashed border-stone-300 bg-stone-50">
           <div className="text-center">
             <Upload className="mx-auto text-stone-500" />
-            <p className="mt-2 text-sm font-medium text-stone-700">Manuscript, title page, cover letter, supplementary files</p>
+            <p className="mt-2 text-sm font-medium text-stone-700">
+              Manuscript, title page, cover letter, supplementary files
+            </p>
           </div>
         </div>
         <label className="flex items-start gap-3 text-sm text-stone-700">
-          <input type="checkbox" className="mt-1 size-4" {...register("confirmation")} />
-          <span>I confirm that all authors approve this submission and the manuscript is not under consideration elsewhere.</span>
+          <input
+            type="checkbox"
+            className="mt-1 size-4"
+            {...register("confirmation")}
+          />
+          <span>
+            I confirm that all authors approve this submission and the
+            manuscript is not under consideration elsewhere.
+          </span>
         </label>
       </section>
 

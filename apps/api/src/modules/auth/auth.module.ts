@@ -8,6 +8,6 @@ import { CommunicationsModule } from "../communications/communications.module";
   imports: [UsersModule, CommunicationsModule],
   controllers: [AuthController],
   providers: [AuthService],
-  exports: [AuthService]
+  exports: [AuthService],
 })
 export class AuthModule {}

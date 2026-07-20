@@ -10,20 +10,22 @@ async function bootstrap() {
   app.use(helmet());
   app.enableCors({
     origin: process.env.WEB_APP_URL ?? "http://localhost:3000",
-    credentials: true
+    credentials: true,
   });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
-      transform: true
-    })
+      transform: true,
+    }),
   );
   app.setGlobalPrefix("api");
 
   const swagger = new DocumentBuilder()
     .setTitle("Journal Management System API")
-    .setDescription("REST API for manuscript submission, editorial workflow, peer review, reminders, and publication tracking.")
+    .setDescription(
+      "REST API for manuscript submission, editorial workflow, peer review, reminders, and publication tracking.",
+    )
     .setVersion("0.1.0")
     .addBearerAuth()
     .build();

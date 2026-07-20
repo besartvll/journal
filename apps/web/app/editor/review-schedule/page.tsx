@@ -3,9 +3,30 @@ import { Button, StatusBadge } from "@jms/ui";
 import { AppShell, DataTable } from "../../../components/app-shell";
 
 const schedule = [
-  ["26-JEA-0001-001-REV01", "26-JEA-0001", "Dr. Lena Reviewer", "2026-07-10", "Overdue", "10"],
-  ["26-JEA-0002-001-REV01", "26-JEA-0002", "Prof. Arben D.", "2026-07-24", "Due Soon", "4"],
-  ["26-JEA-0003-001-REV01", "26-JEA-0003", "Dr. Nora K.", "2026-08-04", "On Track", "15"]
+  [
+    "26-JEA-0001-001-REV01",
+    "26-JEA-0001",
+    "Dr. Lena Reviewer",
+    "2026-07-10",
+    "Overdue",
+    "10",
+  ],
+  [
+    "26-JEA-0002-001-REV01",
+    "26-JEA-0002",
+    "Prof. Arben D.",
+    "2026-07-24",
+    "Due Soon",
+    "4",
+  ],
+  [
+    "26-JEA-0003-001-REV01",
+    "26-JEA-0003",
+    "Dr. Nora K.",
+    "2026-08-04",
+    "On Track",
+    "15",
+  ],
 ];
 
 export default function ReviewSchedulePage() {
@@ -19,9 +40,13 @@ export default function ReviewSchedulePage() {
             <option>Due Soon</option>
             <option>Completed</option>
           </select>
-          <Button variant="secondary"><Filter size={16} /> Apply</Button>
+          <Button variant="secondary">
+            <Filter size={16} /> Apply
+          </Button>
         </div>
-        <Button><CalendarClock size={16} /> Run reminders</Button>
+        <Button>
+          <CalendarClock size={16} /> Run reminders
+        </Button>
       </div>
       <DataTable>
         <table className="w-full text-left text-sm">
@@ -42,7 +67,19 @@ export default function ReviewSchedulePage() {
                 <td className="px-4 py-3">{row[1]}</td>
                 <td className="px-4 py-3">{row[2]}</td>
                 <td className="px-4 py-3">{row[3]}</td>
-                <td className="px-4 py-3"><StatusBadge tone={row[4] === "Overdue" ? "red" : row[4] === "Due Soon" ? "yellow" : "green"}>{row[4]}</StatusBadge></td>
+                <td className="px-4 py-3">
+                  <StatusBadge
+                    tone={
+                      row[4] === "Overdue"
+                        ? "red"
+                        : row[4] === "Due Soon"
+                          ? "yellow"
+                          : "green"
+                    }
+                  >
+                    {row[4]}
+                  </StatusBadge>
+                </td>
                 <td className="px-4 py-3">{row[5]}</td>
               </tr>
             ))}

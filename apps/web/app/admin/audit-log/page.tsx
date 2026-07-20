@@ -15,11 +15,29 @@ export default function AuditLogPage() {
           </thead>
           <tbody>
             {[
-              ["2026-07-20 10:21", "Mira Editor", "reviewer.invite", "ReviewerAssignment"],
-              ["2026-07-20 09:48", "System", "reminder.execute", "ReminderExecution"],
-              ["2026-07-19 16:12", "Arta Krasniqi", "manuscript.submit", "Manuscript"]
+              [
+                "2026-07-20 10:21",
+                "Mira Editor",
+                "reviewer.invite",
+                "ReviewerAssignment",
+              ],
+              [
+                "2026-07-20 09:48",
+                "System",
+                "reminder.execute",
+                "ReminderExecution",
+              ],
+              [
+                "2026-07-19 16:12",
+                "Arta Krasniqi",
+                "manuscript.submit",
+                "Manuscript",
+              ],
             ].map((row) => (
-              <tr key={`${row[0]}-${row[2]}`} className="border-t border-stone-100">
+              <tr
+                key={`${row[0]}-${row[2]}`}
+                className="border-t border-stone-100"
+              >
                 <td className="px-4 py-3">{row[0]}</td>
                 <td className="px-4 py-3">{row[1]}</td>
                 <td className="px-4 py-3 font-mono text-xs">{row[2]}</td>

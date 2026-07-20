@@ -6,9 +6,12 @@ import { ReminderProcessor } from "./reminder.processor";
 import { CommunicationsModule } from "../communications/communications.module";
 
 @Module({
-  imports: [BullModule.registerQueue({ name: "reminders" }), CommunicationsModule],
+  imports: [
+    BullModule.registerQueue({ name: "reminders" }),
+    CommunicationsModule,
+  ],
   controllers: [RemindersController],
   providers: [RemindersService, ReminderProcessor],
-  exports: [RemindersService]
+  exports: [RemindersService],
 })
 export class RemindersModule {}

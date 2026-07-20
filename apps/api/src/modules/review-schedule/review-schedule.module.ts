@@ -5,6 +5,6 @@ import { ReviewScheduleService } from "./review-schedule.service";
 @Module({
   controllers: [ReviewScheduleController],
   providers: [ReviewScheduleService],
-  exports: [ReviewScheduleService]
+  exports: [ReviewScheduleService],
 })
 export class ReviewScheduleModule {}

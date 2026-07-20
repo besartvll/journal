@@ -7,6 +7,6 @@ import { CommunicationsModule } from "../communications/communications.module";
   imports: [CommunicationsModule],
   controllers: [ReviewerAssignmentsController],
   providers: [ReviewerAssignmentsService],
-  exports: [ReviewerAssignmentsService]
+  exports: [ReviewerAssignmentsService],
 })
 export class ReviewerAssignmentsModule {}

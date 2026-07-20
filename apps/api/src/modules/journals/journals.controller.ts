@@ -15,7 +15,7 @@ export class JournalsController {
   list() {
     return this.prisma.journal.findMany({
       where: { deletedAt: null },
-      include: { articleTypes: true, reminderRules: true }
+      include: { articleTypes: true, reminderRules: true },
     });
   }
 
@@ -24,7 +24,12 @@ export class JournalsController {
   settings(@Param("id") id: string) {
     return this.prisma.journal.findUniqueOrThrow({
       where: { id },
-      include: { settings: true, articleTypes: true, emailTemplates: true, reminderRules: true }
+      include: {
+        settings: true,
+        articleTypes: true,
+        emailTemplates: true,
+        reminderRules: true,
+      },
     });
   }
 }

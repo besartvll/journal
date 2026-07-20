@@ -7,7 +7,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 export class CommunicationsService {
   constructor(
     private readonly prisma: PrismaService,
-    @InjectQueue("email") private readonly emailQueue: Queue
+    @InjectQueue("email") private readonly emailQueue: Queue,
   ) {}
 
   async logSystemEmail(input: {
@@ -37,8 +37,8 @@ export class CommunicationsService {
         relatedReviewerAssignmentId: input.relatedReviewerAssignmentId,
         relatedEditorialDecisionId: input.relatedEditorialDecisionId,
         relatedRevisionId: input.relatedRevisionId,
-        notes: input.notes
-      }
+        notes: input.notes,
+      },
     });
 
     const idempotencyKey = `${input.communicationType}:${input.toEmail}:${input.manuscriptId ?? "none"}:${input.versionId ?? "none"}`;
@@ -51,10 +51,18 @@ export class CommunicationsService {
         ccEmails: input.ccEmails ?? [],
         subject: input.subject,
         htmlBody: `<p>${input.notes ?? input.subject}</p>`,
-        plainTextBody: input.notes ?? input.subject
-      }
+        plainTextBody: input.notes ?? input.subject,
+      },
     });
-    await this.emailQueue.add("send", { idempotencyKey, communicationLogId: log.id }, { jobId: idempotencyKey, attempts: 5, backoff: { type: "exponential", delay: 10_000 } });
+    await this.emailQueue.add(
+      "send",
+      { idempotencyKey, communicationLogId: log.id },
+      {
+        jobId: idempotencyKey,
+        attempts: 5,
+        backoff: { type: "exponential", delay: 10_000 },
+      },
+    );
     return log;
   }
 }

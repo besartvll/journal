@@ -4,10 +4,15 @@ import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "JEA Journal Management System",
-  description: "Academic journal manuscript submission, peer review, editorial decisions, reminders, and publication tracking."
+  description:
+    "Academic journal manuscript submission, peer review, editorial decisions, reminders, and publication tracking.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="en">
       <body>

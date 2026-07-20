@@ -7,6 +7,6 @@ import { CommunicationsModule } from "../communications/communications.module";
   imports: [CommunicationsModule],
   controllers: [ManuscriptsController],
   providers: [ManuscriptsService],
-  exports: [ManuscriptsService]
+  exports: [ManuscriptsService],
 })
 export class ManuscriptsModule {}
