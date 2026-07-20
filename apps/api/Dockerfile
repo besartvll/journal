@@ -18,6 +18,7 @@ RUN npm run db:generate && npm run build --workspace @jms/config && npm run buil
 FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+EXPOSE 3001
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/packages/database/prisma ./packages/database/prisma

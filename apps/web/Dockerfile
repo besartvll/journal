@@ -11,6 +11,8 @@ RUN npm ci
 
 FROM node:20-alpine AS build
 WORKDIR /app
+ARG NEXT_PUBLIC_API_URL=http://localhost:3001
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build --workspace @jms/shared && npm run build --workspace @jms/ui && npm run build --workspace @jms/web
@@ -18,6 +20,7 @@ RUN npm run build --workspace @jms/shared && npm run build --workspace @jms/ui &
 FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+EXPOSE 3000
 COPY --from=build /app/apps/web/.next/standalone ./
 COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build /app/apps/web/public ./apps/web/public

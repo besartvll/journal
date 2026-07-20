@@ -188,7 +188,10 @@ async function main() {
     const user = await prisma.user.upsert({
       where: { email: entry.email },
       update: {
+        firstName: entry.firstName,
+        lastName: entry.lastName,
         fullName: entry.fullName,
+        passwordHash,
         active: true,
         emailVerifiedAt: new Date(),
       },
@@ -202,6 +205,10 @@ async function main() {
         country: "Kosovo",
         emailVerifiedAt: new Date(),
       },
+    });
+    await prisma.userSession.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
     });
     users.set(entry.email, user);
   }

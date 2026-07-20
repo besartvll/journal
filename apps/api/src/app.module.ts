@@ -27,6 +27,7 @@ import { RbacGuard } from "./common/rbac.guard";
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: [".env", "apps/api/.env"],
       validate: (config) => parseEnv(config),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),

@@ -9,10 +9,13 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { apiJson, API_BASE_URL } from "./api-client";
 
 export type SessionUser = {
   id: string;
   email: string;
+  firstName: string;
+  lastName: string;
   fullName: string;
   active: boolean;
   emailVerified: boolean;
@@ -37,7 +40,11 @@ type AuthContextValue = {
   loading: boolean;
   error: string | null;
   hasPermission: (permission: string | readonly string[]) => boolean;
-  login: (input: { email: string; password: string }) => Promise<AuthResponse>;
+  login: (input: {
+    email: string;
+    password: string;
+    rememberMe?: boolean;
+  }) => Promise<AuthResponse>;
   register: (input: {
     email: string;
     password: string;
@@ -53,21 +60,7 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export const apiBase =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
-  "http://localhost:4000/api";
-
-async function parseJson<T>(response: Response): Promise<T> {
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message =
-      typeof payload === "object" && payload && "message" in payload
-        ? String(payload.message)
-        : "Request failed";
-    throw new Error(message);
-  }
-  return payload as T;
-}
+export const apiBase = API_BASE_URL;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -88,13 +81,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${apiBase}/auth/refresh`, {
+    apiJson<AuthResponse>("/auth/refresh", {
       method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
       body: "{}",
     })
-      .then((response) => parseJson<AuthResponse>(response))
       .then((session) => {
         if (!cancelled) establishSession(session);
       })
@@ -114,13 +104,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [establishSession]);
 
   const login = useCallback(
-    async (input: { email: string; password: string }) => {
-      const session = await fetch(`${apiBase}/auth/login`, {
+    async (input: {
+      email: string;
+      password: string;
+      rememberMe?: boolean;
+    }) => {
+      const session = await apiJson<AuthResponse>("/auth/login", {
         method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
-      }).then((response) => parseJson<AuthResponse>(response));
+      });
       return establishSession(session);
     },
     [establishSession],
@@ -135,12 +127,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       institution?: string;
       country?: string;
     }) => {
-      const session = await fetch(`${apiBase}/auth/register`, {
+      const session = await apiJson<AuthResponse>("/auth/register", {
         method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
-      }).then((response) => parseJson<AuthResponse>(response));
+      });
       return establishSession(session);
     },
     [establishSession],

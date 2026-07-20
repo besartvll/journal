@@ -26,7 +26,7 @@ docs/         architecture and operating documentation
 
 1. Install Node.js 20+ and Docker.
 2. Copy `.env.example` to `.env` and replace secrets.
-3. Start services: `docker compose up postgres redis minio mailpit`.
+3. Start PostgreSQL locally or with Docker. The local database name is `journal_management`.
 4. Install dependencies: `npm install`.
 5. Generate Prisma client: `npm run db:generate`.
 6. Create migrations: `npm run db:migrate`.
@@ -34,7 +34,13 @@ docs/         architecture and operating documentation
 8. Seed development data: `npm run db:seed`.
 9. Start the API and web apps: `npm run dev`.
 
-Swagger is served from `http://localhost:4000/docs`.
+Frontend: `http://localhost:3000`
+
+Backend health: `http://localhost:3001/health`
+
+Login API: `POST http://localhost:3001/api/auth/login`
+
+Swagger is served from `http://localhost:3001/docs`.
 
 ## Seed Accounts
 

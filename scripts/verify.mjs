@@ -5,7 +5,7 @@ const env = {
   NODE_ENV: process.env.NODE_ENV ?? "test",
   DATABASE_URL:
     process.env.DATABASE_URL ??
-    "postgresql://jms:jms@localhost:5432/jms?schema=public",
+    "postgresql://postgres:postgres@localhost:5432/journal_management?schema=public",
   REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
   JWT_ACCESS_SECRET:
     process.env.JWT_ACCESS_SECRET ??
@@ -13,7 +13,23 @@ const env = {
   JWT_REFRESH_SECRET:
     process.env.JWT_REFRESH_SECRET ??
     "local-refresh-secret-must-be-at-least-32-characters",
+  JWT_ACCESS_TTL: process.env.JWT_ACCESS_TTL ?? "15m",
+  JWT_REFRESH_TTL: process.env.JWT_REFRESH_TTL ?? "7d",
+  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN ?? "15m",
+  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN ?? "7d",
+  JWT_REFRESH_COOKIE_MAX_AGE_DAYS:
+    process.env.JWT_REFRESH_COOKIE_MAX_AGE_DAYS ?? "7",
+  API_PORT: process.env.API_PORT ?? "3001",
+  PORT: process.env.PORT ?? "3001",
   WEB_APP_URL: process.env.WEB_APP_URL ?? "http://localhost:3000",
+  FRONTEND_URL: process.env.FRONTEND_URL ?? "http://localhost:3000",
+  CORS_ORIGINS: process.env.CORS_ORIGINS ?? "http://localhost:3000",
+  NEXT_PUBLIC_API_URL:
+    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001",
+  COOKIE_SECURE: process.env.COOKIE_SECURE ?? "false",
+  COOKIE_SAME_SITE: process.env.COOKIE_SAME_SITE ?? "lax",
+  COOKIE_PATH: process.env.COOKIE_PATH ?? "/",
+  REFRESH_COOKIE_NAME: process.env.REFRESH_COOKIE_NAME ?? "jms_refresh",
   SMTP_HOST: process.env.SMTP_HOST ?? "localhost",
   SMTP_PORT: process.env.SMTP_PORT ?? "1025",
   SMTP_FROM: process.env.SMTP_FROM ?? "editorial-office@example.org",
@@ -25,6 +41,7 @@ const env = {
   S3_FORCE_PATH_STYLE: process.env.S3_FORCE_PATH_STYLE ?? "true",
   PASSWORD_PEPPER:
     process.env.PASSWORD_PEPPER ?? "local-password-pepper-at-least-16-chars",
+  BCRYPT_ROUNDS: process.env.BCRYPT_ROUNDS ?? "12",
 };
 
 const npm = "npm";

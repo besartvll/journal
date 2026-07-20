@@ -1,12 +1,14 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { JwtService } from "@nestjs/jwt";
 import type { DefaultRole } from "@jms/shared";
 import * as argon2 from "argon2";
-import { nanoid } from "nanoid";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { RegisterDto, ResetPasswordDto } from "./dto";
@@ -20,9 +22,12 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
-    });
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user
+      .findFirst({
+        where: { email: { equals: email, mode: "insensitive" } },
+      })
+      .catch((error) => this.handleDatabaseError(error));
     if (existing) throw new BadRequestException("Email is already registered");
 
     const authorRole = await this.prisma.role.findUnique({
@@ -65,24 +70,33 @@ export class AuthService {
       entityType: "User",
       entityId: user.id,
     });
-    return this.issueTokens(user.id);
+    return this.issueTokens(user.id, true);
   }
 
-  async login(input: { email: string; password: string }) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: input.email.toLowerCase() },
-      include: {
-        roles: {
-          include: {
-            role: {
-              include: { permissions: { include: { permission: true } } },
+  async login(input: {
+    email: string;
+    password: string;
+    rememberMe?: boolean;
+  }) {
+    const email = input.email.trim().toLowerCase();
+    const user = await this.prisma.user
+      .findFirst({
+        where: { email: { equals: email, mode: "insensitive" } },
+        include: {
+          roles: {
+            include: {
+              role: {
+                include: { permissions: { include: { permission: true } } },
+              },
             },
           },
         },
-      },
-    });
-    if (!user || !user.active)
-      throw new UnauthorizedException("Invalid credentials");
+      })
+      .catch((error) => this.handleDatabaseError(error));
+    if (!user) throw new UnauthorizedException("Invalid credentials");
+    if (!user.active) throw new ForbiddenException("Account is inactive");
+    if (!user.emailVerifiedAt)
+      throw new ForbiddenException("Email address is not verified");
     if (user.lockedUntil && user.lockedUntil > new Date())
       throw new UnauthorizedException("Account is temporarily locked");
 
@@ -122,20 +136,17 @@ export class AuthService {
       entityType: "User",
       entityId: user.id,
     });
-    return this.issueTokens(user.id);
+    return this.issueTokens(user.id, Boolean(input.rememberMe));
   }
 
   async refresh(refreshToken?: string) {
     if (!refreshToken) throw new UnauthorizedException("Invalid session");
-    const payload = await this.jwt.verifyAsync<{
-      sub: string;
-      sessionId: string;
-    }>(refreshToken, {
-      secret: process.env.JWT_REFRESH_SECRET,
-    });
-    const session = await this.prisma.userSession.findUnique({
-      where: { id: payload.sessionId },
-    });
+    const payload = await this.verifyRefreshToken(refreshToken);
+    const session = await this.prisma.userSession
+      .findUnique({
+        where: { id: payload.sessionId },
+      })
+      .catch((error) => this.handleDatabaseError(error));
     if (!session || session.revokedAt || session.expiresAt < new Date())
       throw new UnauthorizedException("Invalid session");
     const valid = await argon2
@@ -147,20 +158,29 @@ export class AuthService {
       where: { id: session.id },
       data: { revokedAt: new Date() },
     });
-    return this.issueTokens(payload.sub);
+    return this.issueTokens(payload.sub, Boolean(payload.rememberMe));
   }
 
   async logout(refreshToken?: string) {
     if (!refreshToken) return { ok: true };
-    const payload = await this.jwt.verifyAsync<{ sessionId: string }>(
-      refreshToken,
-      {
-        secret: process.env.JWT_REFRESH_SECRET,
-      },
-    );
+    const payload = await this.verifyRefreshToken(refreshToken);
     await this.prisma.userSession.update({
       where: { id: payload.sessionId },
       data: { revokedAt: new Date() },
+    });
+    return { ok: true };
+  }
+
+  async logoutAll(userId: string) {
+    await this.prisma.userSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await this.audit.log({
+      userId,
+      action: "auth.logout_all",
+      entityType: "User",
+      entityId: userId,
     });
     return { ok: true };
   }
@@ -202,7 +222,15 @@ export class AuthService {
     });
     await this.prisma.user.update({
       where: { id: payload.sub },
-      data: { passwordHash: await this.hashPassword(dto.password) },
+      data: {
+        passwordHash: await this.hashPassword(dto.password),
+        sessions: {
+          updateMany: {
+            where: { revokedAt: null },
+            data: { revokedAt: new Date() },
+          },
+        },
+      },
     });
     await this.audit.log({
       userId: payload.sub,
@@ -213,7 +241,7 @@ export class AuthService {
     return { ok: true };
   }
 
-  private async issueTokens(userId: string) {
+  private async issueTokens(userId: string, rememberMe: boolean) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       include: {
@@ -227,7 +255,7 @@ export class AuthService {
       },
     });
     const serialized = this.serializeUser(user);
-    const sessionId = nanoid();
+    const sessionId = randomUUID();
     const accessToken = await this.jwt.signAsync(
       {
         sub: user.id,
@@ -237,14 +265,14 @@ export class AuthService {
       },
       {
         secret: process.env.JWT_ACCESS_SECRET,
-        expiresIn: process.env.JWT_ACCESS_TTL ?? "15m",
+        expiresIn: this.accessTokenTtl(),
       },
     );
     const refreshToken = await this.jwt.signAsync(
-      { sub: user.id, sessionId },
+      { sub: user.id, sessionId, rememberMe },
       {
         secret: process.env.JWT_REFRESH_SECRET,
-        expiresIn: process.env.JWT_REFRESH_TTL ?? "30d",
+        expiresIn: this.refreshTokenTtl(),
       },
     );
     await this.prisma.userSession.create({
@@ -252,13 +280,14 @@ export class AuthService {
         id: sessionId,
         userId: user.id,
         refreshTokenHash: await argon2.hash(refreshToken),
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + this.refreshTokenTtlMs()),
       },
     });
     return {
       accessToken,
       refreshToken,
-      expiresIn: process.env.JWT_ACCESS_TTL ?? "15m",
+      rememberMe,
+      expiresIn: this.accessTokenTtl(),
       redirectTo: serialized.redirectTo,
       user: serialized,
     };
@@ -268,6 +297,8 @@ export class AuthService {
     id: string;
     email: string;
     fullName: string;
+    firstName: string;
+    lastName: string;
     active: boolean;
     emailVerifiedAt: Date | null;
     roles: Array<{
@@ -290,6 +321,8 @@ export class AuthService {
     return {
       id: user.id,
       email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
       fullName: user.fullName,
       active: user.active,
       emailVerified: Boolean(user.emailVerifiedAt),
@@ -352,4 +385,69 @@ export class AuthService {
   private hashPassword(password: string) {
     return argon2.hash(`${password}${process.env.PASSWORD_PEPPER ?? ""}`);
   }
+
+  private accessTokenTtl() {
+    return (
+      process.env.JWT_ACCESS_EXPIRES_IN ?? process.env.JWT_ACCESS_TTL ?? "15m"
+    );
+  }
+
+  private refreshTokenTtl() {
+    return (
+      process.env.JWT_REFRESH_EXPIRES_IN ?? process.env.JWT_REFRESH_TTL ?? "7d"
+    );
+  }
+
+  private refreshTokenTtlMs() {
+    return durationMs(this.refreshTokenTtl()) ?? 7 * 24 * 60 * 60 * 1000;
+  }
+
+  private async verifyRefreshToken(refreshToken: string) {
+    try {
+      return await this.jwt.verifyAsync<{
+        sub: string;
+        sessionId: string;
+        rememberMe?: boolean;
+      }>(refreshToken, {
+        secret: process.env.JWT_REFRESH_SECRET,
+      });
+    } catch {
+      throw new UnauthorizedException("Invalid session");
+    }
+  }
+
+  private handleDatabaseError(error: unknown): never {
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? String(error.code)
+        : "";
+    const message =
+      error && typeof error === "object" && "message" in error
+        ? String(error.message)
+        : "";
+    if (
+      ["P1000", "P1001", "P1002"].includes(code) ||
+      message.includes("Can't reach database server") ||
+      message.includes("Authentication failed against database server")
+    ) {
+      throw new ServiceUnavailableException(
+        "Database connection could not be established",
+      );
+    }
+    throw error;
+  }
+}
+
+function durationMs(value: string) {
+  const match = value.trim().match(/^(\d+)([smhd])$/);
+  if (!match) return undefined;
+  const amount = Number(match[1]);
+  const unit = match[2];
+  const multipliers = {
+    s: 1000,
+    m: 60 * 1000,
+    h: 60 * 60 * 1000,
+    d: 24 * 60 * 60 * 1000,
+  };
+  return amount * multipliers[unit as keyof typeof multipliers];
 }
