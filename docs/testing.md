@@ -13,6 +13,8 @@ Existing coverage:
 - Shared workflow identifier and author-order validation tests.
 - Review schedule date/status tests.
 - Security regression for author-facing manuscript redaction.
+- Web integration coverage that renders the submission wizard and verifies `@jms/ui` package imports resolve to shared source components.
+- API and web e2e commands are configured and runnable, but currently pass empty suites until lifecycle specs are added.
 
 Required next suites:
 
