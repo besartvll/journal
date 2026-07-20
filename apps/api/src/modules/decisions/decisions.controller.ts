@@ -1,0 +1,26 @@
+import { Body, Controller, Get, Post } from "@nestjs/common";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { PERMISSIONS } from "@jms/shared";
+import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
+import { Permissions } from "../../common/permissions.decorator";
+import { CreateDecisionDto } from "./dto";
+import { DecisionsService } from "./decisions.service";
+
+@ApiBearerAuth()
+@ApiTags("decisions")
+@Controller("decisions")
+export class DecisionsController {
+  constructor(private readonly decisions: DecisionsService) {}
+
+  @Get()
+  @Permissions(PERMISSIONS.reviewsRead, PERMISSIONS.manuscriptsReadOwn)
+  list(@CurrentUser() user: RequestUser) {
+    return this.decisions.list(user);
+  }
+
+  @Post()
+  @Permissions(PERMISSIONS.decisionsCreate)
+  create(@Body() dto: CreateDecisionDto, @CurrentUser() user: RequestUser) {
+    return this.decisions.create(dto, user);
+  }
+}

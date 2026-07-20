@@ -1,0 +1,49 @@
+import { Processor, WorkerHost } from "@nestjs/bullmq";
+import { Job } from "bullmq";
+import nodemailer from "nodemailer";
+import { PrismaService } from "../../prisma/prisma.service";
+
+@Processor("email")
+export class EmailProcessor extends WorkerHost {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  async process(job: Job<{ idempotencyKey: string; communicationLogId: string }>) {
+    const queued = await this.prisma.emailQueue.findUniqueOrThrow({ where: { idempotencyKey: job.data.idempotencyKey } });
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT ?? 1025),
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined
+    });
+    try {
+      const sent = await transporter.sendMail({
+        from: process.env.SMTP_FROM,
+        to: queued.toEmail,
+        cc: queued.ccEmails,
+        subject: queued.subject,
+        html: queued.htmlBody,
+        text: queued.plainTextBody
+      });
+      await this.prisma.emailQueue.update({
+        where: { id: queued.id },
+        data: { status: "SENT", sentAt: new Date(), attempts: { increment: 1 }, smtpMessageId: sent.messageId }
+      });
+      await this.prisma.communicationLog.update({
+        where: { id: job.data.communicationLogId },
+        data: { deliveryStatus: "SENT", smtpMessageId: sent.messageId }
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown email failure";
+      await this.prisma.emailQueue.update({
+        where: { id: queued.id },
+        data: { status: "FAILED", attempts: { increment: 1 }, failureReason: message }
+      });
+      await this.prisma.communicationLog.update({
+        where: { id: job.data.communicationLogId },
+        data: { deliveryStatus: "FAILED", notes: message }
+      });
+      throw error;
+    }
+  }
+}

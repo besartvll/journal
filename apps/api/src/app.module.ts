@@ -1,0 +1,57 @@
+import { Module } from "@nestjs/common";
+import { ConfigModule } from "@nestjs/config";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { BullModule } from "@nestjs/bullmq";
+import { JwtModule } from "@nestjs/jwt";
+import { parseEnv } from "@jms/config";
+import { PrismaModule } from "./prisma/prisma.module";
+import { HealthController } from "./health.controller";
+import { AuthModule } from "./modules/auth/auth.module";
+import { UsersModule } from "./modules/users/users.module";
+import { JournalsModule } from "./modules/journals/journals.module";
+import { ManuscriptsModule } from "./modules/manuscripts/manuscripts.module";
+import { ReviewersModule } from "./modules/reviewers/reviewers.module";
+import { ReviewerAssignmentsModule } from "./modules/reviewer-assignments/reviewer-assignments.module";
+import { ReviewScheduleModule } from "./modules/review-schedule/review-schedule.module";
+import { CommunicationsModule } from "./modules/communications/communications.module";
+import { DecisionsModule } from "./modules/decisions/decisions.module";
+import { RemindersModule } from "./modules/reminders/reminders.module";
+import { DashboardModule } from "./modules/dashboard/dashboard.module";
+import { AuditModule } from "./modules/audit/audit.module";
+import { OperationsModule } from "./modules/operations/operations.module";
+import { RbacGuard } from "./common/rbac.guard";
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: (config) => parseEnv(config)
+    }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    BullModule.forRoot({
+      connection: { url: process.env.REDIS_URL ?? "redis://localhost:6379" }
+    }),
+    JwtModule.register({ global: true }),
+    PrismaModule,
+    AuditModule,
+    AuthModule,
+    UsersModule,
+    JournalsModule,
+    ManuscriptsModule,
+    ReviewersModule,
+    ReviewerAssignmentsModule,
+    ReviewScheduleModule,
+    CommunicationsModule,
+    DecisionsModule,
+    RemindersModule,
+    DashboardModule,
+    OperationsModule
+  ],
+  controllers: [HealthController],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: RbacGuard }
+  ]
+})
+export class AppModule {}

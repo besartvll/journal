@@ -1,0 +1,30 @@
+{
+  "name": "journal-management-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Production-ready academic journal manuscript management platform.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "dev": "npm run dev --workspace @jms/api & npm run dev --workspace @jms/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run prisma:generate --workspace @jms/database",
+    "db:migrate": "npm run prisma:migrate --workspace @jms/database",
+    "db:seed": "npm run prisma:seed --workspace @jms/database"
+  },
+  "engines": {
+    "node": ">=20.11.0",
+    "npm": ">=10.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}
