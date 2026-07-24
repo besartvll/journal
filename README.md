@@ -69,6 +69,15 @@ All seeded accounts use `SEED_USER_PASSWORD` when set, otherwise `ChangeMe123!`.
 - `docs/RBAC_SECURITY_AUDIT.md`
 - `docs/FINAL_RBAC_COMPLETION_REPORT.md`
 
+## Manuscript Workflow Documentation
+
+- `docs/MANUSCRIPT_CREATION_FAILURE_ROOT_CAUSE.md`
+- `docs/MANUSCRIPT_CREATION_AUDIT.md`
+- `docs/MANUSCRIPT_SUBMISSION_WORKFLOW.md`
+- `docs/MANUSCRIPT_API.md`
+- `docs/MANUSCRIPT_TESTING.md`
+- `docs/FINAL_MANUSCRIPT_CREATION_REPORT.md`
+
 ## Validation
 
 The repaired toolchain has been verified with:

@@ -12,7 +12,11 @@ import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import { PaginationDto } from "../../common/pagination.dto";
-import { StatusChangeDto, SubmitManuscriptDto } from "./dto";
+import {
+  CreateDraftManuscriptDto,
+  StatusChangeDto,
+  UpdateManuscriptDto,
+} from "./dto";
 import { ManuscriptsService } from "./manuscripts.service";
 
 @ApiBearerAuth()
@@ -22,9 +26,12 @@ export class ManuscriptsController {
   constructor(private readonly manuscripts: ManuscriptsService) {}
 
   @Post()
-  @Permissions(PERMISSIONS.manuscriptsSubmit)
-  submit(@Body() dto: SubmitManuscriptDto, @CurrentUser() user: RequestUser) {
-    return this.manuscripts.submit(dto, user);
+  @Permissions(PERMISSIONS.manuscriptsCreate)
+  createDraft(
+    @Body() dto: CreateDraftManuscriptDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.manuscripts.createDraft(dto, user);
   }
 
   @Get()
@@ -37,6 +44,22 @@ export class ManuscriptsController {
   @Permissions(PERMISSIONS.manuscriptsReadOwn)
   findOne(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.manuscripts.findOne(id, user);
+  }
+
+  @Patch(":id")
+  @Permissions(PERMISSIONS.manuscriptsUpdateMetadata)
+  updateDraft(
+    @Param("id") id: string,
+    @Body() dto: UpdateManuscriptDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.manuscripts.updateDraft(id, dto, user);
+  }
+
+  @Post(":id/submit")
+  @Permissions(PERMISSIONS.manuscriptsSubmit)
+  submitFinal(@Param("id") id: string, @CurrentUser() user: RequestUser) {
+    return this.manuscripts.submitFinal(id, user);
   }
 
   @Patch(":id/status")
