@@ -59,27 +59,33 @@ The frontend wizard was disconnected from the API, while the backend `POST /api/
 - API targeted manuscript test: passed.
 - Web submission wizard test: passed.
 - Shared package tests: passed.
+- Full Jest workspaces: passed, 12 suites and 30 tests.
+- Local API workflow verification: passed.
 
 ## Build Results
 
 - Backend production build: passed.
 - Frontend production build: passed.
+- Typecheck: passed.
+- Lint: passed.
+- Prisma validate: passed with `DATABASE_URL` set.
+- Prisma generate: blocked by a running API process holding `query_engine-windows.dll.node`.
 
 ## CI Result
 
-Not checked yet in GitHub Actions from this environment.
+Not checked yet. GitHub CLI is not currently available; the install attempt timed out while `winget` remained running.
 
 ## Commit Hashes
 
-Pending.
+- `49a7afc` - `fix(manuscripts): persist drafts and submissions`
 
 ## Branch Pushed
 
-Pending.
+Pending push from `agent/auth-local-login-repair`.
 
 ## Pull Request URL
 
-Pending.
+Pending. GitHub CLI installation/authentication is required to open or inspect a PR from this environment.
 
 ## Remaining Noncritical Limitations
 
