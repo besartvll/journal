@@ -59,11 +59,11 @@ Local verification returned `200` for the web login page, authenticated dashboar
 ## 13. Commit hashes
 
 - `f8dd529` - `fix(rbac): secure authenticated role workspaces`
-- Documentation commit recorded in the final branch log.
+- `fc05f03` - `docs(rbac): audit workspaces introduced by 92729aa`
 
 ## 14. Branch
 
-Local branch: `improve/rbac-workspaces-92729aa`.
+Local branch: `improve/rbac-workspaces-92729aa`. Push status: not pushed; explicit approval is required before exporting the commits to GitHub.
 
 ## 15. Pull request
 
