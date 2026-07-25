@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -62,8 +62,10 @@ export function AppShell({
   } = useProtectedRoute(requiredPermission);
   const pathname = usePathname();
   const router = useRouter();
+  const [workspaceTarget, setWorkspaceTarget] = useState<string | null>(null);
   const routeMetadata = findRouteMetadata(pathname);
   const workspaceDenied = Boolean(
+    !workspaceTarget &&
     routeMetadata &&
     activeRole &&
     !routeMetadata.workspace.includes(activeRole as never),
@@ -73,6 +75,11 @@ export function AppShell({
       router.replace("/access-denied");
     }
   }, [loading, router, user, workspaceDenied]);
+  useEffect(() => {
+    if (workspaceTarget && pathname === workspaceTarget) {
+      setWorkspaceTarget(null);
+    }
+  }, [pathname, workspaceTarget]);
 
   if (loading || !user || denied || workspaceDenied) {
     return (
@@ -157,10 +164,15 @@ export function AppShell({
               <select
                 aria-label="Active workspace role"
                 value={activeRole ?? ""}
+                disabled={Boolean(workspaceTarget)}
                 onChange={(event) => {
-                  void setActiveRole(event.target.value).then((nextUser) =>
-                    router.replace(nextUser.redirectTo),
-                  );
+                  setWorkspaceTarget("pending");
+                  void setActiveRole(event.target.value)
+                    .then((nextUser) => {
+                      setWorkspaceTarget(nextUser.redirectTo);
+                      router.replace(nextUser.redirectTo);
+                    })
+                    .catch(() => setWorkspaceTarget(null));
                 }}
                 className="hidden w-52 md:block"
               >

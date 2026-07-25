@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 const password = process.env.E2E_PASSWORD ?? "ChangeMe123!";
+const configuredApi = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"
+).replace(/\/$/, "");
+const apiBase = configuredApi.endsWith("/api")
+  ? configuredApi
+  : `${configuredApi}/api`;
 
 const workspaces = [
   {
@@ -97,9 +103,69 @@ test("logout blocks a protected route", async ({ page }) => {
   await expect(page).toHaveURL(/\/login\?redirect=/);
 });
 
+test("direct workspace and API access reject an Author", async ({ page }) => {
+  const accessToken = await login(page, "author@example.org");
+
+  const users = await page.request.get(`${apiBase}/users`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  expect(users.status()).toBe(403);
+
+  const spoofedWorkspace = await page.request.post(
+    `${apiBase}/auth/workspace`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      data: { roleKey: "SYSTEM_ADMINISTRATOR" },
+    },
+  );
+  expect(spoofedWorkspace.status()).toBe(403);
+
+  await page.goto("/admin/dashboard");
+  await expect(page).toHaveURL(/\/access-denied$/);
+});
+
+test("the Auditor cannot call a mutating manuscript API", async ({ page }) => {
+  const accessToken = await login(page, "auditor@example.org");
+  const mutation = await page.request.post(`${apiBase}/manuscripts`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: {},
+  });
+  expect(mutation.status()).toBe(403);
+});
+
+test("a multi-role workspace switch persists across refresh", async ({
+  page,
+}) => {
+  await login(page, "multi.role@example.org");
+  await expect(page).toHaveURL(/\/author\/dashboard$/);
+
+  await page.getByLabel("Active workspace role").selectOption("REVIEWER");
+  await expect(page).toHaveURL(/\/reviewer\/dashboard$/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/reviewer\/dashboard$/);
+
+  await page.getByLabel("Active workspace role").selectOption("AUTHOR");
+  await expect(page).toHaveURL(/\/author\/dashboard$/);
+});
+
 async function login(page: import("@playwright/test").Page, email: string) {
+  const startupRefresh = page.waitForResponse(
+    (response) =>
+      response.url() === `${apiBase}/auth/refresh` &&
+      response.request().method() === "POST",
+  );
   await page.goto("/login");
+  await startupRefresh;
   await page.getByLabel("Email").fill(email);
   await page.locator('input[type="password"]').fill(password);
+  const loginResponse = page.waitForResponse(
+    (response) =>
+      response.url() === `${apiBase}/auth/login` &&
+      response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Login", exact: true }).click();
+  const response = await loginResponse;
+  expect(response.ok()).toBe(true);
+  const session = (await response.json()) as { accessToken: string };
+  return session.accessToken;
 }
