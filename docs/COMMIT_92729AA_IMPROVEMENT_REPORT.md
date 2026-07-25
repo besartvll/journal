@@ -60,7 +60,7 @@ Local verification returned `200` for the web login page, authenticated dashboar
 
 - `f8dd529` - `fix(rbac): secure authenticated role workspaces`
 - `fc05f03` - `docs(rbac): audit workspaces introduced by 92729aa`
-- Browser end-to-end coverage commit recorded in the final branch log.
+- `bb42a35` - `test(rbac): verify role workspaces in browser`
 
 ## 14. Branch
 
