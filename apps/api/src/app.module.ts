@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { resolve } from "node:path";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
@@ -27,7 +28,12 @@ import { RbacGuard } from "./common/rbac.guard";
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: [".env", "apps/api/.env"],
+      envFilePath: [
+        resolve(__dirname, "../../../.env"),
+        resolve(__dirname, "../.env"),
+        ".env",
+        "apps/api/.env",
+      ],
       validate: (config) => parseEnv(config),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),

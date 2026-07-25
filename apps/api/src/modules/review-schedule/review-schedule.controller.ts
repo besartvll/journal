@@ -2,6 +2,7 @@ import { Controller, Get, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { IsOptional, IsString, IsUUID } from "class-validator";
 import { PERMISSIONS } from "@jms/shared";
+import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import { ReviewScheduleService } from "./review-schedule.service";
 
@@ -26,8 +27,8 @@ export class ReviewScheduleController {
   constructor(private readonly schedule: ReviewScheduleService) {}
 
   @Get()
-  @Permissions(PERMISSIONS.reviewsRead, PERMISSIONS.reviewersInvite)
-  list(@Query() query: ScheduleFilterDto) {
-    return this.schedule.list(query);
+  @Permissions(PERMISSIONS.reviewersInvite)
+  list(@Query() query: ScheduleFilterDto, @CurrentUser() user: RequestUser) {
+    return this.schedule.list(query, user);
   }
 }

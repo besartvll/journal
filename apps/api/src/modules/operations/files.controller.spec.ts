@@ -43,4 +43,27 @@ describe("FilesController resource authorization", () => {
       orderBy: { uploadedAt: "desc" },
     });
   });
+
+  it("preserves reviewer visibility when another role grants broader reads", async () => {
+    const prisma = {
+      manuscript: { findFirst: jest.fn().mockResolvedValue({ id: "m1" }) },
+      manuscriptFile: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const controller = new FilesController(prisma as never);
+
+    await controller.list("manuscript-1", {
+      ...reviewer,
+      permissions: ["manuscripts.view_assigned", "manuscripts.view_all"],
+      roleKeys: ["REVIEWER", "READ_ONLY_AUDITOR"],
+    });
+
+    expect(prisma.manuscriptFile.findMany).toHaveBeenCalledWith({
+      where: {
+        manuscriptId: "manuscript-1",
+        active: true,
+        visibility: { in: ["REVIEWER_VISIBLE", "PUBLIC"] },
+      },
+      orderBy: { uploadedAt: "desc" },
+    });
+  });
 });

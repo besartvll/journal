@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PERMISSIONS } from "@jms/shared";
+import type { Prisma } from "@jms/database";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RequestUser } from "../../common/current-user.decorator";
 import { AuditService } from "../audit/audit.service";
@@ -59,8 +60,12 @@ export class DecisionsService {
       if (!manuscript.versions.length) {
         throw new BadRequestException("Version does not belong to manuscript");
       }
+      const canApproveJournalWide =
+        user.permissions.includes(PERMISSIONS.decisionsApprove) &&
+        user.permissions.includes(PERMISSIONS.manuscriptsReadAll);
       if (
         !globalAdministrator &&
+        !canApproveJournalWide &&
         !manuscript.editorAssignments.length &&
         manuscript.handlingEditorId !== user.sub
       ) {
@@ -170,13 +175,29 @@ export class DecisionsService {
       PERMISSIONS.manuscriptsReadAll,
     );
     if (!canReadAll) {
+      const manuscriptAccess: Prisma.ManuscriptWhereInput[] = [];
+      if (user.permissions.includes(PERMISSIONS.manuscriptsReadOwn)) {
+        manuscriptAccess.push(
+          { createdById: user.sub },
+          { authors: { some: { author: { userId: user.sub } } } },
+        );
+      }
+      if (user.permissions.includes(PERMISSIONS.manuscriptsReadAssigned)) {
+        manuscriptAccess.push(
+          { handlingEditorId: user.sub },
+          {
+            editorAssignments: {
+              some: { editorId: user.sub, active: true },
+            },
+          },
+        );
+      }
       return this.prisma.editorialDecision.findMany({
         where: {
           manuscript: {
-            OR: [
-              { createdById: user.sub },
-              { authors: { some: { author: { userId: user.sub } } } },
-            ],
+            OR: manuscriptAccess.length
+              ? manuscriptAccess
+              : [{ id: "00000000-0000-0000-0000-000000000000" }],
           },
         },
         select: {

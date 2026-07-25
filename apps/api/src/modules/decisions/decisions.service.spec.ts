@@ -1,4 +1,5 @@
 import { NotFoundException } from "@nestjs/common";
+import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
 import { DecisionsService } from "./decisions.service";
 
 describe("DecisionsService resource authorization", () => {
@@ -48,5 +49,44 @@ describe("DecisionsService resource authorization", () => {
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(transaction.editorialDecision.create).not.toHaveBeenCalled();
+  });
+
+  it("limits Handling Editors to decisions for assigned manuscripts", async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new DecisionsService(
+      { editorialDecision: { findMany } } as never,
+      { log: jest.fn() } as never,
+      { logSystemEmail: jest.fn() } as never,
+    );
+
+    await service.list({
+      sub: "editor-1",
+      email: "editor@example.org",
+      sessionId: "session-1",
+      permissions: [
+        PERMISSIONS.decisionsRecommend,
+        PERMISSIONS.manuscriptsReadAssigned,
+      ],
+      roleKeys: [ROLE_KEYS.handlingEditor],
+      activeRoleKey: ROLE_KEYS.handlingEditor,
+      journalIds: ["journal-1"],
+    });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          manuscript: {
+            OR: [
+              { handlingEditorId: "editor-1" },
+              {
+                editorAssignments: {
+                  some: { editorId: "editor-1", active: true },
+                },
+              },
+            ],
+          },
+        },
+      }),
+    );
   });
 });

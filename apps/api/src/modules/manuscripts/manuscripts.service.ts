@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import {
   PERMISSIONS,
+  ROLE_KEYS,
   canTransition,
   formatManuscriptId,
   formatVersionId,
@@ -406,7 +407,21 @@ export class ManuscriptsService {
     userId: string,
     journalId: string,
   ) {
-    const role = await tx.userRole.findFirst({ where: { userId, journalId } });
+    const role = await tx.userRole.findFirst({
+      where: {
+        userId,
+        active: true,
+        OR: [{ journalId }, { journalId: null }],
+        role: {
+          active: true,
+          permissions: {
+            some: {
+              permission: { key: PERMISSIONS.manuscriptsCreate },
+            },
+          },
+        },
+      },
+    });
     if (!role)
       throw new ForbiddenException("User is not assigned to this journal");
   }
@@ -989,18 +1004,18 @@ export class ManuscriptsService {
     if (!canReadAll && !canReadOwn && !canReadAssigned && !canReadProduction) {
       throw new NotFoundException("Manuscript not found");
     }
-    if (!canReadAll && canReadOwn) {
-      return redactManuscriptForAuthor(manuscript);
-    }
     const assignedAsReviewer = manuscript.reviewerAssignments.some(
       (entry) => entry.reviewer.userId === user.sub && entry.active,
     );
     if (
-      !canReadAll &&
+      user.activeRoleKey === ROLE_KEYS.reviewer &&
       assignedAsReviewer &&
       manuscript.journal.reviewModel === "DOUBLE_BLIND"
     ) {
       return redactManuscriptForBlindReviewer(manuscript);
+    }
+    if (!canReadAll && canReadOwn) {
+      return redactManuscriptForAuthor(manuscript);
     }
     return manuscript;
   }

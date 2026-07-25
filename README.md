@@ -54,6 +54,7 @@ Swagger is served from `http://localhost:3001/docs`.
 - `author@example.org`
 - `production.editor@example.org`
 - `auditor@example.org`
+- `multi.role@example.org` (Author and Reviewer)
 
 All seeded accounts use `SEED_USER_PASSWORD` when set, otherwise `ChangeMe123!`. These credentials are development-only and must not be reused in production.
 

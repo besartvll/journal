@@ -151,4 +151,71 @@ describe("AuthService login", () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  it("persists a validated multi-role workspace switch", async () => {
+    const multiRoleUser = {
+      ...seededUser("hash"),
+      roles: [
+        {
+          ...role,
+          primary: true,
+          role: {
+            ...role.role,
+            key: "AUTHOR",
+            name: "Author",
+            permissions: [{ permission: { key: "manuscripts.view_own" } }],
+          },
+        },
+        {
+          ...role,
+          primary: false,
+          role: {
+            ...role.role,
+            key: "REVIEWER",
+            name: "Reviewer",
+            permissions: [{ permission: { key: "reviews.submit" } }],
+          },
+        },
+      ],
+    };
+    const prisma = {
+      userRole: { findFirst: jest.fn().mockResolvedValue({ id: "role-2" }) },
+      userSession: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      user: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue(multiRoleUser),
+      },
+    };
+    const service = new AuthService(
+      prisma as never,
+      { signAsync: jest.fn() } as never,
+      { log: jest.fn().mockResolvedValue(undefined) } as never,
+    );
+
+    const user = await service.switchWorkspace(
+      {
+        sub: multiRoleUser.id,
+        email: multiRoleUser.email,
+        sessionId: "session-1",
+        permissions: ["manuscripts.view_own", "reviews.submit"],
+        roleKeys: ["AUTHOR", "REVIEWER"],
+        activeRoleKey: "AUTHOR",
+        journalIds: [role.journalId],
+      },
+      "REVIEWER",
+    );
+
+    expect(prisma.userSession.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "session-1",
+        userId: multiRoleUser.id,
+        revokedAt: null,
+        expiresAt: { gt: expect.any(Date) },
+      },
+      data: { activeRoleKey: "REVIEWER" },
+    });
+    expect(user.activeRoleKey).toBe("REVIEWER");
+    expect(user.redirectTo).toBe("/reviewer/dashboard");
+  });
 });

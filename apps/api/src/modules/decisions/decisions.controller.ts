@@ -13,7 +13,7 @@ export class DecisionsController {
   constructor(private readonly decisions: DecisionsService) {}
 
   @Get()
-  @Permissions(PERMISSIONS.reviewsRead, PERMISSIONS.manuscriptsReadOwn)
+  @Permissions(PERMISSIONS.decisionsView, PERMISSIONS.decisionsRecommend)
   list(@CurrentUser() user: RequestUser) {
     return this.decisions.list(user);
   }

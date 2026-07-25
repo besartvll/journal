@@ -23,7 +23,20 @@ export class ReviewerAssignmentsService {
     const [version, reviewer] = await Promise.all([
       this.prisma.manuscriptVersion.findUniqueOrThrow({
         where: { id: dto.versionId },
-        include: { manuscript: { include: { journal: true } } },
+        include: {
+          manuscript: {
+            include: {
+              journal: true,
+              authors: {
+                include: {
+                  author: {
+                    select: { userId: true, email: true },
+                  },
+                },
+              },
+            },
+          },
+        },
       }),
       this.prisma.reviewer.findUniqueOrThrow({ where: { id: dto.reviewerId } }),
     ]);
@@ -53,6 +66,19 @@ export class ReviewerAssignmentsService {
     }
     if (reviewer.blacklisted || !reviewer.active)
       throw new BadRequestException("Reviewer is not available");
+    const reviewerIsAuthor =
+      (Boolean(reviewer.userId) &&
+        reviewer.userId === version.manuscript.createdById) ||
+      version.manuscript.authors.some(
+        ({ author }) =>
+          (Boolean(reviewer.userId) && author.userId === reviewer.userId) ||
+          author.email.toLowerCase() === reviewer.email.toLowerCase(),
+      );
+    if (reviewerIsAuthor) {
+      throw new BadRequestException(
+        "Reviewer cannot review a manuscript they authored",
+      );
+    }
     const duplicate = await this.prisma.reviewerAssignment.findFirst({
       where: {
         versionId: dto.versionId,

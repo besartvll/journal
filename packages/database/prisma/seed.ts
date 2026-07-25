@@ -192,6 +192,14 @@ async function main() {
       roleKey: ROLE_KEYS.readOnlyAuditor,
       institution: "JEA",
     },
+    {
+      email: "multi.role@example.org",
+      firstName: "Mira",
+      lastName: "Workspace",
+      fullName: "Mira Workspace",
+      roleKey: ROLE_KEYS.author,
+      institution: "University of Pristina",
+    },
   ] as const;
 
   const users = new Map<string, User>();
@@ -247,6 +255,28 @@ async function main() {
       },
     });
   }
+
+  const multiRoleUser = users.get("multi.role@example.org")!;
+  const reviewerRole = await prisma.role.findUniqueOrThrow({
+    where: { key: ROLE_KEYS.reviewer },
+  });
+  await prisma.userRole.upsert({
+    where: {
+      userId_roleId_journalId: {
+        userId: multiRoleUser.id,
+        roleId: reviewerRole.id,
+        journalId: journal.id,
+      },
+    },
+    update: { active: true, primary: false },
+    create: {
+      userId: multiRoleUser.id,
+      roleId: reviewerRole.id,
+      journalId: journal.id,
+      active: true,
+      primary: false,
+    },
+  });
 
   const managingEditor = users.get("managing.editor@example.org")!;
   const authorUser = users.get("author@example.org")!;

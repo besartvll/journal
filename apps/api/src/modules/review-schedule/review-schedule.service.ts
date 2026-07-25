@@ -1,4 +1,7 @@
-import { Injectable } from "@nestjs/common";
+import { ForbiddenException, Injectable } from "@nestjs/common";
+import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
+import type { Prisma } from "@jms/database";
+import { RequestUser } from "../../common/current-user.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
 
 type AssignmentForSchedule = {
@@ -69,21 +72,50 @@ export function calculateReviewScheduleStatus(
 export class ReviewScheduleService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(filters: {
-    status?: string;
-    handlingEditorId?: string;
-    journalId?: string;
-  }) {
+  async list(
+    filters: {
+      status?: string;
+      handlingEditorId?: string;
+      journalId?: string;
+    },
+    user: RequestUser,
+  ) {
+    const canReadAll = user.permissions.includes(
+      PERMISSIONS.manuscriptsReadAll,
+    );
+    const globalAdministrator = user.roleKeys.includes(
+      ROLE_KEYS.systemAdministrator,
+    );
+    if (
+      filters.journalId &&
+      !globalAdministrator &&
+      user.journalIds.length &&
+      !user.journalIds.includes(filters.journalId)
+    ) {
+      throw new ForbiddenException("Journal is outside the assigned scope");
+    }
+    if (
+      filters.handlingEditorId &&
+      !canReadAll &&
+      filters.handlingEditorId !== user.sub
+    ) {
+      throw new ForbiddenException(
+        "Handling editors can only view their own schedule",
+      );
+    }
+
+    const journalId = filters.journalId
+      ? filters.journalId
+      : !globalAdministrator && user.journalIds.length
+        ? { in: user.journalIds }
+        : undefined;
+    const where: Prisma.ReviewerAssignmentWhereInput = {
+      active: true,
+      handlingEditorId: canReadAll ? filters.handlingEditorId : user.sub,
+      manuscript: journalId ? { journalId } : undefined,
+    };
     const assignments = await this.prisma.reviewerAssignment.findMany({
-      where: {
-        active: true,
-        ...(filters.handlingEditorId
-          ? { handlingEditorId: filters.handlingEditorId }
-          : {}),
-        ...(filters.journalId
-          ? { manuscript: { journalId: filters.journalId } }
-          : {}),
-      },
+      where,
       include: { reviewer: true, manuscript: true, version: true },
       orderBy: [{ reviewDueAt: "asc" }, { invitationResponseDueAt: "asc" }],
     });

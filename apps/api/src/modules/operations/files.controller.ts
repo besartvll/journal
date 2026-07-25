@@ -142,6 +142,15 @@ export class FilesController {
   }
 
   private allowedVisibilities(user: RequestUser): FileVisibility[] {
+    if (user.activeRoleKey === ROLE_KEYS.reviewer) {
+      return ["REVIEWER_VISIBLE", "PUBLIC"];
+    }
+    if (user.activeRoleKey === ROLE_KEYS.author) {
+      return ["AUTHOR_VISIBLE", "PUBLIC"];
+    }
+    if (user.activeRoleKey === ROLE_KEYS.productionEditor) {
+      return ["PRODUCTION_ONLY", "PUBLIC"];
+    }
     if (user.permissions.includes(PERMISSIONS.manuscriptsReadAll)) {
       return [
         "AUTHOR_VISIBLE",
@@ -150,9 +159,6 @@ export class FilesController {
         "PRODUCTION_ONLY",
         "PUBLIC",
       ];
-    }
-    if (user.roleKeys.includes(ROLE_KEYS.reviewer)) {
-      return ["REVIEWER_VISIBLE", "PUBLIC"];
     }
     if (user.permissions.includes(PERMISSIONS.productionView)) {
       return ["PRODUCTION_ONLY", "PUBLIC"];
