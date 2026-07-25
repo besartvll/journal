@@ -48,7 +48,7 @@ All 17 Jest suites passed with 60 tests:
 - Web: 3 suites, 15 tests.
 - Shared: 2 suites, 15 tests.
 
-Configured API and Playwright end-to-end commands completed successfully but currently contain no discovered test files. Manual HTTP integration verified all eight seeded logins, redirects, refresh restoration, role dashboard endpoints, prohibited writes, unassigned workspace rejection, and one temporary multi-role switch with cleanup.
+The Playwright suite passed 9 browser tests covering all eight seeded login redirects, permission-based menus, refresh restoration, logout, and protected-route blocking. The configured API end-to-end command currently has no discovered test file. Manual HTTP integration additionally verified all role dashboard endpoints, prohibited writes, unassigned workspace rejection, and one temporary multi-role switch with cleanup.
 
 ## 12. Build results
 
@@ -60,6 +60,7 @@ Local verification returned `200` for the web login page, authenticated dashboar
 
 - `f8dd529` - `fix(rbac): secure authenticated role workspaces`
 - `fc05f03` - `docs(rbac): audit workspaces introduced by 92729aa`
+- Browser end-to-end coverage commit recorded in the final branch log.
 
 ## 14. Branch
 
@@ -71,7 +72,7 @@ Not created until the user explicitly approves exporting the local commits to Gi
 
 ## 16. Remaining noncritical limitations
 
-- Browser end-to-end coverage for every detailed role action is not yet exhaustive.
+- Browser coverage verifies workspace entry and session behavior; detailed in-workspace action journeys are not yet exhaustive.
 - Several advanced administration screens named in the product brief do not yet have dedicated CRUD pages.
 - Binary manuscript upload remains metadata-only in the current local submission workflow.
 - Middleware checks cookie presence; authoritative authorization remains in the API and protected client layout.

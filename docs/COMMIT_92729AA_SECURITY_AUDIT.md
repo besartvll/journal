@@ -34,4 +34,4 @@ The guard returns:
 - The access token remains in React memory and therefore depends on refresh after a full page load. This avoids persistent browser token storage.
 - Next.js middleware can verify only refresh-cookie presence; definitive role and permission checks occur after session restoration and on every API request.
 - Manuscript binary upload storage remains metadata-only in the current local workflow; signed download authorization is covered at the controller level and should be retested against object storage when binary upload is completed.
-- Full browser automation for every role action remains a follow-up; API integration and unit authorization coverage are present.
+- Browser automation covers all role logins, redirects, menus, refresh restoration, logout, and protected routes; detailed action journeys remain a follow-up.

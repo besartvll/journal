@@ -9,6 +9,7 @@
 - Manuscript tests verify author confidentiality and double-blind reviewer redaction.
 - File and decision tests verify assignment-scoped downloads, reviewer file visibility, and final-decision editor authority.
 - Frontend tests verify workspace route metadata, permission-aware menus, and author-only submission navigation.
+- Playwright verifies login redirects, workspace menus, refresh restoration for all eight seeded roles, logout, and protected-route blocking.
 - Existing authentication, API client, health, security-header, workflow, user, review-schedule, and submission-wizard tests remain active.
 
 ## Local role accounts
@@ -28,3 +29,5 @@ npm.cmd run build --workspace @jms/web
 ```
 
 Then start the API on port `3001` and web app on `3000`, log in as every seeded role, verify the redirect and dashboard endpoint, refresh the page, switch any multi-role test account, and confirm prohibited direct API calls return `403` or `404`.
+
+The browser suite contains 9 tests and runs with `npm.cmd run test:e2e --workspace @jms/web`.
