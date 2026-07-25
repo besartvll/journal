@@ -68,6 +68,10 @@ All seeded accounts use `SEED_USER_PASSWORD` when set, otherwise `ChangeMe123!`.
 - `docs/USER_WORKSPACES.md`
 - `docs/RBAC_SECURITY_AUDIT.md`
 - `docs/FINAL_RBAC_COMPLETION_REPORT.md`
+- `docs/COMMIT_92729AA_RBAC_AUDIT.md`
+- `docs/COMMIT_92729AA_SECURITY_AUDIT.md`
+- `docs/RBAC_TESTING.md`
+- `docs/COMMIT_92729AA_IMPROVEMENT_REPORT.md`
 
 ## Manuscript Workflow Documentation
 
@@ -90,4 +94,4 @@ npm run lint
 npm test --workspaces --if-present
 ```
 
-Current verified result: build, typecheck, lint, Prisma generation, and Jest tests pass. Docker Compose, database migrations, seed execution, and full browser/API end-to-end lifecycle testing remain required before production use. See `docs/AUDIT_FINAL_REPORT.md`, `docs/AUDIT_REQUIREMENTS_MATRIX.md`, and `docs/FINAL_RBAC_COMPLETION_REPORT.md`.
+Current verified result: build, typecheck, lint, Prisma validation/generation, local database migration, seed execution, Jest tests, and seeded-role dashboard API checks pass. Full browser automation for every role action remains required before production use. See `docs/COMMIT_92729AA_IMPROVEMENT_REPORT.md`.
