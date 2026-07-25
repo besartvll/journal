@@ -216,6 +216,7 @@ model UserSession {
   id               String    @id @default(uuid()) @db.Uuid
   userId           String    @db.Uuid
   refreshTokenHash String
+  activeRoleKey    String?
   userAgent        String?
   ipAddress        String?
   revokedAt        DateTime?
@@ -229,9 +230,11 @@ model UserSession {
 
 model Role {
   id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique
   name        String           @unique
   description String?
   systemRole  Boolean          @default(false)
+  active      Boolean          @default(true)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   users       UserRole[]
@@ -254,11 +257,15 @@ model UserRole {
   userId    String   @db.Uuid
   roleId    String   @db.Uuid
   journalId String?  @db.Uuid
+  active    Boolean  @default(true)
+  primary   Boolean  @default(false)
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@unique([userId, roleId, journalId])
+  @@index([userId, active, primary])
+  @@index([journalId, active])
   @@map("user_roles")
 }
 

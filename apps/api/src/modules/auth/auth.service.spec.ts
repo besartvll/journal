@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   UnauthorizedException,
   ServiceUnavailableException,
 } from "@nestjs/common";
@@ -7,8 +8,12 @@ import { AuthService } from "./auth.service";
 
 const role = {
   journalId: "11111111-1111-4111-8111-111111111111",
+  active: true,
+  primary: true,
   role: {
+    key: "SYSTEM_ADMINISTRATOR",
     name: "System Administrator",
+    active: true,
     permissions: [{ permission: { key: "users.view" } }],
   },
 };
@@ -21,6 +26,7 @@ function seededUser(passwordHash: string) {
     lastName: "Administrator",
     fullName: "System Administrator",
     active: true,
+    deletedAt: null,
     emailVerifiedAt: new Date(),
     lockedUntil: null,
     failedLoginCount: 0,
@@ -118,5 +124,31 @@ describe("AuthService login", () => {
     await expect(
       service.login({ email: "admin@example.org", password: "ChangeMe123!" }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it("rejects switching to an unassigned workspace", async () => {
+    const prisma = {
+      userRole: { findFirst: jest.fn().mockResolvedValue(null) },
+    };
+    const service = new AuthService(
+      prisma as never,
+      { signAsync: jest.fn() } as never,
+      { log: jest.fn() } as never,
+    );
+
+    await expect(
+      service.switchWorkspace(
+        {
+          sub: "user-1",
+          email: "author@example.org",
+          sessionId: "session-1",
+          permissions: ["manuscripts.view_own"],
+          roleKeys: ["AUTHOR"],
+          activeRoleKey: "AUTHOR",
+          journalIds: ["journal-1"],
+        },
+        "SYSTEM_ADMINISTRATOR",
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

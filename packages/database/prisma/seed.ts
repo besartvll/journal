@@ -1,6 +1,16 @@
 import { PrismaClient, User } from "@prisma/client";
-import { PERMISSIONS, ROLE_PERMISSION_MATRIX } from "@jms/shared";
+import { config as loadEnv } from "dotenv";
+import { resolve } from "node:path";
+import {
+  PERMISSIONS,
+  ROLE_DEFINITIONS,
+  ROLE_KEYS,
+  ROLE_PERMISSION_MATRIX,
+  type RoleKey,
+} from "@jms/shared";
 import * as argon2 from "argon2";
+
+loadEnv({ path: resolve(__dirname, "../../../.env") });
 
 const prisma = new PrismaClient();
 
@@ -36,13 +46,30 @@ async function main() {
     });
   }
 
-  for (const [roleName, permissions] of Object.entries(
+  await prisma.role.updateMany({
+    where: { key: { notIn: Object.values(ROLE_KEYS) } },
+    data: { active: false },
+  });
+
+  for (const [roleKey, permissions] of Object.entries(
     ROLE_PERMISSION_MATRIX,
-  )) {
+  ) as Array<[RoleKey, (typeof ROLE_PERMISSION_MATRIX)[RoleKey]]>) {
+    const definition = ROLE_DEFINITIONS[roleKey];
     const role = await prisma.role.upsert({
-      where: { name: roleName },
-      update: {},
-      create: { name: roleName, systemRole: true },
+      where: { key: roleKey },
+      update: { name: definition.label, active: true, systemRole: true },
+      create: {
+        key: roleKey,
+        name: definition.label,
+        active: true,
+        systemRole: true,
+      },
+    });
+    await prisma.rolePermission.deleteMany({
+      where: {
+        roleId: role.id,
+        permission: { key: { notIn: permissions } },
+      },
     });
     for (const permissionKey of permissions) {
       const permission = await prisma.permission.findUniqueOrThrow({
@@ -106,7 +133,7 @@ async function main() {
       firstName: "System",
       lastName: "Administrator",
       fullName: "System Administrator",
-      role: "System Administrator",
+      roleKey: ROLE_KEYS.systemAdministrator,
       institution: "JEA",
     },
     {
@@ -114,7 +141,7 @@ async function main() {
       firstName: "Elira",
       lastName: "Chief",
       fullName: "Elira Chief",
-      role: "Editor-in-Chief",
+      roleKey: ROLE_KEYS.editorInChief,
       institution: "JEA",
     },
     {
@@ -122,7 +149,7 @@ async function main() {
       firstName: "Mira",
       lastName: "Editor",
       fullName: "Mira Editor",
-      role: "Managing Editor",
+      roleKey: ROLE_KEYS.managingEditor,
       institution: "JEA",
     },
     {
@@ -130,23 +157,7 @@ async function main() {
       firstName: "Ibrahim",
       lastName: "Hoxha",
       fullName: "Ibrahim Hoxha",
-      role: "Handling Editor",
-      institution: "JEA",
-    },
-    {
-      email: "section.editor@example.org",
-      firstName: "Nora",
-      lastName: "Section",
-      fullName: "Nora Section",
-      role: "Section Editor",
-      institution: "JEA",
-    },
-    {
-      email: "board.member@example.org",
-      firstName: "Arben",
-      lastName: "Board",
-      fullName: "Arben Board",
-      role: "Editorial Board Member",
+      roleKey: ROLE_KEYS.handlingEditor,
       institution: "JEA",
     },
     {
@@ -154,7 +165,7 @@ async function main() {
       firstName: "Lena",
       lastName: "Reviewer",
       fullName: "Dr. Lena Reviewer",
-      role: "Reviewer",
+      roleKey: ROLE_KEYS.reviewer,
       institution: "London School of Economics",
     },
     {
@@ -162,7 +173,7 @@ async function main() {
       firstName: "Arta",
       lastName: "Krasniqi",
       fullName: "Arta Krasniqi",
-      role: "Author",
+      roleKey: ROLE_KEYS.author,
       institution: "University of Pristina",
     },
     {
@@ -170,7 +181,7 @@ async function main() {
       firstName: "Drita",
       lastName: "Production",
       fullName: "Drita Production",
-      role: "Production Editor",
+      roleKey: ROLE_KEYS.productionEditor,
       institution: "JEA",
     },
     {
@@ -178,7 +189,7 @@ async function main() {
       firstName: "Rinor",
       lastName: "Auditor",
       fullName: "Rinor Auditor",
-      role: "Read-only Auditor",
+      roleKey: ROLE_KEYS.readOnlyAuditor,
       institution: "JEA",
     },
   ] as const;
@@ -216,7 +227,7 @@ async function main() {
   for (const entry of seedUsers) {
     const user = users.get(entry.email)!;
     const role = await prisma.role.findUniqueOrThrow({
-      where: { name: entry.role },
+      where: { key: entry.roleKey },
     });
     await prisma.userRole.upsert({
       where: {
@@ -226,8 +237,14 @@ async function main() {
           journalId: journal.id,
         },
       },
-      update: {},
-      create: { userId: user.id, roleId: role.id, journalId: journal.id },
+      update: { active: true, primary: true },
+      create: {
+        userId: user.id,
+        roleId: role.id,
+        journalId: journal.id,
+        active: true,
+        primary: true,
+      },
     });
   }
 

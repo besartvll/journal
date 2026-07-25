@@ -19,8 +19,15 @@ export type SessionUser = {
   fullName: string;
   active: boolean;
   emailVerified: boolean;
-  roles: string[];
-  primaryRole: string | null;
+  roles: Array<{
+    key: string;
+    name: string;
+    active: boolean;
+    primary: boolean;
+    journalId: string | null;
+  }>;
+  primaryRoleKey: string | null;
+  activeRoleKey: string | null;
   journalIds: string[];
   permissions: string[];
   redirectTo: string;
@@ -54,7 +61,7 @@ type AuthContextValue = {
     country?: string;
   }) => Promise<AuthResponse>;
   logout: () => Promise<void>;
-  setActiveRole: (role: string) => void;
+  setActiveRole: (roleKey: string) => Promise<SessionUser>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
 };
 
@@ -73,7 +80,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(session.accessToken);
     setUser(session.user);
     setActiveRoleState(
-      session.user.primaryRole ?? session.user.roles[0] ?? null,
+      session.user.activeRoleKey ??
+        session.user.primaryRoleKey ??
+        session.user.roles[0]?.key ??
+        null,
     );
     setError(null);
     return session;
@@ -176,10 +186,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setActiveRole = useCallback(
-    (role: string) => {
-      if (user?.roles.includes(role)) setActiveRoleState(role);
+    async (roleKey: string) => {
+      if (!user?.roles.some((role) => role.active && role.key === roleKey)) {
+        throw new Error("Workspace role is not assigned");
+      }
+      const response = await fetch(`${apiBase}/auth/workspace`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({ roleKey }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      const nextUser = (await response.json()) as SessionUser;
+      setUser(nextUser);
+      setActiveRoleState(nextUser.activeRoleKey);
+      return nextUser;
     },
-    [user],
+    [accessToken, user],
   );
 
   const value = useMemo<AuthContextValue>(
@@ -233,6 +259,10 @@ export function useProtectedRoute(required?: string | readonly string[]) {
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
     }
   }, [auth.loading, auth.user, pathname, router]);
+
+  useEffect(() => {
+    if (!auth.loading && denied) router.replace("/access-denied");
+  }, [auth.loading, denied, router]);
 
   return { ...auth, denied };
 }

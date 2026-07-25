@@ -1,0 +1,134 @@
+import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { RbacGuard } from "./rbac.guard";
+
+const request = {
+  headers: { authorization: "Bearer access-token" },
+  user: undefined as unknown,
+};
+
+function context() {
+  return {
+    getHandler: () => function handler() {},
+    getClass: () => class Controller {},
+    switchToHttp: () => ({ getRequest: () => request }),
+  } as never;
+}
+
+function session(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "session-1",
+    userId: "user-1",
+    activeRoleKey: "AUTHOR",
+    revokedAt: null,
+    expiresAt: new Date(Date.now() + 60_000),
+    user: {
+      id: "user-1",
+      email: "multi@example.org",
+      active: true,
+      deletedAt: null,
+      roles: [
+        {
+          journalId: "journal-1",
+          active: true,
+          primary: true,
+          role: {
+            key: "AUTHOR",
+            active: true,
+            permissions: [{ permission: { key: "manuscripts.view_own" } }],
+          },
+        },
+        {
+          journalId: "journal-1",
+          active: true,
+          primary: false,
+          role: {
+            key: "REVIEWER",
+            active: true,
+            permissions: [{ permission: { key: "reviews.submit" } }],
+          },
+        },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+describe("RbacGuard", () => {
+  beforeEach(() => {
+    request.user = undefined;
+  });
+
+  it("calculates effective permissions from every active assigned role", async () => {
+    const reflector = {
+      getAllAndOverride: jest
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(["reviews.submit"]),
+    };
+    const guard = new RbacGuard(
+      reflector as never,
+      {
+        verifyAsync: jest
+          .fn()
+          .mockResolvedValue({ sub: "user-1", sessionId: "session-1" }),
+      } as never,
+      {
+        userSession: { findUnique: jest.fn().mockResolvedValue(session()) },
+      } as never,
+    );
+
+    await expect(guard.canActivate(context())).resolves.toBe(true);
+    expect((request.user as { permissions: string[] }).permissions).toEqual(
+      expect.arrayContaining(["manuscripts.view_own", "reviews.submit"]),
+    );
+  });
+
+  it("removes access immediately when a role assignment disappears", async () => {
+    const current = session();
+    current.user.roles = current.user.roles.slice(0, 1);
+    const reflector = {
+      getAllAndOverride: jest
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(["reviews.submit"]),
+    };
+    const guard = new RbacGuard(
+      reflector as never,
+      {
+        verifyAsync: jest
+          .fn()
+          .mockResolvedValue({ sub: "user-1", sessionId: "session-1" }),
+      } as never,
+      {
+        userSession: { findUnique: jest.fn().mockResolvedValue(current) },
+      } as never,
+    );
+
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it("rejects revoked sessions and deactivated accounts", async () => {
+    const reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) };
+    const guard = new RbacGuard(
+      reflector as never,
+      {
+        verifyAsync: jest
+          .fn()
+          .mockResolvedValue({ sub: "user-1", sessionId: "session-1" }),
+      } as never,
+      {
+        userSession: {
+          findUnique: jest
+            .fn()
+            .mockResolvedValue(session({ revokedAt: new Date() })),
+        },
+      } as never,
+    );
+
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+});

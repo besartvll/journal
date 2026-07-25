@@ -1,0 +1,46 @@
+import { NotFoundException } from "@nestjs/common";
+import { FilesController } from "./files.controller";
+
+const reviewer = {
+  sub: "reviewer-user",
+  email: "reviewer@example.org",
+  sessionId: "session-1",
+  permissions: ["manuscripts.view_assigned"],
+  roleKeys: ["REVIEWER"],
+  activeRoleKey: "REVIEWER",
+  journalIds: ["journal-1"],
+};
+
+describe("FilesController resource authorization", () => {
+  it("hides files for an unassigned manuscript", async () => {
+    const prisma = {
+      manuscript: { findFirst: jest.fn().mockResolvedValue(null) },
+      manuscriptFile: { findMany: jest.fn() },
+    };
+    const controller = new FilesController(prisma as never);
+
+    await expect(
+      controller.list("manuscript-1", reviewer),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.manuscriptFile.findMany).not.toHaveBeenCalled();
+  });
+
+  it("limits assigned reviewers to reviewer-visible and public files", async () => {
+    const prisma = {
+      manuscript: { findFirst: jest.fn().mockResolvedValue({ id: "m1" }) },
+      manuscriptFile: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const controller = new FilesController(prisma as never);
+
+    await controller.list("manuscript-1", reviewer);
+
+    expect(prisma.manuscriptFile.findMany).toHaveBeenCalledWith({
+      where: {
+        manuscriptId: "manuscript-1",
+        active: true,
+        visibility: { in: ["REVIEWER_VISIBLE", "PUBLIC"] },
+      },
+      orderBy: { uploadedAt: "desc" },
+    });
+  });
+});

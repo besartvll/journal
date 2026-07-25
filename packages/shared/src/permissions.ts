@@ -1,22 +1,27 @@
-export const ROLES = [
-  "System Administrator",
-  "Editor-in-Chief",
-  "Managing Editor",
-  "Handling Editor",
-  "Section Editor",
-  "Editorial Board Member",
-  "Reviewer",
-  "Author",
-  "Production Editor",
-  "Read-only Auditor",
-] as const;
+export const ROLE_KEYS = {
+  systemAdministrator: "SYSTEM_ADMINISTRATOR",
+  editorInChief: "EDITOR_IN_CHIEF",
+  managingEditor: "MANAGING_EDITOR",
+  handlingEditor: "HANDLING_EDITOR",
+  reviewer: "REVIEWER",
+  author: "AUTHOR",
+  productionEditor: "PRODUCTION_EDITOR",
+  readOnlyAuditor: "READ_ONLY_AUDITOR",
+} as const;
 
-export type DefaultRole = (typeof ROLES)[number];
+export type RoleKey = (typeof ROLE_KEYS)[keyof typeof ROLE_KEYS];
 
 export const PERMISSIONS = {
   authLogin: "auth.login",
   authLogout: "auth.logout",
   authManageSessions: "auth.manage_sessions",
+  dashboardAdmin: "dashboard.admin",
+  dashboardEditorial: "dashboard.editorial",
+  dashboardHandlingEditor: "dashboard.handling_editor",
+  dashboardReviewer: "dashboard.reviewer",
+  dashboardAuthor: "dashboard.author",
+  dashboardProduction: "dashboard.production",
+  dashboardAudit: "dashboard.audit",
   usersView: "users.view",
   usersCreate: "users.create",
   usersUpdate: "users.update",
@@ -86,7 +91,99 @@ export const PERMISSIONS = {
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 
+export const ROLE_DEFINITIONS: Record<
+  RoleKey,
+  {
+    key: RoleKey;
+    label: string;
+    workspaceRoute: string;
+    dashboardPermission: Permission;
+  }
+> = {
+  SYSTEM_ADMINISTRATOR: {
+    key: ROLE_KEYS.systemAdministrator,
+    label: "System Administrator",
+    workspaceRoute: "/admin/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardAdmin,
+  },
+  EDITOR_IN_CHIEF: {
+    key: ROLE_KEYS.editorInChief,
+    label: "Editor-in-Chief",
+    workspaceRoute: "/editor/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardEditorial,
+  },
+  MANAGING_EDITOR: {
+    key: ROLE_KEYS.managingEditor,
+    label: "Managing Editor",
+    workspaceRoute: "/editor/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardEditorial,
+  },
+  HANDLING_EDITOR: {
+    key: ROLE_KEYS.handlingEditor,
+    label: "Handling Editor",
+    workspaceRoute: "/handling-editor/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardHandlingEditor,
+  },
+  REVIEWER: {
+    key: ROLE_KEYS.reviewer,
+    label: "Reviewer",
+    workspaceRoute: "/reviewer/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardReviewer,
+  },
+  AUTHOR: {
+    key: ROLE_KEYS.author,
+    label: "Author",
+    workspaceRoute: "/author/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardAuthor,
+  },
+  PRODUCTION_EDITOR: {
+    key: ROLE_KEYS.productionEditor,
+    label: "Production Editor",
+    workspaceRoute: "/production/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardProduction,
+  },
+  READ_ONLY_AUDITOR: {
+    key: ROLE_KEYS.readOnlyAuditor,
+    label: "Read-only Auditor",
+    workspaceRoute: "/audit/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardAudit,
+  },
+};
+
+export const ROLES = Object.values(ROLE_DEFINITIONS).map(
+  (definition) => definition.label,
+);
+
+export type DefaultRole = (typeof ROLE_DEFINITIONS)[RoleKey]["label"];
+
+export type AssignedRole = {
+  key: string;
+  name: string;
+  active: boolean;
+  primary: boolean;
+  journalId?: string | null;
+};
+
+export function isRoleKey(value: string | null | undefined): value is RoleKey {
+  return Boolean(value && value in ROLE_DEFINITIONS);
+}
+
+export function getDefaultWorkspaceRoute(input: {
+  roles: readonly AssignedRole[];
+  activeRoleKey?: string | null;
+}): string {
+  const activeRoles = input.roles.filter(
+    (role): role is AssignedRole & { key: RoleKey } =>
+      role.active && isRoleKey(role.key),
+  );
+  const selected = activeRoles.find((role) => role.key === input.activeRoleKey);
+  const primary = activeRoles.find((role) => role.primary);
+  const role = selected ?? primary ?? activeRoles[0];
+  return role ? ROLE_DEFINITIONS[role.key].workspaceRoute : "/access-pending";
+}
+
 const editorialPermissions = [
+  PERMISSIONS.dashboardEditorial,
   PERMISSIONS.journalsView,
   PERMISSIONS.manuscriptsReadAll,
   PERMISSIONS.manuscriptsScreen,
@@ -118,11 +215,11 @@ const editorialPermissions = [
   PERMISSIONS.reportsViewEditorial,
 ] satisfies Permission[];
 
-export const ROLE_PERMISSION_MATRIX: Record<DefaultRole, Permission[]> = {
-  "System Administrator": [
+export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
+  SYSTEM_ADMINISTRATOR: [
     ...new Set(Object.values(PERMISSIONS)),
   ] as Permission[],
-  "Editor-in-Chief": [
+  EDITOR_IN_CHIEF: [
     ...editorialPermissions,
     PERMISSIONS.productionView,
     PERMISSIONS.publicationManage,
@@ -131,12 +228,17 @@ export const ROLE_PERMISSION_MATRIX: Record<DefaultRole, Permission[]> = {
     PERMISSIONS.auditRead,
     PERMISSIONS.settingsView,
   ],
-  "Managing Editor": [
-    ...editorialPermissions,
+  MANAGING_EDITOR: [
+    ...editorialPermissions.filter(
+      (permission) =>
+        permission !== PERMISSIONS.decisionsApprove &&
+        permission !== PERMISSIONS.decisionsSend,
+    ),
     PERMISSIONS.productionView,
     PERMISSIONS.settingsView,
   ],
-  "Handling Editor": [
+  HANDLING_EDITOR: [
+    PERMISSIONS.dashboardHandlingEditor,
     PERMISSIONS.journalsView,
     PERMISSIONS.manuscriptsReadAssigned,
     PERMISSIONS.reviewersView,
@@ -151,29 +253,15 @@ export const ROLE_PERMISSION_MATRIX: Record<DefaultRole, Permission[]> = {
     PERMISSIONS.communicationsCreate,
     PERMISSIONS.communicationsSend,
   ],
-  "Section Editor": [
-    PERMISSIONS.journalsView,
-    PERMISSIONS.manuscriptsReadAssigned,
-    PERMISSIONS.reviewersView,
-    PERMISSIONS.reviewsViewAssigned,
-    PERMISSIONS.reviewsViewAuthorComments,
-    PERMISSIONS.reviewsViewConfidentialComments,
-    PERMISSIONS.decisionsRecommend,
-    PERMISSIONS.reportsViewEditorial,
-  ],
-  "Editorial Board Member": [
-    PERMISSIONS.journalsView,
-    PERMISSIONS.manuscriptsReadAssigned,
-    PERMISSIONS.reviewsViewAssigned,
-    PERMISSIONS.decisionsRecommend,
-  ],
-  Reviewer: [
+  REVIEWER: [
+    PERMISSIONS.dashboardReviewer,
     PERMISSIONS.journalsView,
     PERMISSIONS.manuscriptsReadAssigned,
     PERMISSIONS.reviewsViewAssigned,
     PERMISSIONS.reviewsSubmit,
   ],
-  Author: [
+  AUTHOR: [
+    PERMISSIONS.dashboardAuthor,
     PERMISSIONS.journalsView,
     PERMISSIONS.manuscriptsCreate,
     PERMISSIONS.manuscriptsUpdateMetadata,
@@ -186,9 +274,9 @@ export const ROLE_PERMISSION_MATRIX: Record<DefaultRole, Permission[]> = {
     PERMISSIONS.decisionsView,
     PERMISSIONS.communicationsView,
   ],
-  "Production Editor": [
+  PRODUCTION_EDITOR: [
+    PERMISSIONS.dashboardProduction,
     PERMISSIONS.journalsView,
-    PERMISSIONS.manuscriptsReadAll,
     PERMISSIONS.productionView,
     PERMISSIONS.productionManage,
     PERMISSIONS.publicationManage,
@@ -196,10 +284,10 @@ export const ROLE_PERMISSION_MATRIX: Record<DefaultRole, Permission[]> = {
     PERMISSIONS.communicationsCreate,
     PERMISSIONS.communicationsSend,
   ],
-  "Read-only Auditor": [
+  READ_ONLY_AUDITOR: [
+    PERMISSIONS.dashboardAudit,
     PERMISSIONS.journalsView,
     PERMISSIONS.manuscriptsReadAll,
-    PERMISSIONS.reviewsViewAssigned,
     PERMISSIONS.decisionsView,
     PERMISSIONS.communicationsView,
     PERMISSIONS.reportsViewOperational,

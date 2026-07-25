@@ -47,12 +47,17 @@ export class UsersService {
           createdAt: true,
           updatedAt: true,
           roles: {
+            where: { active: true, role: { active: true } },
             select: {
               journalId: true,
+              active: true,
+              primary: true,
               role: {
                 select: {
                   id: true,
+                  key: true,
                   name: true,
+                  active: true,
                   systemRole: true,
                 },
               },

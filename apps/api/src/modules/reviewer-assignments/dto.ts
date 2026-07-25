@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUUID } from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID } from "class-validator";
 
 export class InviteReviewerDto {
   @IsUUID()
@@ -17,9 +17,17 @@ export class InviteReviewerDto {
 
 export class ReviewerResponseDto {
   @IsString()
+  @IsIn(["ACCEPTED", "DECLINED"])
   response!: "ACCEPTED" | "DECLINED";
 
   @IsOptional()
   @IsString()
   conflictOfInterestDeclaration?: string;
+
+  @IsOptional()
+  @IsString()
+  declineReason?: string;
+
+  @IsBoolean()
+  confidentialityAgreementAccepted!: boolean;
 }

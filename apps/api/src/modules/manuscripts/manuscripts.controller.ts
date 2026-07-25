@@ -35,13 +35,23 @@ export class ManuscriptsController {
   }
 
   @Get()
-  @Permissions(PERMISSIONS.manuscriptsReadOwn)
+  @Permissions(
+    PERMISSIONS.manuscriptsReadOwn,
+    PERMISSIONS.manuscriptsReadAssigned,
+    PERMISSIONS.manuscriptsReadAll,
+    PERMISSIONS.productionView,
+  )
   list(@Query() query: PaginationDto, @CurrentUser() user: RequestUser) {
     return this.manuscripts.list(query, user);
   }
 
   @Get(":id")
-  @Permissions(PERMISSIONS.manuscriptsReadOwn)
+  @Permissions(
+    PERMISSIONS.manuscriptsReadOwn,
+    PERMISSIONS.manuscriptsReadAssigned,
+    PERMISSIONS.manuscriptsReadAll,
+    PERMISSIONS.productionView,
+  )
   findOne(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.manuscripts.findOne(id, user);
   }
@@ -64,8 +74,9 @@ export class ManuscriptsController {
 
   @Patch(":id/status")
   @Permissions(
-    PERMISSIONS.manuscriptsUpdateMetadata,
     PERMISSIONS.manuscriptsScreen,
+    PERMISSIONS.decisionsCreate,
+    PERMISSIONS.productionManage,
   )
   changeStatus(
     @Param("id") id: string,

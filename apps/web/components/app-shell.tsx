@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -18,95 +19,26 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
-import { PERMISSIONS } from "@jms/shared";
+import type { LucideIcon } from "lucide-react";
 import { useProtectedRoute } from "../lib/auth";
+import {
+  findRouteMetadata,
+  hasAnyPermission,
+  NAVIGATION,
+  type NavigationConfig,
+} from "../lib/workspaces";
 
-const nav = [
-  {
-    href: "/",
-    label: "Dashboard",
-    icon: Gauge,
-    permission: [
-      PERMISSIONS.manuscriptsReadOwn,
-      PERMISSIONS.manuscriptsReadAssigned,
-      PERMISSIONS.manuscriptsReadAll,
-      PERMISSIONS.auditRead,
-      PERMISSIONS.productionView,
-    ],
-    group: "Workspace",
-    order: 1,
-  },
-  {
-    href: "/manuscripts",
-    label: "Manuscripts",
-    icon: FileText,
-    permission: [
-      PERMISSIONS.manuscriptsReadOwn,
-      PERMISSIONS.manuscriptsReadAssigned,
-      PERMISSIONS.manuscriptsReadAll,
-    ],
-    group: "Manuscripts",
-    order: 2,
-  },
-  {
-    href: "/manuscripts/new",
-    label: "Submit",
-    icon: PenLine,
-    permission: [PERMISSIONS.manuscriptsCreate, PERMISSIONS.manuscriptsSubmit],
-    group: "Manuscripts",
-    order: 3,
-  },
-  {
-    href: "/editor/review-schedule",
-    label: "Review schedule",
-    icon: ClipboardCheck,
-    permission: [PERMISSIONS.reviewsViewAssigned, PERMISSIONS.reviewersInvite],
-    group: "Editorial",
-    order: 4,
-  },
-  {
-    href: "/editor/communications",
-    label: "Communications",
-    icon: Mail,
-    permission: PERMISSIONS.communicationsView,
-    group: "Editorial",
-    order: 5,
-  },
-  {
-    href: "/admin/users",
-    label: "Users",
-    icon: Users,
-    permission: PERMISSIONS.usersView,
-    group: "Administration",
-    order: 6,
-  },
-  {
-    href: "/admin/roles",
-    label: "Roles",
-    icon: UserCog,
-    permission: PERMISSIONS.rolesView,
-    group: "Administration",
-    order: 7,
-  },
-  {
-    href: "/admin/settings",
-    label: "Settings",
-    icon: Settings,
-    permission: PERMISSIONS.settingsView,
-    group: "Administration",
-    order: 8,
-  },
-  {
-    href: "/admin/audit-log",
-    label: "Audit",
-    icon: History,
-    permission: PERMISSIONS.auditRead,
-    group: "Administration",
-    order: 9,
-  },
-] as const;
-
-export type NavigationItem = (typeof nav)[number];
+const NAV_ICONS: Record<NavigationConfig["icon"], LucideIcon> = {
+  dashboard: Gauge,
+  manuscripts: FileText,
+  submit: PenLine,
+  schedule: ClipboardCheck,
+  communications: Mail,
+  users: Users,
+  roles: UserCog,
+  settings: Settings,
+  audit: History,
+};
 
 export function AppShell({
   children,
@@ -130,8 +62,19 @@ export function AppShell({
   } = useProtectedRoute(requiredPermission);
   const pathname = usePathname();
   const router = useRouter();
+  const routeMetadata = findRouteMetadata(pathname);
+  const workspaceDenied = Boolean(
+    routeMetadata &&
+    activeRole &&
+    !routeMetadata.workspace.includes(activeRole as never),
+  );
+  useEffect(() => {
+    if (!loading && user && workspaceDenied) {
+      router.replace("/access-denied");
+    }
+  }, [loading, router, user, workspaceDenied]);
 
-  if (loading || !user) {
+  if (loading || !user || denied || workspaceDenied) {
     return (
       <main className="grid min-h-screen place-items-center bg-stone-100 px-4">
         <section className="w-full max-w-sm bg-white p-6 shadow-sm">
@@ -146,18 +89,13 @@ export function AppShell({
     );
   }
 
-  if (denied) {
-    return (
-      <AccessState
-        title="Access denied"
-        body="Your active role does not include the permission required for this workspace."
-      />
-    );
-  }
-
-  const visibleNav = nav
-    .filter((item) => hasPermission(item.permission))
-    .sort((left, right) => left.order - right.order);
+  const visibleNav = NAVIGATION.filter(
+    (item) =>
+      activeRole &&
+      item.workspaces.includes(activeRole as never) &&
+      hasAnyPermission(user.permissions, item.requiredPermission) &&
+      hasPermission(item.requiredPermission),
+  ).sort((left, right) => left.order - right.order);
 
   return (
     <div className="min-h-screen">
@@ -175,21 +113,23 @@ export function AppShell({
         </div>
         <nav className="grid gap-1 p-3" aria-label="Primary navigation">
           {visibleNav.map((item) => {
+            const Icon = NAV_ICONS[item.icon];
             const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+              item.activeMatch === "exact"
+                ? pathname === item.route
+                : pathname === item.route ||
+                  pathname.startsWith(`${item.route}/`);
             return (
               <Link
-                key={item.href}
-                href={item.href}
+                key={item.id}
+                href={item.route}
                 className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
                   active
                     ? "bg-stone-900 text-white"
                     : "text-stone-700 hover:bg-stone-100"
                 }`}
               >
-                <item.icon size={17} />
+                <Icon size={17} />
                 {item.label}
               </Link>
             );
@@ -217,19 +157,26 @@ export function AppShell({
               <select
                 aria-label="Active workspace role"
                 value={activeRole ?? ""}
-                onChange={(event) => setActiveRole(event.target.value)}
+                onChange={(event) => {
+                  void setActiveRole(event.target.value).then((nextUser) =>
+                    router.replace(nextUser.redirectTo),
+                  );
+                }}
                 className="hidden w-52 md:block"
               >
-                {user.roles.map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
-                ))}
+                {user.roles
+                  .filter((role) => role.active)
+                  .map((role) => (
+                    <option key={role.key} value={role.key}>
+                      {role.name}
+                    </option>
+                  ))}
               </select>
             ) : (
               <div className="hidden items-center gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 md:flex">
                 <Shield size={16} />
-                {activeRole ?? "No role"}
+                {user.roles.find((role) => role.key === activeRole)?.name ??
+                  "No role"}
               </div>
             )}
             <button
@@ -259,26 +206,6 @@ export function AppShell({
         <main className="px-4 py-6 md:px-8">{children}</main>
       </div>
     </div>
-  );
-}
-
-function AccessState({ title, body }: { title: string; body: string }) {
-  return (
-    <main className="grid min-h-screen place-items-center bg-stone-100 px-4">
-      <section className="w-full max-w-md bg-white p-6 shadow-sm">
-        <div className="grid size-10 place-items-center rounded-md bg-red-700 text-white">
-          <Shield size={18} />
-        </div>
-        <h1 className="mt-4 text-xl font-semibold text-stone-950">{title}</h1>
-        <p className="mt-2 text-sm text-stone-600">{body}</p>
-        <Link
-          href="/"
-          className="mt-5 inline-flex rounded-md bg-moss px-4 py-2 text-sm font-semibold text-white"
-        >
-          Back to dashboard
-        </Link>
-      </section>
-    </main>
   );
 }
 

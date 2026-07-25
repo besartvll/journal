@@ -19,7 +19,7 @@ export class DecisionsController {
   }
 
   @Post()
-  @Permissions(PERMISSIONS.decisionsCreate)
+  @Permissions(PERMISSIONS.decisionsApprove)
   create(@Body() dto: CreateDecisionDto, @CurrentUser() user: RequestUser) {
     return this.decisions.create(dto, user);
   }

@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { PERMISSIONS, formatReviewerAssignmentId } from "@jms/shared";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RequestUser } from "../../common/current-user.decorator";
@@ -22,6 +27,30 @@ export class ReviewerAssignmentsService {
       }),
       this.prisma.reviewer.findUniqueOrThrow({ where: { id: dto.reviewerId } }),
     ]);
+    if (version.manuscriptId !== dto.manuscriptId) {
+      throw new BadRequestException("Version does not belong to manuscript");
+    }
+    const canManageAll = user.permissions.includes(
+      PERMISSIONS.manuscriptsReadAll,
+    );
+    const journalAllowed =
+      user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
+      !user.journalIds.length ||
+      user.journalIds.includes(version.manuscript.journalId);
+    if (!journalAllowed) {
+      throw new NotFoundException("Manuscript not found");
+    }
+    const assignedEditor = await this.prisma.editorAssignment.findFirst({
+      where: {
+        manuscriptId: dto.manuscriptId,
+        editorId: user.sub,
+        active: true,
+      },
+      select: { id: true },
+    });
+    if (!canManageAll && !assignedEditor) {
+      throw new NotFoundException("Manuscript not found");
+    }
     if (reviewer.blacklisted || !reviewer.active)
       throw new BadRequestException("Reviewer is not available");
     const duplicate = await this.prisma.reviewerAssignment.findFirst({
@@ -89,13 +118,35 @@ export class ReviewerAssignmentsService {
   }
 
   async respond(id: string, dto: ReviewerResponseDto, user: RequestUser) {
+    const existing = await this.prisma.reviewerAssignment.findFirst({
+      where: {
+        id,
+        active: true,
+        reviewer: { userId: user.sub, active: true },
+      },
+    });
+    if (!existing) throw new NotFoundException("Assignment not found");
+    if (!["INVITATION_PENDING", "INVITATION_SENT"].includes(existing.status)) {
+      throw new ConflictException("Invitation has already been answered");
+    }
+    if (dto.response === "ACCEPTED" && !dto.confidentialityAgreementAccepted) {
+      throw new BadRequestException("Confidentiality terms must be accepted");
+    }
+    if (dto.response === "DECLINED" && !dto.declineReason?.trim()) {
+      throw new BadRequestException("A decline reason is required");
+    }
     const assignment = await this.prisma.reviewerAssignment.update({
       where: { id },
       data: {
         invitationResponse: dto.response,
         invitationResponseAt: new Date(),
         conflictOfInterestDeclaration: dto.conflictOfInterestDeclaration,
-        confidentialityAgreementAccepted: dto.response === "ACCEPTED",
+        confidentialityAgreementAccepted:
+          dto.response === "ACCEPTED" && dto.confidentialityAgreementAccepted,
+        notes:
+          dto.response === "DECLINED"
+            ? dto.declineReason?.trim()
+            : existing.notes,
         status: dto.response === "ACCEPTED" ? "REVIEW_IN_PROGRESS" : "DECLINED",
       },
     });
@@ -112,8 +163,32 @@ export class ReviewerAssignmentsService {
   list(user: RequestUser) {
     const canSeeAll = user.permissions.includes(PERMISSIONS.manuscriptsReadAll);
     return this.prisma.reviewerAssignment.findMany({
-      where: canSeeAll ? {} : { handlingEditorId: user.sub },
-      include: { reviewer: true, manuscript: true, version: true },
+      where: canSeeAll
+        ? user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
+          !user.journalIds.length
+          ? {}
+          : { manuscript: { journalId: { in: user.journalIds } } }
+        : {
+            OR: [
+              { handlingEditorId: user.sub },
+              { reviewer: { userId: user.sub } },
+            ],
+          },
+      include: {
+        reviewer: { select: { id: true, userId: true, name: true } },
+        manuscript: {
+          select: {
+            id: true,
+            manuscriptId: true,
+            title: true,
+            status: true,
+            journal: { select: { reviewModel: true } },
+          },
+        },
+        version: {
+          select: { id: true, versionId: true, versionNumber: true },
+        },
+      },
       orderBy: { updatedAt: "desc" },
     });
   }

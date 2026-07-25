@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Post, Req, Res } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { CookieOptions, Request, Response } from "express";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
@@ -10,6 +18,7 @@ import {
   RefreshDto,
   RegisterDto,
   ResetPasswordDto,
+  SwitchWorkspaceDto,
 } from "./dto";
 
 @ApiTags("auth")
@@ -66,7 +75,16 @@ export class AuthController {
 
   @Get("me")
   me(@CurrentUser() user: RequestUser) {
-    return this.auth.me(user.sub);
+    return this.auth.me(user.sub, user.activeRoleKey);
+  }
+
+  @Post("workspace")
+  @HttpCode(200)
+  switchWorkspace(
+    @Body() dto: SwitchWorkspaceDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.auth.switchWorkspace(user, dto.roleKey);
   }
 
   @Post("logout-all")

@@ -42,7 +42,15 @@ function LoginForm() {
     setLoading(true);
     try {
       const session = await login({ email, password, rememberMe: remember });
-      router.replace(params.get("redirect") ?? session.redirectTo ?? "/");
+      const requested = params.get("redirect");
+      const safeRedirect =
+        requested &&
+        requested.startsWith("/") &&
+        !requested.startsWith("//") &&
+        requested !== "/"
+          ? requested
+          : session.redirectTo;
+      router.replace(safeRedirect);
     } catch (loginError) {
       setError(authErrorMessage(loginError));
     } finally {
