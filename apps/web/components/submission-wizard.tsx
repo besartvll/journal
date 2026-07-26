@@ -29,9 +29,15 @@ const schema = z.object({
   abstract: z.string().optional(),
   keywords: z.string().optional(),
   jelClassifications: z.string().optional(),
-  correspondingFirstName: z.string().min(1, "Enter the corresponding author first name."),
-  correspondingLastName: z.string().min(1, "Enter the corresponding author last name."),
-  correspondingEmail: z.string().email("Enter a valid corresponding author email."),
+  correspondingFirstName: z
+    .string()
+    .min(1, "Enter the corresponding author first name."),
+  correspondingLastName: z
+    .string()
+    .min(1, "Enter the corresponding author last name."),
+  correspondingEmail: z
+    .string()
+    .email("Enter a valid corresponding author email."),
   correspondingInstitution: z.string().min(1, "Enter an affiliation."),
   correspondingCountry: z.string().min(1, "Enter a country."),
   coauthors: z.string().optional(),
@@ -90,7 +96,9 @@ export function SubmissionWizard() {
     },
   });
 
-  const selectedJournal = journals.find((journal) => journal.id === watch("journalId"));
+  const selectedJournal = journals.find(
+    (journal) => journal.id === watch("journalId"),
+  );
   const articleTypes = selectedJournal?.articleTypes ?? [];
 
   useEffect(() => {
@@ -103,21 +111,36 @@ export function SubmissionWizard() {
         setJournals(payload);
         if (payload[0]) {
           setValue("journalId", payload[0].id);
-          if (payload[0].articleTypes[0]) setValue("articleTypeId", payload[0].articleTypes[0].id);
+          if (payload[0].articleTypes[0])
+            setValue("articleTypeId", payload[0].articleTypes[0].id);
         }
       })
-      .catch(() => setError("Journal settings could not be loaded. Please try again."));
+      .catch(() =>
+        setError("Journal settings could not be loaded. Please try again."),
+      );
   }, [authFetch, setValue]);
 
   const currentValues = watch();
   const reviewItems = useMemo(
     () => [
       ["Journal", selectedJournal?.name ?? "Not selected"],
-      ["Article type", articleTypes.find((type) => type.id === currentValues.articleTypeId)?.name ?? "Not selected"],
+      [
+        "Article type",
+        articleTypes.find((type) => type.id === currentValues.articleTypeId)
+          ?.name ?? "Not selected",
+      ],
       ["Title", currentValues.title || "Missing"],
       ["Keywords", splitList(currentValues.keywords).join(", ") || "Missing"],
-      ["Authors", buildAuthors(currentValues).map((author) => author.email).join(", ")],
-      ["Files", files.length ? files.map((file) => file.name).join(", ") : "Missing"],
+      [
+        "Authors",
+        buildAuthors(currentValues)
+          .map((author) => author.email)
+          .join(", "),
+      ],
+      [
+        "Files",
+        files.length ? files.map((file) => file.name).join(", ") : "Missing",
+      ],
     ],
     [articleTypes, currentValues, files, selectedJournal],
   );
@@ -134,7 +157,12 @@ export function SubmissionWizard() {
       setMessage("Your manuscript draft has been saved.");
       return updated;
     } catch (saveError) {
-      setError(messageForError(saveError, "The manuscript could not be saved because the database operation failed."));
+      setError(
+        messageForError(
+          saveError,
+          "The manuscript could not be saved because the database operation failed.",
+        ),
+      );
       throw saveError;
     } finally {
       setSaving(false);
@@ -191,12 +219,20 @@ export function SubmissionWizard() {
     setMessage(null);
     try {
       const saved = await saveDraft(values);
-      const response = await authFetch(`/manuscripts/${saved.id}/submit`, { method: "POST", body: "{}" });
+      const response = await authFetch(`/manuscripts/${saved.id}/submit`, {
+        method: "POST",
+        body: "{}",
+      });
       const submitted = await parseResponse<SavedManuscript>(response);
       setMessage(`Manuscript ${submitted.manuscriptId} has been submitted.`);
       router.push(`/manuscripts?submitted=${encodeURIComponent(submitted.id)}`);
     } catch (submitError) {
-      setError(messageForError(submitError, "Please complete the highlighted fields before submitting."));
+      setError(
+        messageForError(
+          submitError,
+          "Please complete the highlighted fields before submitting.",
+        ),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -204,14 +240,19 @@ export function SubmissionWizard() {
 
   return (
     <form className="grid gap-6" onSubmit={handleSubmit(submit)}>
-      <nav className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Submission steps">
+      <nav
+        className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6"
+        aria-label="Submission steps"
+      >
         {steps.map((label, index) => (
           <button
             type="button"
             key={label}
             onClick={() => setStep(index)}
             className={`rounded-md border px-3 py-2 text-sm font-medium ${
-              step === index ? "border-moss bg-moss text-white" : "border-stone-300 bg-white text-stone-700"
+              step === index
+                ? "border-moss bg-moss text-white"
+                : "border-stone-300 bg-white text-stone-700"
             }`}
           >
             {index + 1}. {label}
@@ -219,8 +260,16 @@ export function SubmissionWizard() {
         ))}
       </nav>
 
-      {message ? <section className="border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</section> : null}
-      {error ? <section className="border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</section> : null}
+      {message ? (
+        <section className="border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          {message}
+        </section>
+      ) : null}
+      {error ? (
+        <section className="border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          {error}
+        </section>
+      ) : null}
 
       {step === 0 ? (
         <section className="grid gap-4 bg-white p-5 shadow-sm md:grid-cols-2">
@@ -228,7 +277,9 @@ export function SubmissionWizard() {
             <select {...register("journalId")}>
               <option value="">Select journal</option>
               {journals.map((journal) => (
-                <option key={journal.id} value={journal.id}>{journal.name}</option>
+                <option key={journal.id} value={journal.id}>
+                  {journal.name}
+                </option>
               ))}
             </select>
           </Field>
@@ -236,7 +287,9 @@ export function SubmissionWizard() {
             <select {...register("articleTypeId")}>
               <option value="">Select article type</option>
               {articleTypes.map((articleType) => (
-                <option key={articleType.id} value={articleType.id}>{articleType.name}</option>
+                <option key={articleType.id} value={articleType.id}>
+                  {articleType.name}
+                </option>
               ))}
             </select>
           </Field>
@@ -246,27 +299,58 @@ export function SubmissionWizard() {
       {step === 1 ? (
         <section className="grid gap-4 bg-white p-5 shadow-sm md:grid-cols-2">
           <div className="md:col-span-2">
-            <Field label="Manuscript title"><input {...register("title")} /></Field>
-            {errors.title ? <p className="mt-1 text-sm text-red-700">{errors.title.message}</p> : null}
+            <Field label="Manuscript title">
+              <input {...register("title")} />
+            </Field>
+            {errors.title ? (
+              <p className="mt-1 text-sm text-red-700">
+                {errors.title.message}
+              </p>
+            ) : null}
           </div>
-          <Field label="Short title"><input {...register("shortTitle")} /></Field>
-          <Field label="Keywords"><input {...register("keywords")} placeholder="trade, growth, econometrics" /></Field>
-          <Field label="JEL classifications"><input {...register("jelClassifications")} placeholder="C10, E10" /></Field>
+          <Field label="Short title">
+            <input {...register("shortTitle")} />
+          </Field>
+          <Field label="Keywords">
+            <input
+              {...register("keywords")}
+              placeholder="trade, growth, econometrics"
+            />
+          </Field>
+          <Field label="JEL classifications">
+            <input {...register("jelClassifications")} placeholder="C10, E10" />
+          </Field>
           <div className="md:col-span-2">
-            <Field label="Abstract"><textarea rows={7} {...register("abstract")} /></Field>
+            <Field label="Abstract">
+              <textarea rows={7} {...register("abstract")} />
+            </Field>
           </div>
         </section>
       ) : null}
 
       {step === 2 ? (
         <section className="grid gap-4 bg-white p-5 shadow-sm md:grid-cols-2">
-          <Field label="Corresponding author first name"><input {...register("correspondingFirstName")} /></Field>
-          <Field label="Corresponding author last name"><input {...register("correspondingLastName")} /></Field>
-          <Field label="Corresponding author email"><input type="email" {...register("correspondingEmail")} /></Field>
-          <Field label="Affiliation"><input {...register("correspondingInstitution")} /></Field>
-          <Field label="Country"><input {...register("correspondingCountry")} /></Field>
+          <Field label="Corresponding author first name">
+            <input {...register("correspondingFirstName")} />
+          </Field>
+          <Field label="Corresponding author last name">
+            <input {...register("correspondingLastName")} />
+          </Field>
+          <Field label="Corresponding author email">
+            <input type="email" {...register("correspondingEmail")} />
+          </Field>
+          <Field label="Affiliation">
+            <input {...register("correspondingInstitution")} />
+          </Field>
+          <Field label="Country">
+            <input {...register("correspondingCountry")} />
+          </Field>
           <Field label="Co-authors in order">
-            <textarea rows={4} {...register("coauthors")} placeholder="Name <email>, Institution, Country; Name <email>, Institution, Country" />
+            <textarea
+              rows={4}
+              {...register("coauthors")}
+              placeholder="Name <email>, Institution, Country; Name <email>, Institution, Country"
+            />
           </Field>
         </section>
       ) : null}
@@ -278,30 +362,55 @@ export function SubmissionWizard() {
               type="file"
               className="sr-only"
               accept=".pdf,.doc,.docx,.txt"
-              onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+              onChange={(event) =>
+                setFiles(Array.from(event.target.files ?? []))
+              }
             />
             <div className="text-center">
               <Upload className="mx-auto text-stone-500" />
-              <p className="mt-2 text-sm font-medium text-stone-700">Choose manuscript file</p>
+              <p className="mt-2 text-sm font-medium text-stone-700">
+                Choose manuscript file
+              </p>
               <p className="text-xs text-stone-500">PDF, DOC, DOCX, or TXT</p>
             </div>
           </label>
-          {files.length ? <p className="text-sm text-stone-700">{files.map((file) => file.name).join(", ")}</p> : null}
+          {files.length ? (
+            <p className="text-sm text-stone-700">
+              {files.map((file) => file.name).join(", ")}
+            </p>
+          ) : null}
         </section>
       ) : null}
 
       {step === 4 ? (
         <section className="grid gap-4 bg-white p-5 shadow-sm md:grid-cols-2">
-          <Field label="Cover letter"><textarea rows={4} {...register("coverLetter")} /></Field>
-          <Field label="Ethical declarations"><textarea rows={4} {...register("ethicalDeclarations")} /></Field>
-          <Field label="Funding information"><textarea rows={4} {...register("fundingInformation")} /></Field>
-          <Field label="Conflict of interest"><textarea rows={4} {...register("conflictOfInterest")} /></Field>
+          <Field label="Cover letter">
+            <textarea rows={4} {...register("coverLetter")} />
+          </Field>
+          <Field label="Ethical declarations">
+            <textarea rows={4} {...register("ethicalDeclarations")} />
+          </Field>
+          <Field label="Funding information">
+            <textarea rows={4} {...register("fundingInformation")} />
+          </Field>
+          <Field label="Conflict of interest">
+            <textarea rows={4} {...register("conflictOfInterest")} />
+          </Field>
           <div className="md:col-span-2">
-            <Field label="Data availability statement"><textarea rows={4} {...register("dataAvailability")} /></Field>
+            <Field label="Data availability statement">
+              <textarea rows={4} {...register("dataAvailability")} />
+            </Field>
           </div>
           <label className="flex items-start gap-3 text-sm text-stone-700 md:col-span-2">
-            <input type="checkbox" className="mt-1 size-4" {...register("confirmation")} />
-            <span>I confirm that all authors approve this submission and the manuscript is not under consideration elsewhere.</span>
+            <input
+              type="checkbox"
+              className="mt-1 size-4"
+              {...register("confirmation")}
+            />
+            <span>
+              I confirm that all authors approve this submission and the
+              manuscript is not under consideration elsewhere.
+            </span>
           </label>
         </section>
       ) : null}
@@ -309,7 +418,10 @@ export function SubmissionWizard() {
       {step === 5 ? (
         <section className="grid gap-3 bg-white p-5 shadow-sm">
           {reviewItems.map(([label, value]) => (
-            <div key={label} className="grid gap-1 border-b border-stone-100 pb-2 text-sm md:grid-cols-[180px_1fr]">
+            <div
+              key={label}
+              className="grid gap-1 border-b border-stone-100 pb-2 text-sm md:grid-cols-[180px_1fr]"
+            >
               <dt className="font-medium text-stone-600">{label}</dt>
               <dd className="text-stone-950">{value}</dd>
             </div>
@@ -319,15 +431,32 @@ export function SubmissionWizard() {
 
       <div className="flex flex-wrap justify-between gap-3">
         <div className="flex gap-2">
-          <Button type="button" variant="secondary" disabled={step === 0 || saving || submitting} onClick={() => setStep((value) => Math.max(0, value - 1))}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={step === 0 || saving || submitting}
+            onClick={() => setStep((value) => Math.max(0, value - 1))}
+          >
             <ArrowLeft size={16} /> Back
           </Button>
-          <Button type="button" variant="secondary" disabled={step === steps.length - 1 || saving || submitting} onClick={() => setStep((value) => Math.min(steps.length - 1, value + 1))}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={step === steps.length - 1 || saving || submitting}
+            onClick={() =>
+              setStep((value) => Math.min(steps.length - 1, value + 1))
+            }
+          >
             Next <ArrowRight size={16} />
           </Button>
         </div>
         <div className="flex gap-2">
-          <Button type="button" variant="secondary" disabled={saving || submitting} onClick={handleSubmit(saveDraft)}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving || submitting}
+            onClick={handleSubmit(saveDraft)}
+          >
             <Save size={16} /> {saving ? "Saving" : "Save draft"}
           </Button>
           <Button type="submit" disabled={saving || submitting}>
@@ -342,7 +471,10 @@ export function SubmissionWizard() {
 async function parseResponse<T>(response: Response) {
   const payload = await response.json().catch(() => undefined);
   if (!response.ok) {
-    const message = payload && typeof payload === "object" && "message" in payload ? String((payload as { message: unknown }).message) : "Request failed.";
+    const message =
+      payload && typeof payload === "object" && "message" in payload
+        ? String((payload as { message: unknown }).message)
+        : "Request failed.";
     throw new Error(message);
   }
   return payload as T;
