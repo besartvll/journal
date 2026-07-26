@@ -1,14 +1,13 @@
 # Navigation
 
-Navigation metadata lives in `apps/web/components/app-shell.tsx`.
+`apps/web/lib/workspaces.ts` is the centralized route and navigation registry. Each route records:
 
-Each item defines:
+- route and page title;
+- allowed workspaces;
+- required permission or any-of permission set;
+- navigation group and breadcrumb;
+- menu label, icon identifier, display order, and active-match behavior.
 
-- Label
-- Route
-- Icon
-- Required permission or permission alternatives
-- Group/order metadata
-- Active route matching
+The authenticated shell shows an item only when its target route is registered, the active workspace is allowed, and the user has a required effective permission. The same metadata blocks direct client navigation, while NestJS independently protects every API.
 
-`AppShell` filters the sidebar from the authenticated user's effective permissions. It also prevents protected page children from rendering until the session and required permission are known.
+Unauthenticated application routes are redirected to `/login` with a safe internal return path. Authenticated users without route access are redirected to `/access-denied`. Unknown or inactive role assignments resolve to `/access-pending`.

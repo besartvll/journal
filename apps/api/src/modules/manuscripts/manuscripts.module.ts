@@ -2,9 +2,10 @@ import { Module } from "@nestjs/common";
 import { ManuscriptsController } from "./manuscripts.controller";
 import { ManuscriptsService } from "./manuscripts.service";
 import { CommunicationsModule } from "../communications/communications.module";
+import { AuditModule } from "../audit/audit.module";
 
 @Module({
-  imports: [CommunicationsModule],
+  imports: [CommunicationsModule, AuditModule],
   controllers: [ManuscriptsController],
   providers: [ManuscriptsService],
   exports: [ManuscriptsService],

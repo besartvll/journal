@@ -1,29 +1,39 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Clock, FileText } from "lucide-react";
-import { useEffect, useState } from "react";
 import { StatusBadge } from "@jms/ui";
-import { PERMISSIONS } from "@jms/shared";
+import { ROLE_DEFINITIONS, ROLE_KEYS, type RoleKey } from "@jms/shared";
+import { useEffect, useState } from "react";
 import { AppShell, DataTable, Metric } from "./app-shell";
 import { useAuth } from "../lib/auth";
 
 type DashboardData = {
-  cards: Record<string, number>;
-  manuscripts: Array<{
+  workspace: string;
+  metrics: Array<{
+    key: string;
+    label: string;
+    value: number | string;
+    detail: string;
+    tone?: "neutral" | "green" | "yellow" | "red";
+  }>;
+  records: Array<{
     id: string;
-    manuscriptId: string;
+    reference: string;
     title: string;
-    articleType: string;
     status: string;
-    submittedAt: string | null;
-    editor: string;
+    date: string | null;
   }>;
-  recentActivity: Array<{
-    id: string;
-    action: string;
-    entityType: string;
-    createdAt: string;
-  }>;
+  breakdown?: Array<{ label: string; value: number }>;
+};
+
+const DASHBOARD_ENDPOINTS: Record<RoleKey, string> = {
+  SYSTEM_ADMINISTRATOR: "/dashboard/admin",
+  EDITOR_IN_CHIEF: "/dashboard/editorial",
+  MANAGING_EDITOR: "/dashboard/editorial",
+  HANDLING_EDITOR: "/dashboard/handling-editor",
+  REVIEWER: "/dashboard/reviewer",
+  AUTHOR: "/dashboard/author",
+  PRODUCTION_EDITOR: "/dashboard/production",
+  READ_ONLY_AUDITOR: "/dashboard/audit",
 };
 
 export function DashboardView({
@@ -33,14 +43,25 @@ export function DashboardView({
   title?: string;
   crumb?: string;
 }) {
-  const { authFetch } = useAuth();
+  const { activeRole, authFetch } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const roleKey =
+    activeRole && activeRole in DASHBOARD_ENDPOINTS
+      ? (activeRole as RoleKey)
+      : null;
 
   useEffect(() => {
     let cancelled = false;
-    authFetch("/dashboard/me")
+    if (!roleKey) {
+      setLoading(false);
+      setError("No active workspace is assigned.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    authFetch(DASHBOARD_ENDPOINTS[roleKey])
       .then(async (response) => {
         if (!response.ok) throw new Error(await response.text());
         return response.json() as Promise<DashboardData>;
@@ -63,23 +84,21 @@ export function DashboardView({
     return () => {
       cancelled = true;
     };
-  }, [authFetch]);
+  }, [authFetch, roleKey]);
+
+  const requiredPermission = roleKey
+    ? ROLE_DEFINITIONS[roleKey].dashboardPermission
+    : ROLE_DEFINITIONS[ROLE_KEYS.author].dashboardPermission;
 
   return (
     <AppShell
       title={title}
       crumb={crumb}
-      requiredPermission={[
-        PERMISSIONS.manuscriptsReadOwn,
-        PERMISSIONS.manuscriptsReadAssigned,
-        PERMISSIONS.manuscriptsReadAll,
-        PERMISSIONS.auditRead,
-        PERMISSIONS.productionView,
-      ]}
+      requiredPermission={requiredPermission}
     >
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {["", "", "", ""].map((_, index) => (
+          {[0, 1, 2, 3].map((index) => (
             <section
               key={index}
               className="h-32 animate-pulse bg-white shadow-sm"
@@ -93,78 +112,64 @@ export function DashboardView({
       ) : data ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric
-              label="Accessible manuscripts"
-              value={data.cards.manuscriptTotal ?? 0}
-              detail="Records visible to this role"
-            />
-            <Metric
-              label="Reviews due soon"
-              value={data.cards.dueSoonReviews ?? 0}
-              detail="Next seven calendar days"
-              tone="yellow"
-            />
-            <Metric
-              label="Overdue reviews"
-              value={data.cards.overdueReviews ?? 0}
-              detail="Visible overdue assignments"
-              tone="red"
-            />
-            <Metric
-              label="Unread notifications"
-              value={data.cards.unreadNotifications ?? 0}
-              detail="Permission-aware alerts"
-              tone="green"
-            />
+            {data.metrics.map((item) => (
+              <Metric
+                key={item.key}
+                label={item.label}
+                value={item.value}
+                detail={item.detail}
+                tone={item.tone}
+              />
+            ))}
           </div>
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_360px]">
+          <div
+            className={`mt-6 grid gap-6 ${
+              data.breakdown?.length ? "xl:grid-cols-[1fr_320px]" : ""
+            }`}
+          >
             <DataTable>
               <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
                 <h2 className="text-base font-semibold text-stone-950">
-                  Manuscript register
+                  Recent workspace records
                 </h2>
                 <StatusBadge tone="blue">Live database</StatusBadge>
               </div>
               <table className="w-full text-left text-sm">
                 <thead className="bg-stone-50 text-xs uppercase text-stone-500">
                   <tr>
-                    <th className="px-4 py-3">ID</th>
-                    <th className="px-4 py-3">Title</th>
+                    <th className="px-4 py-3">Reference</th>
+                    <th className="px-4 py-3">Record</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Submitted</th>
-                    <th className="px-4 py-3">Editor</th>
+                    <th className="px-4 py-3">Date</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.manuscripts.length ? (
-                    data.manuscripts.map((row) => (
-                      <tr key={row.id} className="border-t border-stone-100">
+                  {data.records.length ? (
+                    data.records.map((record) => (
+                      <tr key={record.id} className="border-t border-stone-100">
                         <td className="px-4 py-3 font-semibold text-moss">
-                          {row.manuscriptId}
+                          {record.reference}
                         </td>
                         <td className="px-4 py-3 text-stone-900">
-                          {row.title}
+                          {record.title}
                         </td>
                         <td className="px-4 py-3">
-                          <StatusBadge tone={statusTone(row.status)}>
-                            {formatStatus(row.status)}
+                          <StatusBadge tone={statusTone(record.status)}>
+                            {formatStatus(record.status)}
                           </StatusBadge>
                         </td>
                         <td className="px-4 py-3 text-stone-700">
-                          {row.submittedAt
-                            ? new Date(row.submittedAt).toLocaleDateString()
-                            : "Draft"}
-                        </td>
-                        <td className="px-4 py-3 text-stone-700">
-                          {row.editor}
+                          {record.date
+                            ? new Date(record.date).toLocaleDateString()
+                            : "Not set"}
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td className="px-4 py-6 text-stone-600" colSpan={5}>
-                        No manuscripts are currently visible to this workspace.
+                      <td className="px-4 py-6 text-stone-600" colSpan={4}>
+                        No records are currently visible to this workspace.
                       </td>
                     </tr>
                   )}
@@ -172,69 +177,30 @@ export function DashboardView({
               </table>
             </DataTable>
 
-            <section className="grid content-start gap-4">
-              <AlertCard
-                icon={AlertTriangle}
-                title="Overdue reviews"
-                body={`${data.cards.overdueReviews ?? 0} visible assignments are overdue`}
-                tone="red"
-              />
-              <AlertCard
-                icon={Clock}
-                title="Due soon"
-                body={`${data.cards.dueSoonReviews ?? 0} reviews are due in the next seven days`}
-                tone="yellow"
-              />
-              <AlertCard
-                icon={CheckCircle2}
-                title="Production queue"
-                body={`${data.cards.acceptedAwaitingProduction ?? 0} manuscripts are accepted or in production`}
-                tone="green"
-              />
-              <AlertCard
-                icon={FileText}
-                title="Recent activity"
-                body={`${data.recentActivity.length} audit entries are visible`}
-                tone="neutral"
-              />
-            </section>
+            {data.breakdown?.length ? (
+              <section className="bg-white p-4 shadow-sm">
+                <h2 className="text-base font-semibold text-stone-950">
+                  Users by role
+                </h2>
+                <dl className="mt-3 grid gap-2">
+                  {data.breakdown.map((item) => (
+                    <div
+                      key={item.label}
+                      className="flex items-center justify-between border-b border-stone-100 py-2 text-sm"
+                    >
+                      <dt className="text-stone-700">{item.label}</dt>
+                      <dd className="font-semibold text-stone-950">
+                        {item.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ) : null}
           </div>
         </>
       ) : null}
     </AppShell>
-  );
-}
-
-function AlertCard({
-  icon: Icon,
-  title,
-  body,
-  tone,
-}: {
-  icon: typeof AlertTriangle;
-  title: string;
-  body: string;
-  tone: "red" | "yellow" | "green" | "neutral";
-}) {
-  return (
-    <div className="flex gap-3 bg-white p-4 shadow-sm">
-      <Icon
-        className={
-          tone === "red"
-            ? "text-red-700"
-            : tone === "yellow"
-              ? "text-amber-600"
-              : tone === "green"
-                ? "text-emerald-700"
-                : "text-stone-500"
-        }
-        size={20}
-      />
-      <div>
-        <p className="font-medium text-stone-950">{title}</p>
-        <p className="text-sm text-stone-600">{body}</p>
-      </div>
-    </div>
   );
 }
 
@@ -247,9 +213,22 @@ function formatStatus(status: string) {
 }
 
 function statusTone(status: string) {
-  if (status.includes("ACCEPTED") || status.includes("PUBLISHED"))
+  if (
+    status.includes("ACTIVE") ||
+    status.includes("ACCEPTED") ||
+    status.includes("PUBLISHED") ||
+    status.includes("COMPLETED")
+  ) {
     return "green";
-  if (status.includes("REJECTED") || status.includes("WITHDRAWN")) return "red";
+  }
+  if (
+    status.includes("FAILED") ||
+    status.includes("REJECTED") ||
+    status.includes("INACTIVE") ||
+    status.includes("OVERDUE")
+  ) {
+    return "red";
+  }
   if (status.includes("REVIEW") || status.includes("REVISION")) return "blue";
   return "neutral";
 }

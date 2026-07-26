@@ -1,5 +1,10 @@
-import { Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { PERMISSIONS } from "@jms/shared";
+import type { Prisma } from "@jms/database";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RequestUser } from "../../common/current-user.decorator";
 import { AuditService } from "../audit/audit.service";
@@ -34,8 +39,49 @@ export class DecisionsService {
             orderBy: { authorOrder: "asc" },
           },
           journal: true,
+          versions: {
+            where: { id: dto.versionId },
+            select: { id: true },
+          },
+          editorAssignments: {
+            where: { editorId: user.sub, active: true },
+            select: { id: true },
+          },
         },
       });
+      const globalAdministrator = user.roleKeys.includes(
+        "SYSTEM_ADMINISTRATOR",
+      );
+      const journalAllowed =
+        globalAdministrator ||
+        !user.journalIds.length ||
+        user.journalIds.includes(manuscript.journalId);
+      if (!journalAllowed) throw new NotFoundException("Manuscript not found");
+      if (!manuscript.versions.length) {
+        throw new BadRequestException("Version does not belong to manuscript");
+      }
+      const canApproveJournalWide =
+        user.permissions.includes(PERMISSIONS.decisionsApprove) &&
+        user.permissions.includes(PERMISSIONS.manuscriptsReadAll);
+      if (
+        !globalAdministrator &&
+        !canApproveJournalWide &&
+        !manuscript.editorAssignments.length &&
+        manuscript.handlingEditorId !== user.sub
+      ) {
+        throw new NotFoundException("Manuscript not found");
+      }
+      if (
+        ![
+          "UNDER_INITIAL_EDITORIAL_REVIEW",
+          "REVIEWS_COMPLETED",
+          "AWAITING_EDITORIAL_DECISION",
+        ].includes(manuscript.status)
+      ) {
+        throw new BadRequestException(
+          "Manuscript is not eligible for a final decision",
+        );
+      }
       const decision = await tx.editorialDecision.create({
         data: {
           manuscriptId: dto.manuscriptId,
@@ -128,8 +174,54 @@ export class DecisionsService {
     const canReadAll = user.permissions.includes(
       PERMISSIONS.manuscriptsReadAll,
     );
+    if (!canReadAll) {
+      const manuscriptAccess: Prisma.ManuscriptWhereInput[] = [];
+      if (user.permissions.includes(PERMISSIONS.manuscriptsReadOwn)) {
+        manuscriptAccess.push(
+          { createdById: user.sub },
+          { authors: { some: { author: { userId: user.sub } } } },
+        );
+      }
+      if (user.permissions.includes(PERMISSIONS.manuscriptsReadAssigned)) {
+        manuscriptAccess.push(
+          { handlingEditorId: user.sub },
+          {
+            editorAssignments: {
+              some: { editorId: user.sub, active: true },
+            },
+          },
+        );
+      }
+      return this.prisma.editorialDecision.findMany({
+        where: {
+          manuscript: {
+            OR: manuscriptAccess.length
+              ? manuscriptAccess
+              : [{ id: "00000000-0000-0000-0000-000000000000" }],
+          },
+        },
+        select: {
+          id: true,
+          manuscriptId: true,
+          versionId: true,
+          decisionType: true,
+          decisionDate: true,
+          decisionLetter: true,
+          includedReviewerComments: true,
+          revisionDueAt: true,
+          manuscript: {
+            select: { id: true, manuscriptId: true, title: true, status: true },
+          },
+        },
+        orderBy: { decisionDate: "desc" },
+      });
+    }
     return this.prisma.editorialDecision.findMany({
-      where: canReadAll ? {} : { manuscript: { createdById: user.sub } },
+      where:
+        user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
+        !user.journalIds.length
+          ? {}
+          : { manuscript: { journalId: { in: user.journalIds } } },
       include: { manuscript: true, version: true },
       orderBy: { decisionDate: "desc" },
     });

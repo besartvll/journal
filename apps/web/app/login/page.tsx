@@ -7,6 +7,7 @@ import { FormEvent, Suspense, useState } from "react";
 import { Button, Field } from "@jms/ui";
 import { AuthPanel } from "../../components/auth-panel";
 import { useAuth } from "../../lib/auth";
+import { authErrorMessage } from "../../lib/api-client";
 
 export default function LoginPage() {
   return (
@@ -40,14 +41,18 @@ function LoginForm() {
     setError(null);
     setLoading(true);
     try {
-      const session = await login({ email, password });
-      router.replace(params.get("redirect") ?? session.redirectTo ?? "/");
+      const session = await login({ email, password, rememberMe: remember });
+      const requested = params.get("redirect");
+      const safeRedirect =
+        requested &&
+        requested.startsWith("/") &&
+        !requested.startsWith("//") &&
+        requested !== "/"
+          ? requested
+          : session.redirectTo;
+      router.replace(safeRedirect);
     } catch (loginError) {
-      setError(
-        loginError instanceof Error
-          ? loginError.message
-          : "Unable to sign in with those credentials.",
-      );
+      setError(authErrorMessage(loginError));
     } finally {
       setLoading(false);
     }
@@ -96,12 +101,6 @@ function LoginForm() {
         {error ? (
           <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
             {error}
-          </p>
-        ) : null}
-        {!remember ? (
-          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            The refresh cookie remains browser-session scoped by server policy;
-            close the browser to end the session sooner.
           </p>
         ) : null}
         <Button disabled={loading}>

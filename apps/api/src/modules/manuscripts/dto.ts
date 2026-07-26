@@ -1,6 +1,7 @@
 import { Type } from "class-transformer";
 import {
   ArrayMinSize,
+  IsIn,
   IsArray,
   IsBoolean,
   IsEmail,
@@ -11,6 +12,7 @@ import {
   ValidateNested,
   IsInt,
   Min,
+  ValidateIf,
 } from "class-validator";
 
 export class ManuscriptAuthorDto {
@@ -100,6 +102,126 @@ export class SubmitManuscriptDto {
   @Type(() => ManuscriptAuthorDto)
   @ArrayMinSize(1)
   authors!: ManuscriptAuthorDto[];
+}
+
+export class DraftManuscriptFileDto {
+  @IsString()
+  originalFilename!: string;
+
+  @IsString()
+  mimeType!: string;
+
+  @IsInt()
+  @Min(1)
+  sizeBytes!: number;
+
+  @IsOptional()
+  @IsString()
+  checksum?: string;
+
+  @IsString()
+  @IsIn([
+    "ORIGINAL_MANUSCRIPT",
+    "REVISED_MANUSCRIPT",
+    "ANONYMOUS_MANUSCRIPT",
+    "TITLE_PAGE",
+    "COVER_LETTER",
+    "SUPPLEMENTARY_MATERIAL",
+  ])
+  category!: string;
+}
+
+export class CreateDraftManuscriptDto {
+  @IsUUID()
+  journalId!: string;
+
+  @IsUUID()
+  articleTypeId!: string;
+
+  @IsString()
+  @MinLength(3)
+  title!: string;
+
+  @IsOptional()
+  @IsString()
+  shortTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  abstract?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  keywords?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  jelClassifications?: string[];
+}
+
+export class UpdateManuscriptDto {
+  @IsOptional()
+  @IsUUID()
+  articleTypeId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  shortTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  abstract?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  keywords?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  jelClassifications?: string[];
+
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => ManuscriptAuthorDto)
+  authors?: ManuscriptAuthorDto[];
+
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => DraftManuscriptFileDto)
+  files?: DraftManuscriptFileDto[];
+
+  @IsOptional()
+  @IsString()
+  coverLetter?: string;
+
+  @IsOptional()
+  @IsString()
+  ethicalDeclarations?: string;
+
+  @IsOptional()
+  @IsString()
+  fundingInformation?: string;
+
+  @ValidateIf((dto) => dto.conflictOfInterest !== undefined)
+  @IsString()
+  conflictOfInterest?: string;
+
+  @ValidateIf((dto) => dto.dataAvailability !== undefined)
+  @IsString()
+  dataAvailability?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  confirmation?: boolean;
 }
 
 export class StatusChangeDto {

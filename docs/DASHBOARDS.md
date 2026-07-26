@@ -1,13 +1,16 @@
 # Dashboards
 
-Dashboard data is served by `GET /api/dashboard/me`.
+## Endpoints
 
-The endpoint uses effective permissions to scope:
+| Endpoint                             | Permission                  | Scope                                     |
+| ------------------------------------ | --------------------------- | ----------------------------------------- |
+| `GET /api/dashboard/admin`           | `dashboard.admin`           | System                                    |
+| `GET /api/dashboard/editorial`       | `dashboard.editorial`       | Journal                                   |
+| `GET /api/dashboard/handling-editor` | `dashboard.handling_editor` | Editor assignment                         |
+| `GET /api/dashboard/reviewer`        | `dashboard.reviewer`        | Reviewer assignment                       |
+| `GET /api/dashboard/author`          | `dashboard.author`          | Author ownership                          |
+| `GET /api/dashboard/production`      | `dashboard.production`      | Journal and production stage              |
+| `GET /api/dashboard/audit`           | `dashboard.audit`           | Read-only journal history                 |
+| `GET /api/dashboard/me`              | Any dashboard permission    | Dispatches by validated session workspace |
 
-- Manuscript counters and visible manuscript rows.
-- Assigned review due/overdue counters.
-- Notification counters.
-- User counters only when the viewer has `users.view`.
-- Audit activity only when the viewer has `audit.view`; otherwise activity is limited to the current user.
-
-The web dashboard component is `apps/web/components/dashboard-view.tsx`. Role dashboard routes reuse it so every default post-login redirect resolves to a protected, real-data page.
+All counts and record lists use Prisma and PostgreSQL. No random values, static counts, or mock records are used. The response contains typed metric metadata, recent scoped records, and optional breakdown data. The frontend provides loading, empty, error, and populated states.

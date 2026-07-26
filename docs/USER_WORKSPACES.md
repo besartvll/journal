@@ -1,18 +1,15 @@
 # User Workspaces
 
-Default role redirects:
+All workspace routes require a restored authenticated session, an active assigned role for that workspace, and the workspace dashboard permission.
 
-| Role                   | Route                        |
-| ---------------------- | ---------------------------- |
-| System Administrator   | `/admin/dashboard`           |
-| Editor-in-Chief        | `/editor/dashboard`          |
-| Managing Editor        | `/editor/dashboard`          |
-| Handling Editor        | `/handling-editor/dashboard` |
-| Section Editor         | `/section-editor/dashboard`  |
-| Editorial Board Member | `/editorial-board/dashboard` |
-| Reviewer               | `/reviewer/dashboard`        |
-| Author                 | `/author/dashboard`          |
-| Production Editor      | `/production/dashboard`      |
-| Read-only Auditor      | `/audit/dashboard`           |
+| Workspace       | Dashboard content                                                                   | Resource rule                           |
+| --------------- | ----------------------------------------------------------------------------------- | --------------------------------------- |
+| Administrator   | User states, role totals, login/email/job failures, PostgreSQL and Redis health     | Global administration                   |
+| Editorial       | Submission, assignment, review, decision, and acceptance queues                     | Assigned journals                       |
+| Handling Editor | Assigned manuscripts, invitations, reviews, recommendations, revisions              | Active editor assignments               |
+| Reviewer        | Invitations, active/draft/due/overdue/completed reviews, certificates               | Active reviewer assignments             |
+| Author          | Drafts, submissions, review/revision states, decisions, publication, communications | Creator or listed author                |
+| Production      | Accepted, copyediting, proof, correction, ready, delayed, published queues          | Assigned journals and production stages |
+| Audit           | Manuscript, review, communication, deadline, and audit history                      | Assigned journals; no write grants      |
 
-Multi-role users keep one authenticated session. The role switcher in the shell lets the user change the active role label only to roles they actually possess; effective permissions remain the union supplied by the backend.
+Users with multiple active roles receive a selector in the authenticated header. The selection is persisted to their database session and restored without another login.

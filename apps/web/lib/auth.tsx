@@ -6,18 +6,29 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { apiJson, API_BASE_URL } from "./api-client";
 
 export type SessionUser = {
   id: string;
   email: string;
+  firstName: string;
+  lastName: string;
   fullName: string;
   active: boolean;
   emailVerified: boolean;
-  roles: string[];
-  primaryRole: string | null;
+  roles: Array<{
+    key: string;
+    name: string;
+    active: boolean;
+    primary: boolean;
+    journalId: string | null;
+  }>;
+  primaryRoleKey: string | null;
+  activeRoleKey: string | null;
   journalIds: string[];
   permissions: string[];
   redirectTo: string;
@@ -37,7 +48,11 @@ type AuthContextValue = {
   loading: boolean;
   error: string | null;
   hasPermission: (permission: string | readonly string[]) => boolean;
-  login: (input: { email: string; password: string }) => Promise<AuthResponse>;
+  login: (input: {
+    email: string;
+    password: string;
+    rememberMe?: boolean;
+  }) => Promise<AuthResponse>;
   register: (input: {
     email: string;
     password: string;
@@ -47,27 +62,13 @@ type AuthContextValue = {
     country?: string;
   }) => Promise<AuthResponse>;
   logout: () => Promise<void>;
-  setActiveRole: (role: string) => void;
+  setActiveRole: (roleKey: string) => Promise<SessionUser>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export const apiBase =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
-  "http://localhost:4000/api";
-
-async function parseJson<T>(response: Response): Promise<T> {
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message =
-      typeof payload === "object" && payload && "message" in payload
-        ? String(payload.message)
-        : "Request failed";
-    throw new Error(message);
-  }
-  return payload as T;
-}
+export const apiBase = API_BASE_URL;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -75,33 +76,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [activeRole, setActiveRoleState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const sessionGeneration = useRef(0);
 
   const establishSession = useCallback((session: AuthResponse) => {
+    sessionGeneration.current += 1;
     setAccessToken(session.accessToken);
     setUser(session.user);
     setActiveRoleState(
-      session.user.primaryRole ?? session.user.roles[0] ?? null,
+      session.user.activeRoleKey ??
+        session.user.primaryRoleKey ??
+        session.user.roles[0]?.key ??
+        null,
     );
     setError(null);
     return session;
   }, []);
 
+  const clearSession = useCallback(() => {
+    sessionGeneration.current += 1;
+    setUser(null);
+    setAccessToken(null);
+    setActiveRoleState(null);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    fetch(`${apiBase}/auth/refresh`, {
+    const generation = sessionGeneration.current;
+    apiJson<AuthResponse>("/auth/refresh", {
       method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
       body: "{}",
     })
-      .then((response) => parseJson<AuthResponse>(response))
       .then((session) => {
-        if (!cancelled) establishSession(session);
+        if (!cancelled && generation === sessionGeneration.current) {
+          establishSession(session);
+        }
       })
       .catch(() => {
-        if (!cancelled) {
-          setUser(null);
-          setAccessToken(null);
+        if (!cancelled && generation === sessionGeneration.current) {
+          clearSession();
         }
       })
       .finally(() => {
@@ -111,16 +123,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [establishSession]);
+  }, [clearSession, establishSession]);
 
   const login = useCallback(
-    async (input: { email: string; password: string }) => {
-      const session = await fetch(`${apiBase}/auth/login`, {
+    async (input: {
+      email: string;
+      password: string;
+      rememberMe?: boolean;
+    }) => {
+      const session = await apiJson<AuthResponse>("/auth/login", {
         method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
-      }).then((response) => parseJson<AuthResponse>(response));
+      });
       return establishSession(session);
     },
     [establishSession],
@@ -135,12 +149,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       institution?: string;
       country?: string;
     }) => {
-      const session = await fetch(`${apiBase}/auth/register`, {
+      const session = await apiJson<AuthResponse>("/auth/register", {
         method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
-      }).then((response) => parseJson<AuthResponse>(response));
+      });
       return establishSession(session);
     },
     [establishSession],
@@ -156,14 +168,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       body: "{}",
     }).catch(() => undefined);
-    setUser(null);
-    setAccessToken(null);
-    setActiveRoleState(null);
-  }, [accessToken]);
+    clearSession();
+  }, [accessToken, clearSession]);
 
   const authFetch = useCallback(
     async (path: string, init: RequestInit = {}) => {
-      return fetch(`${apiBase}${path}`, {
+      const response = await fetch(`${apiBase}${path}`, {
         ...init,
         credentials: "include",
         headers: {
@@ -172,8 +182,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ...init.headers,
         },
       });
+      if (response.status === 401) {
+        clearSession();
+      } else if (response.status === 403 && accessToken) {
+        const current = await fetch(`${apiBase}/auth/me`, {
+          credentials: "include",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }).catch(() => null);
+        if (current?.ok) {
+          const nextUser = (await current.json()) as SessionUser;
+          setUser(nextUser);
+          setActiveRoleState(nextUser.activeRoleKey);
+        } else if (current?.status === 401) {
+          clearSession();
+        }
+      }
+      return response;
     },
-    [accessToken],
+    [accessToken, clearSession],
   );
 
   const hasPermission = useCallback(
@@ -186,10 +212,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setActiveRole = useCallback(
-    (role: string) => {
-      if (user?.roles.includes(role)) setActiveRoleState(role);
+    async (roleKey: string) => {
+      if (!user?.roles.some((role) => role.active && role.key === roleKey)) {
+        throw new Error("Workspace role is not assigned");
+      }
+      const response = await fetch(`${apiBase}/auth/workspace`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({ roleKey }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      const nextUser = (await response.json()) as SessionUser;
+      setUser(nextUser);
+      setActiveRoleState(nextUser.activeRoleKey);
+      return nextUser;
     },
-    [user],
+    [accessToken, user],
   );
 
   const value = useMemo<AuthContextValue>(
@@ -243,6 +285,10 @@ export function useProtectedRoute(required?: string | readonly string[]) {
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
     }
   }, [auth.loading, auth.user, pathname, router]);
+
+  useEffect(() => {
+    if (!auth.loading && denied) router.replace("/access-denied");
+  }, [auth.loading, denied, router]);
 
   return { ...auth, denied };
 }

@@ -15,10 +15,16 @@ npm install
 npm run db:generate
 ```
 
-6. Start local services:
+6. Start local services. Docker remains supported, but Windows local PostgreSQL can be used without Docker Desktop:
 
 ```bash
 docker compose up postgres redis minio mailpit
+```
+
+On Windows without Docker, set `DATABASE_URL` in `.env`, then run:
+
+```powershell
+npm run db:setup
 ```
 
 7. Apply migrations once migrations are added, then seed:
@@ -34,11 +40,15 @@ npm run db:seed
 npm run dev
 ```
 
+The root dev command starts the API on `3001` and the web app on `3000`.
+
 Frontend: `http://localhost:3000`
 
-API: `http://localhost:4000`
+API: `http://localhost:3001`
 
-Swagger: `http://localhost:4000/docs`
+Health: `http://localhost:3001/health`
+
+Swagger: `http://localhost:3001/docs`
 
 ## Seeded Development Users
 

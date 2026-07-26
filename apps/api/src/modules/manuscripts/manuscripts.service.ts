@@ -1,17 +1,32 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import {
   PERMISSIONS,
+  ROLE_KEYS,
   canTransition,
   formatManuscriptId,
   formatVersionId,
   validateAuthorOrdering,
 } from "@jms/shared";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { CommunicationsService } from "../communications/communications.service";
 import { RequestUser } from "../../common/current-user.decorator";
 import { PaginationDto } from "../../common/pagination.dto";
-import { StatusChangeDto, SubmitManuscriptDto } from "./dto";
+import {
+  CreateDraftManuscriptDto,
+  DraftManuscriptFileDto,
+  ManuscriptAuthorDto,
+  StatusChangeDto,
+  SubmitManuscriptDto,
+  UpdateManuscriptDto,
+} from "./dto";
 
 const statusToEnum = (status: string) =>
   status.replaceAll(" ", "_").replaceAll("-", "_").toUpperCase();
@@ -63,6 +78,627 @@ export class ManuscriptsService {
     private readonly audit: AuditService,
     private readonly communications: CommunicationsService,
   ) {}
+
+  async createDraft(dto: CreateDraftManuscriptDto, user: RequestUser) {
+    const normalized = {
+      ...dto,
+      title: normalizeText(dto.title),
+      shortTitle: normalizeOptionalText(dto.shortTitle),
+      abstract: normalizeOptionalText(dto.abstract),
+      keywords: normalizeStringArray(dto.keywords),
+      jelClassifications: normalizeStringArray(dto.jelClassifications),
+    };
+
+    const manuscriptId = await this.prisma.$transaction(async (tx) => {
+      const { journal, articleType } = await this.assertJournalAndArticleType(
+        tx,
+        normalized.journalId,
+        normalized.articleTypeId,
+      );
+      await this.assertJournalMembership(tx, user.sub, journal.id);
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`manuscript:${journal.id}`}))`;
+      const manuscriptId = await this.nextManuscriptId(
+        tx,
+        journal.id,
+        journal.shortName,
+      );
+      const versionId = formatVersionId(manuscriptId, 1);
+      const submittingAuthor = await this.findOrCreateAuthorForUser(
+        tx,
+        user.sub,
+      );
+      const now = new Date();
+
+      const manuscript = await tx.manuscript.create({
+        data: {
+          journalId: journal.id,
+          articleTypeId: articleType.id,
+          manuscriptId,
+          title: normalized.title,
+          shortTitle: normalized.shortTitle,
+          abstract: normalized.abstract ?? "",
+          language: journal.defaultLanguage,
+          status: "DRAFT",
+          createdById: user.sub,
+          updatedById: user.sub,
+          authors: {
+            create: {
+              authorId: submittingAuthor.id,
+              authorOrder: 1,
+              authorRole: "Corresponding Author",
+              affiliation: submittingAuthor.institution,
+              isCorresponding: true,
+            },
+          },
+        },
+      });
+
+      const version = await tx.manuscriptVersion.create({
+        data: {
+          manuscriptId: manuscript.id,
+          versionNumber: 1,
+          versionId,
+          titleSnapshot: manuscript.title,
+          abstractSnapshot: manuscript.abstract,
+          status: "DRAFT",
+          submittedAt: now,
+          submittedById: user.sub,
+          metadataSnapshot: {
+            draft: true,
+            keywords: normalized.keywords,
+            jelClassifications: normalized.jelClassifications,
+          },
+        },
+      });
+
+      await tx.manuscript.update({
+        where: { id: manuscript.id },
+        data: {
+          currentVersionId: version.id,
+          correspondingAuthorId: submittingAuthor.id,
+        },
+      });
+      await this.replaceKeywords(tx, manuscript.id, normalized.keywords);
+      await this.replaceJelCodes(
+        tx,
+        manuscript.id,
+        normalized.jelClassifications,
+      );
+      await tx.manuscriptStatusHistory.create({
+        data: {
+          manuscriptId: manuscript.id,
+          versionId: version.id,
+          previousStatus: null,
+          newStatus: "DRAFT",
+          changedById: user.sub,
+          reason: "Draft created",
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: user.sub,
+          action: "manuscript.draft_create",
+          entityType: "Manuscript",
+          entityId: manuscript.id,
+          newValues: { manuscriptId, versionId },
+        },
+      });
+      return manuscript.id;
+    });
+    return this.findOne(manuscriptId, user);
+  }
+
+  async updateDraft(id: string, dto: UpdateManuscriptDto, user: RequestUser) {
+    const manuscriptId = await this.prisma.$transaction(async (tx) => {
+      const manuscript = await tx.manuscript.findUnique({
+        where: { id },
+        include: {
+          currentVersion: true,
+          authors: { include: { author: true } },
+        },
+      });
+      if (!manuscript || manuscript.deletedAt)
+        throw new NotFoundException("Manuscript not found");
+      await this.assertCanEditDraft(tx, manuscript, user);
+      if (dto.articleTypeId) {
+        await this.assertJournalAndArticleType(
+          tx,
+          manuscript.journalId,
+          dto.articleTypeId,
+        );
+      }
+
+      const notes = mergeJsonObject(manuscript.notes, {
+        coverLetter: normalizeOptionalText(dto.coverLetter),
+        ethicalDeclarations: normalizeOptionalText(dto.ethicalDeclarations),
+        fundingInformation: normalizeOptionalText(dto.fundingInformation),
+        conflictOfInterest: normalizeOptionalText(dto.conflictOfInterest),
+        dataAvailability: normalizeOptionalText(dto.dataAvailability),
+        confirmation: dto.confirmation,
+      });
+
+      const updated = await tx.manuscript.update({
+        where: { id },
+        data: {
+          articleTypeId: dto.articleTypeId,
+          title: dto.title ? normalizeText(dto.title) : undefined,
+          shortTitle:
+            dto.shortTitle !== undefined
+              ? normalizeOptionalText(dto.shortTitle)
+              : undefined,
+          abstract:
+            dto.abstract !== undefined
+              ? (normalizeOptionalText(dto.abstract) ?? "")
+              : undefined,
+          coverLetter:
+            dto.coverLetter !== undefined
+              ? normalizeOptionalText(dto.coverLetter)
+              : undefined,
+          notes: JSON.stringify(notes),
+          updatedById: user.sub,
+        },
+      });
+
+      if (dto.keywords)
+        await this.replaceKeywords(tx, id, normalizeStringArray(dto.keywords));
+      if (dto.jelClassifications)
+        await this.replaceJelCodes(
+          tx,
+          id,
+          normalizeStringArray(dto.jelClassifications),
+        );
+      if (dto.authors) await this.replaceAuthors(tx, id, dto.authors, false);
+      if (dto.files?.length && manuscript.currentVersionId) {
+        await this.linkFileMetadata(
+          tx,
+          id,
+          manuscript.currentVersionId,
+          dto.files,
+          user.sub,
+        );
+      }
+      if (manuscript.currentVersionId) {
+        const metadataSnapshot: Record<string, unknown> = {
+          ...asRecord(manuscript.currentVersion?.metadataSnapshot),
+          declarations: notes,
+        };
+        if (dto.keywords)
+          metadataSnapshot.keywords = normalizeStringArray(dto.keywords);
+        if (dto.jelClassifications)
+          metadataSnapshot.jelClassifications = normalizeStringArray(
+            dto.jelClassifications,
+          );
+        await tx.manuscriptVersion.update({
+          where: { id: manuscript.currentVersionId },
+          data: {
+            titleSnapshot: updated.title,
+            abstractSnapshot: updated.abstract,
+            metadataSnapshot: metadataSnapshot as Prisma.InputJsonObject,
+          },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          userId: user.sub,
+          action: "manuscript.draft_update",
+          entityType: "Manuscript",
+          entityId: id,
+          newValues: dto as Prisma.InputJsonObject,
+        },
+      });
+      return id;
+    });
+    return this.findOne(manuscriptId, user);
+  }
+
+  async submitFinal(id: string, user: RequestUser) {
+    const manuscriptId = await this.prisma.$transaction(async (tx) => {
+      const manuscript = await tx.manuscript.findUnique({
+        where: { id },
+        include: {
+          journal: true,
+          currentVersion: true,
+          files: { where: { active: true } },
+          authors: {
+            include: { author: true },
+            orderBy: { authorOrder: "asc" },
+          },
+        },
+      });
+      if (!manuscript || manuscript.deletedAt)
+        throw new NotFoundException("Manuscript not found");
+      await this.assertCanEditDraft(tx, manuscript, user);
+      if (manuscript.status !== "DRAFT") {
+        throw new ConflictException(
+          "Manuscript has already been submitted or cannot be submitted from its current status",
+        );
+      }
+      this.validateFinalSubmission(manuscript);
+      const now = new Date();
+      const updated = await tx.manuscript.update({
+        where: { id },
+        data: {
+          status: "SUBMITTED",
+          submissionDate: now,
+          updatedById: user.sub,
+        },
+      });
+      await tx.manuscriptVersion.update({
+        where: { id: manuscript.currentVersionId! },
+        data: {
+          status: "SUBMITTED",
+          lockedAt: now,
+          submittedAt: now,
+          submittedById: user.sub,
+        },
+      });
+      await tx.manuscriptStatusHistory.create({
+        data: {
+          manuscriptId: id,
+          versionId: manuscript.currentVersionId,
+          previousStatus: manuscript.status,
+          newStatus: "SUBMITTED",
+          changedById: user.sub,
+          reason: "Final submission",
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: user.sub,
+          action: "manuscript.submit",
+          entityType: "Manuscript",
+          entityId: id,
+          newValues: {
+            manuscriptId: manuscript.manuscriptId,
+            status: "SUBMITTED",
+          },
+        },
+      });
+      const corresponding = manuscript.authors.find(
+        (entry) => entry.isCorresponding,
+      );
+      await tx.communicationLog.create({
+        data: {
+          manuscriptId: id,
+          versionId: manuscript.currentVersionId,
+          correspondingAuthorEmail: corresponding?.author.email,
+          toEmail: corresponding?.author.email ?? user.email,
+          ccEmails: manuscript.authors
+            .filter((entry) => !entry.isCorresponding)
+            .map((entry) => entry.author.email),
+          coAuthorEmails: manuscript.authors
+            .filter((entry) => !entry.isCorresponding)
+            .map((entry) => entry.author.email),
+          recipientType: "Authors",
+          communicationType: "Submission Acknowledgement",
+          subject: `Submission Acknowledgement - ${manuscript.manuscriptId}`,
+          direction: "OUTGOING",
+          deliveryStatus: "QUEUED",
+          notes: "Automatic acknowledgement queued after final submission.",
+        },
+      });
+      return updated.id;
+    });
+    return this.findOne(manuscriptId, user);
+  }
+
+  private async assertJournalAndArticleType(
+    tx: Prisma.TransactionClient,
+    journalId: string,
+    articleTypeId: string,
+  ) {
+    const journal = await tx.journal.findFirst({
+      where: { id: journalId, active: true, deletedAt: null },
+    });
+    if (!journal)
+      throw new BadRequestException("Journal is invalid or inactive");
+    const articleType = await tx.articleType.findFirst({
+      where: { id: articleTypeId, journalId, active: true },
+    });
+    if (!articleType)
+      throw new BadRequestException(
+        "Article type is invalid for the selected journal",
+      );
+    return { journal, articleType };
+  }
+
+  private async assertJournalMembership(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    journalId: string,
+  ) {
+    const role = await tx.userRole.findFirst({
+      where: {
+        userId,
+        active: true,
+        OR: [{ journalId }, { journalId: null }],
+        role: {
+          active: true,
+          permissions: {
+            some: {
+              permission: { key: PERMISSIONS.manuscriptsCreate },
+            },
+          },
+        },
+      },
+    });
+    if (!role)
+      throw new ForbiddenException("User is not assigned to this journal");
+  }
+
+  private async nextManuscriptId(
+    tx: Prisma.TransactionClient,
+    journalId: string,
+    shortName: string,
+  ) {
+    const year = new Date().getFullYear();
+    for (
+      let sequence = (await tx.manuscript.count({ where: { journalId } })) + 1;
+      sequence < 10000;
+      sequence++
+    ) {
+      const candidate = formatManuscriptId(year, shortName, sequence);
+      const exists = await tx.manuscript.findFirst({
+        where: { journalId, manuscriptId: candidate },
+        select: { id: true },
+      });
+      if (!exists) return candidate;
+    }
+    throw new ConflictException(
+      "No manuscript identifiers are available for this journal year",
+    );
+  }
+
+  private async findOrCreateAuthorForUser(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ) {
+    const user = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      include: { author: true },
+    });
+    if (user.author) return user.author;
+    return tx.author.upsert({
+      where: { email: user.email.toLowerCase() },
+      update: {
+        userId,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        fullName: user.fullName,
+      },
+      create: {
+        userId,
+        email: user.email.toLowerCase(),
+        firstName: user.firstName,
+        lastName: user.lastName,
+        fullName: user.fullName,
+        institution: user.institution,
+        country: user.country,
+      },
+    });
+  }
+
+  private async assertCanEditDraft(
+    tx: Prisma.TransactionClient,
+    manuscript: {
+      id: string;
+      status: string;
+      createdById: string | null;
+      authors: Array<{ author: { userId: string | null } }>;
+    },
+    user: RequestUser,
+  ) {
+    const canUpdate = user.permissions.includes(
+      PERMISSIONS.manuscriptsUpdateMetadata,
+    );
+    if (!canUpdate) throw new ForbiddenException("Insufficient permission");
+    if (
+      !["DRAFT", "RETURNED_FOR_TECHNICAL_CORRECTIONS"].includes(
+        manuscript.status,
+      )
+    ) {
+      throw new ConflictException(
+        "Submitted or locked manuscripts cannot be edited as drafts",
+      );
+    }
+    const canReadAll = user.permissions.includes(
+      PERMISSIONS.manuscriptsReadAll,
+    );
+    const owns =
+      manuscript.createdById === user.sub ||
+      manuscript.authors.some((entry) => entry.author.userId === user.sub);
+    if (!canReadAll && !owns)
+      throw new ForbiddenException("You do not own this manuscript draft");
+    const activeUser = await tx.user.findUnique({
+      where: { id: user.sub },
+      select: { active: true, deletedAt: true },
+    });
+    if (!activeUser?.active || activeUser.deletedAt)
+      throw new ForbiddenException("Account is inactive");
+  }
+
+  private async replaceKeywords(
+    tx: Prisma.TransactionClient,
+    manuscriptId: string,
+    keywords: string[],
+  ) {
+    await tx.manuscriptKeyword.deleteMany({ where: { manuscriptId } });
+    for (const keyword of keywords) {
+      const record = await tx.keyword.upsert({
+        where: { value: keyword.toLowerCase() },
+        update: {},
+        create: { value: keyword.toLowerCase() },
+      });
+      await tx.manuscriptKeyword.create({
+        data: { manuscriptId, keywordId: record.id },
+      });
+    }
+  }
+
+  private async replaceJelCodes(
+    tx: Prisma.TransactionClient,
+    manuscriptId: string,
+    codes: string[],
+  ) {
+    await tx.manuscriptJelCode.deleteMany({ where: { manuscriptId } });
+    for (const code of codes) {
+      const record = await tx.jelCode.findUnique({ where: { code } });
+      if (!record)
+        throw new BadRequestException(`Invalid JEL classification: ${code}`);
+      await tx.manuscriptJelCode.create({
+        data: { manuscriptId, jelCodeId: record.id },
+      });
+    }
+  }
+
+  private async replaceAuthors(
+    tx: Prisma.TransactionClient,
+    manuscriptId: string,
+    authors: ManuscriptAuthorDto[],
+    requireComplete: boolean,
+  ) {
+    if (requireComplete || authors.length) validateAuthorOrdering(authors);
+    await tx.manuscriptAuthor.deleteMany({ where: { manuscriptId } });
+    let correspondingAuthorId: string | undefined;
+    for (const entry of authors) {
+      const author = await tx.author.upsert({
+        where: { email: entry.email.trim().toLowerCase() },
+        update: {
+          firstName: normalizeText(entry.firstName),
+          lastName: normalizeText(entry.lastName),
+          fullName: `${normalizeText(entry.firstName)} ${normalizeText(entry.lastName)}`,
+          institution: normalizeText(entry.institution),
+          country: normalizeText(entry.country),
+        },
+        create: {
+          firstName: normalizeText(entry.firstName),
+          lastName: normalizeText(entry.lastName),
+          fullName: `${normalizeText(entry.firstName)} ${normalizeText(entry.lastName)}`,
+          email: entry.email.trim().toLowerCase(),
+          institution: normalizeText(entry.institution),
+          country: normalizeText(entry.country),
+        },
+      });
+      await tx.manuscriptAuthor.create({
+        data: {
+          manuscriptId,
+          authorId: author.id,
+          authorOrder: entry.authorOrder,
+          authorRole: entry.role,
+          affiliation: normalizeOptionalText(entry.institution),
+          isCorresponding: entry.isCorresponding,
+          contributionStatement: normalizeOptionalText(
+            entry.contributionStatement,
+          ),
+        },
+      });
+      if (entry.isCorresponding) correspondingAuthorId = author.id;
+    }
+    await tx.manuscript.update({
+      where: { id: manuscriptId },
+      data: { correspondingAuthorId },
+    });
+  }
+
+  private async linkFileMetadata(
+    tx: Prisma.TransactionClient,
+    manuscriptId: string,
+    versionId: string,
+    files: DraftManuscriptFileDto[],
+    userId: string,
+  ) {
+    for (const file of files) {
+      if (!allowedManuscriptMimeTypes.has(file.mimeType)) {
+        throw new BadRequestException(
+          `Unsupported file type: ${file.mimeType}`,
+        );
+      }
+      const safeName = sanitizeFilename(file.originalFilename);
+      const checksum = file.checksum ?? `${safeName}:${file.sizeBytes}`;
+      const duplicate = await tx.manuscriptFile.findFirst({
+        where: {
+          manuscriptId,
+          versionId,
+          checksum,
+          category: file.category as never,
+          active: true,
+        },
+      });
+      if (duplicate) continue;
+      await tx.manuscriptFile.create({
+        data: {
+          manuscriptId,
+          versionId,
+          originalFilename: safeName,
+          generatedStorageFilename: `${Date.now()}-${safeName}`,
+          mimeType: file.mimeType,
+          sizeBytes: BigInt(file.sizeBytes),
+          checksum,
+          uploadedById: userId,
+          category: file.category as never,
+          visibility: "EDITOR_ONLY",
+          storagePath: `local-metadata/${manuscriptId}/${safeName}`,
+        },
+      });
+    }
+  }
+
+  private validateFinalSubmission(manuscript: {
+    title: string;
+    abstract: string;
+    currentVersionId: string | null;
+    notes: string | null;
+    authors: Array<{
+      authorOrder: number;
+      isCorresponding: boolean;
+      author: { email: string };
+    }>;
+    files: Array<{ category: string; active: boolean }>;
+  }) {
+    const errors: Record<string, string[]> = {};
+    if (!manuscript.title || manuscript.title.trim().length < 10)
+      errors.title = ["Title must be at least 10 characters."];
+    if (!manuscript.abstract || manuscript.abstract.trim().length < 100)
+      errors.abstract = ["Abstract must be at least 100 characters."];
+    if (!manuscript.currentVersionId)
+      errors.version = ["Current version is missing."];
+    try {
+      validateAuthorOrdering(
+        manuscript.authors.map((entry) => ({
+          email: entry.author.email,
+          authorOrder: entry.authorOrder,
+          isCorresponding: entry.isCorresponding,
+        })),
+      );
+    } catch (error) {
+      errors.authors = [
+        error instanceof Error ? error.message : "Authors are invalid.",
+      ];
+    }
+    const hasManuscriptFile = manuscript.files.some((file) =>
+      [
+        "ORIGINAL_MANUSCRIPT",
+        "REVISED_MANUSCRIPT",
+        "ANONYMOUS_MANUSCRIPT",
+      ].includes(file.category),
+    );
+    if (!hasManuscriptFile)
+      errors.files = ["At least one manuscript file is required."];
+    const notes = parseNotes(manuscript.notes);
+    for (const field of [
+      "ethicalDeclarations",
+      "conflictOfInterest",
+      "dataAvailability",
+    ] as const) {
+      if (!notes[field]) errors[field] = [`${field} is required.`];
+    }
+    if (Object.keys(errors).length) {
+      throw new BadRequestException({
+        message: "Please complete the highlighted fields before submitting.",
+        errors,
+      });
+    }
+  }
 
   async submit(dto: SubmitManuscriptDto, user: RequestUser) {
     validateAuthorOrdering(dto.authors);
@@ -232,6 +868,9 @@ export class ManuscriptsService {
     const canReadAssigned = user.permissions.includes(
       PERMISSIONS.manuscriptsReadAssigned,
     );
+    const canReadProduction = user.permissions.includes(
+      PERMISSIONS.productionView,
+    );
     const accessFilters = [];
     if (canReadOwn) {
       accessFilters.push(
@@ -265,9 +904,30 @@ export class ManuscriptsService {
         ],
       });
     }
-    if (!canReadAll) {
+    if (!canReadAll && !canReadProduction) {
       andFilters.push({
         OR: accessFilters.length ? accessFilters : [{ id: EMPTY_UUID }],
+      });
+    }
+    if (
+      canReadAll &&
+      !user.roleKeys.includes("SYSTEM_ADMINISTRATOR") &&
+      user.journalIds.length
+    ) {
+      andFilters.push({ journalId: { in: user.journalIds } });
+    }
+    if (canReadProduction && !canReadAll) {
+      andFilters.push({
+        status: {
+          in: [
+            "ACCEPTED",
+            "IN_COPYEDITING",
+            "PROOFS_SENT",
+            "PROOF_CORRECTIONS_RECEIVED",
+            "READY_FOR_PUBLICATION",
+            "PUBLISHED",
+          ] as never[],
+        },
       });
     }
     const where = {
@@ -316,9 +976,11 @@ export class ManuscriptsService {
         statusHistory: { orderBy: { changedAt: "desc" } },
       },
     });
-    const canReadAll = user.permissions.includes(
-      PERMISSIONS.manuscriptsReadAll,
-    );
+    const canReadAll =
+      user.permissions.includes(PERMISSIONS.manuscriptsReadAll) &&
+      (user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
+        !user.journalIds.length ||
+        user.journalIds.includes(manuscript.journalId));
     const canReadOwn =
       manuscript.createdById === user.sub ||
       manuscript.authors.some((entry) => entry.author.userId === user.sub);
@@ -329,10 +991,28 @@ export class ManuscriptsService {
       manuscript.reviewerAssignments.some(
         (entry) => entry.reviewer.userId === user.sub && entry.active,
       );
-    if (!canReadAll && !canReadOwn && !canReadAssigned) {
-      throw new BadRequestException(
-        "You do not have access to this manuscript",
-      );
+    const canReadProduction =
+      user.permissions.includes(PERMISSIONS.productionView) &&
+      [
+        "ACCEPTED",
+        "IN_COPYEDITING",
+        "PROOFS_SENT",
+        "PROOF_CORRECTIONS_RECEIVED",
+        "READY_FOR_PUBLICATION",
+        "PUBLISHED",
+      ].includes(manuscript.status);
+    if (!canReadAll && !canReadOwn && !canReadAssigned && !canReadProduction) {
+      throw new NotFoundException("Manuscript not found");
+    }
+    const assignedAsReviewer = manuscript.reviewerAssignments.some(
+      (entry) => entry.reviewer.userId === user.sub && entry.active,
+    );
+    if (
+      user.activeRoleKey === ROLE_KEYS.reviewer &&
+      assignedAsReviewer &&
+      manuscript.journal.reviewModel === "DOUBLE_BLIND"
+    ) {
+      return redactManuscriptForBlindReviewer(manuscript);
     }
     if (!canReadAll && canReadOwn) {
       return redactManuscriptForAuthor(manuscript);
@@ -343,7 +1023,31 @@ export class ManuscriptsService {
   async changeStatus(id: string, dto: StatusChangeDto, user: RequestUser) {
     const manuscript = await this.prisma.manuscript.findUniqueOrThrow({
       where: { id },
+      include: {
+        editorAssignments: {
+          where: { active: true, editorId: user.sub },
+          select: { id: true },
+        },
+      },
     });
+    const canManageAll =
+      user.permissions.includes(PERMISSIONS.manuscriptsReadAll) &&
+      (user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
+        !user.journalIds.length ||
+        user.journalIds.includes(manuscript.journalId));
+    const isAssignedEditor = manuscript.editorAssignments.length > 0;
+    const isProductionChange =
+      user.permissions.includes(PERMISSIONS.productionManage) &&
+      [
+        "ACCEPTED",
+        "IN_COPYEDITING",
+        "PROOFS_SENT",
+        "PROOF_CORRECTIONS_RECEIVED",
+        "READY_FOR_PUBLICATION",
+      ].includes(manuscript.status);
+    if (!canManageAll && !isAssignedEditor && !isProductionChange) {
+      throw new NotFoundException("Manuscript not found");
+    }
     const newStatus = statusToEnum(dto.newStatus);
     if (
       !canTransition(
@@ -380,4 +1084,83 @@ export class ManuscriptsService {
     });
     return updated;
   }
+}
+
+export function redactManuscriptForBlindReviewer(
+  manuscript: RedactableManuscript,
+) {
+  return {
+    ...manuscript,
+    authors: [],
+    correspondingAuthorId: null,
+    createdById: null,
+    updatedById: null,
+    communications: [],
+    decisions: [],
+    statusHistory: [],
+    internalNotes: null,
+    reviewerAssignments: [],
+  };
+}
+
+const allowedManuscriptMimeTypes = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+]);
+
+function normalizeText(value: string) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function normalizeOptionalText(value?: string | null) {
+  const normalized = value?.trim();
+  return normalized ? normalized.replace(/\s+/g, " ") : undefined;
+}
+
+function normalizeStringArray(values?: string[]) {
+  return [
+    ...new Set((values ?? []).map((value) => value.trim()).filter(Boolean)),
+  ];
+}
+
+function parseNotes(notes?: string | null): Record<string, unknown> {
+  if (!notes) return {};
+  try {
+    const parsed = JSON.parse(notes);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function mergeJsonObject(
+  current: string | null,
+  update: Record<string, unknown>,
+) {
+  const next = { ...parseNotes(current) };
+  for (const [key, value] of Object.entries(update)) {
+    if (value !== undefined) next[key] = value;
+  }
+  return next;
+}
+
+function asRecord(value: Prisma.JsonValue | null | undefined) {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function sanitizeFilename(filename: string) {
+  const safe = filename
+    .trim()
+    .replace(/[<>:"/\\|?*]/g, "-")
+    .replace(/\s+/g, " ");
+  if (!safe || safe === "." || safe === "..") {
+    throw new BadRequestException("Invalid filename");
+  }
+  return safe.slice(0, 180);
 }

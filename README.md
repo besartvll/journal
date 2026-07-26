@@ -26,7 +26,7 @@ docs/         architecture and operating documentation
 
 1. Install Node.js 20+ and Docker.
 2. Copy `.env.example` to `.env` and replace secrets.
-3. Start services: `docker compose up postgres redis minio mailpit`.
+3. Start PostgreSQL locally or with Docker. The local database name is `journal_management`.
 4. Install dependencies: `npm install`.
 5. Generate Prisma client: `npm run db:generate`.
 6. Create migrations: `npm run db:migrate`.
@@ -34,7 +34,13 @@ docs/         architecture and operating documentation
 8. Seed development data: `npm run db:seed`.
 9. Start the API and web apps: `npm run dev`.
 
-Swagger is served from `http://localhost:4000/docs`.
+Frontend: `http://localhost:3000`
+
+Backend health: `http://localhost:3001/health`
+
+Login API: `POST http://localhost:3001/api/auth/login`
+
+Swagger is served from `http://localhost:3001/docs`.
 
 ## Seed Accounts
 
@@ -48,6 +54,7 @@ Swagger is served from `http://localhost:4000/docs`.
 - `author@example.org`
 - `production.editor@example.org`
 - `auditor@example.org`
+- `multi.role@example.org` (Author and Reviewer)
 
 All seeded accounts use `SEED_USER_PASSWORD` when set, otherwise `ChangeMe123!`. These credentials are development-only and must not be reused in production.
 
@@ -62,6 +69,19 @@ All seeded accounts use `SEED_USER_PASSWORD` when set, otherwise `ChangeMe123!`.
 - `docs/USER_WORKSPACES.md`
 - `docs/RBAC_SECURITY_AUDIT.md`
 - `docs/FINAL_RBAC_COMPLETION_REPORT.md`
+- `docs/COMMIT_92729AA_RBAC_AUDIT.md`
+- `docs/COMMIT_92729AA_SECURITY_AUDIT.md`
+- `docs/RBAC_TESTING.md`
+- `docs/COMMIT_92729AA_IMPROVEMENT_REPORT.md`
+
+## Manuscript Workflow Documentation
+
+- `docs/MANUSCRIPT_CREATION_FAILURE_ROOT_CAUSE.md`
+- `docs/MANUSCRIPT_CREATION_AUDIT.md`
+- `docs/MANUSCRIPT_SUBMISSION_WORKFLOW.md`
+- `docs/MANUSCRIPT_API.md`
+- `docs/MANUSCRIPT_TESTING.md`
+- `docs/FINAL_MANUSCRIPT_CREATION_REPORT.md`
 
 ## Validation
 
@@ -75,4 +95,4 @@ npm run lint
 npm test --workspaces --if-present
 ```
 
-Current verified result: build, typecheck, lint, Prisma generation, and Jest tests pass. Docker Compose, database migrations, seed execution, and full browser/API end-to-end lifecycle testing remain required before production use. See `docs/AUDIT_FINAL_REPORT.md`, `docs/AUDIT_REQUIREMENTS_MATRIX.md`, and `docs/FINAL_RBAC_COMPLETION_REPORT.md`.
+Current verified result: build, typecheck, lint, Prisma validation/generation, local database migration, seed execution, Jest tests, and seeded-role dashboard API checks pass. Full browser automation for every role action remains required before production use. See `docs/COMMIT_92729AA_IMPROVEMENT_REPORT.md`.

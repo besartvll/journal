@@ -9,18 +9,24 @@
   ],
   "scripts": {
     "build": "npm run build --workspace @jms/config && npm run build --workspace @jms/shared && npm run build --workspace @jms/database && npm run build --workspace @jms/ui && npm run build --workspace @jms/api && npm run build --workspace @jms/web",
-    "dev": "npm run dev --workspace @jms/api & npm run dev --workspace @jms/web",
+    "dev:api": "npm run dev --workspace @jms/api",
+    "dev:web": "npm run dev --workspace @jms/web",
+    "dev": "node scripts/dev.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run build --workspace @jms/config && npm run build --workspace @jms/shared && npm run build --workspace @jms/database && npm run build --workspace @jms/ui && npm run build --workspace @jms/api && tsc -p apps/web/tsconfig.json --noEmit",
     "verify": "node scripts/verify.mjs",
+    "db:check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local-windows.ps1 -CheckOnly",
     "db:generate": "npm run prisma:generate --workspace @jms/database",
     "db:validate": "npm run prisma:validate --workspace @jms/database",
     "db:migrate": "npm run prisma:migrate --workspace @jms/database",
     "db:deploy": "npm run prisma:deploy --workspace @jms/database",
-    "db:seed": "npm run prisma:seed --workspace @jms/database"
+    "db:prepare-seed": "npm run build --workspace @jms/shared && npm run build --workspace @jms/config && npm run db:generate && npm run build --workspace @jms/database",
+    "db:seed": "npm run db:prepare-seed && npm run prisma:seed --workspace @jms/database",
+    "db:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local-windows.ps1",
+    "test:auth:e2e": "npm run test:e2e --workspace @jms/web"
   },
   "engines": {
     "node": ">=20.11.0",

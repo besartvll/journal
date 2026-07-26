@@ -1,6 +1,14 @@
-import { Body, Controller, Get, Post, Req, Res } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import type { Request, Response } from "express";
+import type { CookieOptions, Request, Response } from "express";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Public } from "../../common/public.decorator";
 import { AuthService } from "./auth.service";
@@ -10,6 +18,7 @@ import {
   RefreshDto,
   RegisterDto,
   ResetPasswordDto,
+  SwitchWorkspaceDto,
 } from "./dto";
 
 @ApiTags("auth")
@@ -24,7 +33,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const session = await this.auth.register(dto);
-    this.setRefreshCookie(res, session.refreshToken);
+    this.setRefreshCookie(res, session.refreshToken, true);
     return this.publicSession(session);
   }
 
@@ -35,7 +44,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const session = await this.auth.login(dto);
-    this.setRefreshCookie(res, session.refreshToken);
+    this.setRefreshCookie(res, session.refreshToken, Boolean(dto.rememberMe));
     return this.publicSession(session);
   }
 
@@ -46,9 +55,9 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const token = dto.refreshToken ?? this.readCookie(req, "jms_refresh");
+    const token = dto.refreshToken ?? this.readCookie(req, this.cookieName());
     const session = await this.auth.refresh(token);
-    this.setRefreshCookie(res, session.refreshToken);
+    this.setRefreshCookie(res, session.refreshToken, session.rememberMe);
     return this.publicSession(session);
   }
 
@@ -58,7 +67,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const token = dto.refreshToken ?? this.readCookie(req, "jms_refresh");
+    const token = dto.refreshToken ?? this.readCookie(req, this.cookieName());
     const result = await this.auth.logout(token);
     this.clearRefreshCookie(res);
     return result;
@@ -66,7 +75,26 @@ export class AuthController {
 
   @Get("me")
   me(@CurrentUser() user: RequestUser) {
-    return this.auth.me(user.sub);
+    return this.auth.me(user.sub, user.activeRoleKey);
+  }
+
+  @Post("workspace")
+  @HttpCode(200)
+  switchWorkspace(
+    @Body() dto: SwitchWorkspaceDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.auth.switchWorkspace(user, dto.roleKey);
+  }
+
+  @Post("logout-all")
+  async logoutAll(
+    @CurrentUser() user: RequestUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.auth.logoutAll(user.sub);
+    this.clearRefreshCookie(res);
+    return result;
   }
 
   @Public()
@@ -90,22 +118,29 @@ export class AuthController {
     };
   }
 
-  private setRefreshCookie(res: Response, refreshToken: string) {
-    res.cookie("jms_refresh", refreshToken, {
+  private setRefreshCookie(
+    res: Response,
+    refreshToken: string,
+    rememberMe: boolean,
+  ) {
+    const secure = this.cookieSecure();
+    const sameSite = this.cookieSameSite(secure);
+    res.cookie(this.cookieName(), refreshToken, {
+      ...this.cookieScope(),
       httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/api/auth",
-      maxAge: 30 * 24 * 60 * 60 * 1000,
+      sameSite,
+      secure,
+      ...(rememberMe ? { maxAge: this.refreshCookieMaxAgeMs() } : {}),
     });
   }
 
   private clearRefreshCookie(res: Response) {
-    res.clearCookie("jms_refresh", {
+    const secure = this.cookieSecure();
+    res.clearCookie(this.cookieName(), {
+      ...this.cookieScope(),
       httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/api/auth",
+      sameSite: this.cookieSameSite(secure),
+      secure,
     });
   }
 
@@ -117,4 +152,56 @@ export class AuthController {
       .find((cookie) => cookie.startsWith(`${name}=`));
     return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined;
   }
+
+  private cookieName() {
+    return process.env.REFRESH_COOKIE_NAME ?? "jms_refresh";
+  }
+
+  private cookieScope(): Pick<CookieOptions, "domain" | "path"> {
+    return {
+      ...(process.env.COOKIE_DOMAIN
+        ? { domain: process.env.COOKIE_DOMAIN }
+        : {}),
+      path: process.env.COOKIE_PATH ?? "/",
+    };
+  }
+
+  private cookieSecure() {
+    if (process.env.COOKIE_SECURE) return process.env.COOKIE_SECURE === "true";
+    return process.env.NODE_ENV === "production";
+  }
+
+  private cookieSameSite(secure: boolean) {
+    const configured = process.env.COOKIE_SAME_SITE ?? "lax";
+    if (configured === "none" && !secure) return "lax";
+    return configured as "lax" | "strict" | "none";
+  }
+
+  private refreshCookieMaxAgeMs() {
+    if (process.env.JWT_REFRESH_COOKIE_MAX_AGE_DAYS) {
+      const days = Number(process.env.JWT_REFRESH_COOKIE_MAX_AGE_DAYS);
+      return days * 24 * 60 * 60 * 1000;
+    }
+    return (
+      durationMs(
+        process.env.JWT_REFRESH_EXPIRES_IN ??
+          process.env.JWT_REFRESH_TTL ??
+          "7d",
+      ) ?? 7 * 24 * 60 * 60 * 1000
+    );
+  }
+}
+
+function durationMs(value: string) {
+  const match = value.trim().match(/^(\d+)([smhd])$/);
+  if (!match) return undefined;
+  const amount = Number(match[1]);
+  const unit = match[2];
+  const multipliers = {
+    s: 1000,
+    m: 60 * 1000,
+    h: 60 * 60 * 1000,
+    d: 24 * 60 * 60 * 1000,
+  };
+  return amount * multipliers[unit as keyof typeof multipliers];
 }

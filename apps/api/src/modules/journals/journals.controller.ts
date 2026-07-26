@@ -11,11 +11,18 @@ export class JournalsController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  @Permissions(PERMISSIONS.journalsManage, PERMISSIONS.settingsManage)
+  @Permissions(
+    PERMISSIONS.journalsView,
+    PERMISSIONS.journalsManage,
+    PERMISSIONS.settingsManage,
+  )
   list() {
     return this.prisma.journal.findMany({
-      where: { deletedAt: null },
-      include: { articleTypes: true, reminderRules: true },
+      where: { deletedAt: null, active: true },
+      include: {
+        articleTypes: { where: { active: true }, orderBy: { name: "asc" } },
+        reminderRules: true,
+      },
     });
   }
 

@@ -8,19 +8,25 @@ export class RolesService {
 
   async list(query: PaginationDto) {
     const skip = (query.page - 1) * query.pageSize;
-    const where = query.search
-      ? {
-          OR: [
-            { name: { contains: query.search, mode: "insensitive" as const } },
-            {
-              description: {
-                contains: query.search,
-                mode: "insensitive" as const,
+    const where = {
+      active: true,
+      ...(query.search
+        ? {
+            OR: [
+              { key: { contains: query.search, mode: "insensitive" as const } },
+              {
+                name: { contains: query.search, mode: "insensitive" as const },
               },
-            },
-          ],
-        }
-      : {};
+              {
+                description: {
+                  contains: query.search,
+                  mode: "insensitive" as const,
+                },
+              },
+            ],
+          }
+        : {}),
+    };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.role.findMany({
         where,
@@ -32,7 +38,7 @@ export class RolesService {
             include: { permission: true },
             orderBy: { permission: { key: "asc" } },
           },
-          users: { select: { userId: true } },
+          users: { where: { active: true }, select: { userId: true } },
         },
       }),
       this.prisma.role.count({ where }),
@@ -40,10 +46,11 @@ export class RolesService {
     return {
       items: items.map((role) => ({
         id: role.id,
+        key: role.key,
         name: role.name,
         description: role.description,
         systemRole: role.systemRole,
-        active: true,
+        active: role.active,
         userCount: role.users.length,
         permissions: role.permissions.map((entry) => entry.permission.key),
       })),

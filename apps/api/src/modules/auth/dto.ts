@@ -1,10 +1,13 @@
 import {
+  IsBoolean,
   IsEmail,
   IsOptional,
   IsString,
   IsStrongPassword,
   MinLength,
 } from "class-validator";
+import { IsIn } from "class-validator";
+import { ROLE_KEYS } from "@jms/shared";
 
 export class RegisterDto {
   @IsEmail()
@@ -41,12 +44,22 @@ export class LoginDto {
   @IsString()
   @MinLength(1)
   password!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  rememberMe?: boolean;
 }
 
 export class RefreshDto {
   @IsOptional()
   @IsString()
   refreshToken?: string;
+}
+
+export class SwitchWorkspaceDto {
+  @IsString()
+  @IsIn(Object.values(ROLE_KEYS))
+  roleKey!: string;
 }
 
 export class ForgotPasswordDto {

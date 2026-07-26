@@ -11,7 +11,7 @@ export class RemindersController {
   constructor(private readonly reminders: RemindersService) {}
 
   @Post("run-due")
-  @Permissions(PERMISSIONS.settingsManage, PERMISSIONS.communicationsSend)
+  @Permissions(PERMISSIONS.settingsManage)
   runDue() {
     return this.reminders.scheduleDueReminders();
   }

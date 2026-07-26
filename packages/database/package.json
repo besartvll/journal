@@ -16,7 +16,8 @@
   "dependencies": {
     "@jms/shared": "0.1.0",
     "@prisma/client": "^6.1.0",
-    "argon2": "^0.41.1"
+    "argon2": "^0.41.1",
+    "dotenv": "^16.4.7"
   },
   "devDependencies": {
     "prisma": "^6.1.0",

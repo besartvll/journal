@@ -1,4 +1,9 @@
-import { calculateReviewScheduleStatus } from "./review-schedule.service";
+import { ForbiddenException } from "@nestjs/common";
+import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
+import {
+  calculateReviewScheduleStatus,
+  ReviewScheduleService,
+} from "./review-schedule.service";
 
 describe("calculateReviewScheduleStatus", () => {
   const now = new Date("2026-07-20T12:00:00Z");
@@ -52,5 +57,56 @@ describe("calculateReviewScheduleStatus", () => {
         now,
       ),
     ).toMatchObject({ status: "Due Soon", daysRemaining: 4 });
+  });
+});
+
+describe("ReviewScheduleService authorization", () => {
+  const handlingEditor = {
+    sub: "handling-editor-1",
+    email: "handling@example.org",
+    sessionId: "session-1",
+    permissions: [PERMISSIONS.reviewsViewAssigned, PERMISSIONS.reviewersInvite],
+    roleKeys: [ROLE_KEYS.handlingEditor],
+    activeRoleKey: ROLE_KEYS.handlingEditor,
+    journalIds: ["journal-1"],
+  };
+
+  it("forces Handling Editors into their own assignment and journal scope", async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new ReviewScheduleService({
+      reviewerAssignment: { findMany },
+    } as never);
+
+    await service.list({}, handlingEditor);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          active: true,
+          handlingEditorId: "handling-editor-1",
+          manuscript: { journalId: { in: ["journal-1"] } },
+        },
+      }),
+    );
+  });
+
+  it("rejects attempts to select another Handling Editor", async () => {
+    const service = new ReviewScheduleService({
+      reviewerAssignment: { findMany: jest.fn() },
+    } as never);
+
+    await expect(
+      service.list({ handlingEditorId: "handling-editor-2" }, handlingEditor),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it("rejects journals outside the caller's assigned scope", async () => {
+    const service = new ReviewScheduleService({
+      reviewerAssignment: { findMany: jest.fn() },
+    } as never);
+
+    await expect(
+      service.list({ journalId: "journal-2" }, handlingEditor),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

@@ -1,6 +1,8 @@
 import { Controller, Get } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { PERMISSIONS } from "@jms/shared";
+import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
+import type { Prisma } from "@jms/database";
+import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
 
@@ -12,12 +14,36 @@ export class ReportsController {
 
   @Get("summary")
   @Permissions(PERMISSIONS.reportsRead)
-  async summary() {
+  async summary(@CurrentUser() user: RequestUser) {
+    const manuscriptWhere: Prisma.ManuscriptWhereInput = {
+      deletedAt: null,
+      journalId:
+        user.roleKeys.includes(ROLE_KEYS.systemAdministrator) ||
+        !user.journalIds.length
+          ? undefined
+          : { in: user.journalIds },
+    };
     const [byStatus, byArticleType, reviewerWorkload, communicationFailures] =
       await Promise.all([
-        this.prisma.manuscript.groupBy({ by: ["status"], _count: true }),
-        this.prisma.manuscript.groupBy({ by: ["articleTypeId"], _count: true }),
+        this.prisma.manuscript.groupBy({
+          by: ["status"],
+          where: manuscriptWhere,
+          _count: true,
+        }),
+        this.prisma.manuscript.groupBy({
+          by: ["articleTypeId"],
+          where: manuscriptWhere,
+          _count: true,
+        }),
         this.prisma.reviewer.findMany({
+          where:
+            manuscriptWhere.journalId === undefined
+              ? undefined
+              : {
+                  assignments: {
+                    some: { manuscript: manuscriptWhere },
+                  },
+                },
           select: {
             id: true,
             name: true,
