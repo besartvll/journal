@@ -70,7 +70,6 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npm run db:generate
       - run: npm run db:validate
       - run: npm run db:deploy
       - run: npm run db:seed

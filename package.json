@@ -23,7 +23,8 @@
     "db:validate": "npm run prisma:validate --workspace @jms/database",
     "db:migrate": "npm run prisma:migrate --workspace @jms/database",
     "db:deploy": "npm run prisma:deploy --workspace @jms/database",
-    "db:seed": "npm run prisma:seed --workspace @jms/database",
+    "db:prepare-seed": "npm run build --workspace @jms/shared && npm run build --workspace @jms/config && npm run db:generate && npm run build --workspace @jms/database",
+    "db:seed": "npm run db:prepare-seed && npm run prisma:seed --workspace @jms/database",
     "db:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local-windows.ps1",
     "test:auth:e2e": "npm run test:e2e --workspace @jms/web"
   },
