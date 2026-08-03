@@ -26,6 +26,7 @@ import { RbacGuard } from "./common/rbac.guard";
 import { WorkflowModule } from "./modules/workflow/workflow.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { EditorAssignmentsModule } from "./modules/editor-assignments/editor-assignments.module";
+import { JelCodesModule } from "./modules/jel-codes/jel-codes.module";
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { EditorAssignmentsModule } from "./modules/editor-assignments/editor-ass
     WorkflowModule,
     NotificationsModule,
     EditorAssignmentsModule,
+    JelCodesModule,
     AuthModule,
     UsersModule,
     JournalsModule,

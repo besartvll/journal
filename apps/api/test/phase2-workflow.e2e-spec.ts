@@ -55,6 +55,37 @@ describe("Phase 2 editorial workflow", () => {
     await app.close();
   });
 
+  it("lists, searches, and filters the official JEL hierarchy", async () => {
+    const author = await login("author@example.org");
+
+    const byCode = await api(author.token)
+      .get("/api/jel-codes?q=C38")
+      .expect(200);
+    expect(byCode.body).toContainEqual(
+      expect.objectContaining({ code: "C38", level: 3, parentCode: "C3" }),
+    );
+
+    const byLabel = await api(author.token)
+      .get("/api/jel-codes?q=Classification%20Methods")
+      .expect(200);
+    expect(byLabel.body).toContainEqual(
+      expect.objectContaining({ code: "C38" }),
+    );
+
+    const children = await api(author.token)
+      .get("/api/jel-codes?level=3&parentCode=c3")
+      .expect(200);
+    expect(children.body.length).toBeGreaterThan(1);
+    expect(
+      children.body.every(
+        (entry: { level: number; parentCode: string }) =>
+          entry.level === 3 && entry.parentCode === "C3",
+      ),
+    ).toBe(true);
+    const codes = children.body.map((entry: { code: string }) => entry.code);
+    expect(codes).toEqual([...codes].sort());
+  });
+
   it("moves a real manuscript from Author draft through REVIEWS_COMPLETED", async () => {
     const author = await login("author@example.org");
     const manager = await login("managing.editor@example.org");
@@ -87,14 +118,37 @@ describe("Phase 2 editorial workflow", () => {
     manuscriptId = createdManuscriptId;
     const versionId = created.body.currentVersion.id as string;
 
-    const abstract =
-      "This integration manuscript verifies the complete Phase Two editorial workflow, including secure submission, editorial screening, reviewer replacement, double-blind access, and structured final reports without entering editorial decision or production stages.";
-    await api(author.token)
+    const oneCodeDraft = await api(author.token)
+      .patch(`/api/manuscripts/${manuscriptId}`)
+      .send({ jelCodes: ["A10"] })
+      .expect(200);
+    expect(oneCodeDraft.body.jelCodes).toHaveLength(1);
+
+    const incompleteFinal = await api(author.token)
+      .post(`/api/manuscripts/${manuscriptId}/submit`)
+      .send({})
+      .expect(400);
+    expect(incompleteFinal.body.errors.jelCodes).toContain(
+      "Select at least two JEL codes.",
+    );
+
+    for (const invalidCodes of [
+      ["A"],
+      ["A1"],
+      ["ZZZ"],
+      ["C38", "C38"],
+      ["A10", "A11", "A12", "A13", "B10", "B11"],
+    ]) {
+      const invalid = await api(author.token)
+        .patch(`/api/manuscripts/${manuscriptId}`)
+        .send({ jelCodes: invalidCodes })
+        .expect(400);
+      expect(invalid.body.errors.jelCodes[0]).toEqual(expect.any(String));
+    }
+
+    const invalidOrcid = await api(author.token)
       .patch(`/api/manuscripts/${manuscriptId}`)
       .send({
-        title: "Phase Two Integrated Editorial Workflow Test",
-        abstract,
-        keywords: ["editorial workflow", "peer review"],
         authors: [
           {
             firstName: "Arta",
@@ -102,7 +156,35 @@ describe("Phase 2 editorial workflow", () => {
             email: "author@example.org",
             institution: "University of Pristina",
             country: "Kosovo",
-            orcid: "0000-0001-2345-6789",
+            orcid: "0000-0002-1825-0098",
+            authorOrder: 1,
+            role: "Corresponding Author",
+            isCorresponding: true,
+          },
+        ],
+      })
+      .expect(400);
+    expect(invalidOrcid.body.errors.orcid).toContain(
+      "ORCID checksum is invalid.",
+    );
+
+    const abstract =
+      "This integration manuscript verifies the complete Phase Two editorial workflow, including secure submission, editorial screening, reviewer replacement, double-blind access, and structured final reports without entering editorial decision or production stages.";
+    const updated = await api(author.token)
+      .patch(`/api/manuscripts/${manuscriptId}`)
+      .send({
+        title: "Phase Two Integrated Editorial Workflow Test",
+        abstract,
+        keywords: ["editorial workflow", "peer review"],
+        jelCodes: ["C38", "F30"],
+        authors: [
+          {
+            firstName: "Arta",
+            lastName: "Krasniqi",
+            email: "author@example.org",
+            institution: "University of Pristina",
+            country: "Kosovo",
+            orcid: "https://orcid.org/0000-0002-1825-0097/",
             authorOrder: 1,
             role: "Corresponding Author",
             isCorresponding: true,
@@ -128,6 +210,8 @@ describe("Phase 2 editorial workflow", () => {
         notUnderReviewElsewhere: true,
       })
       .expect(200);
+    expect(updated.body.jelCodes).toHaveLength(2);
+    expect(updated.body.authors[0].author.orcid).toBe("0000-0002-1825-0097");
 
     const fileBase = {
       manuscriptId: createdManuscriptId,

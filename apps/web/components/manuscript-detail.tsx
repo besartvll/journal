@@ -2,12 +2,14 @@
 
 import {
   CheckCircle2,
+  Pencil,
   Play,
   RefreshCw,
   Search,
   Send,
   UserPlus,
 } from "lucide-react";
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Button, StatusBadge } from "@jms/ui";
 import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
@@ -133,9 +135,22 @@ export function ManuscriptDetail({ manuscriptId }: { manuscriptId: string }) {
                   {manuscript.abstract}
                 </p>
               </div>
-              <StatusBadge tone={statusTone(manuscript.status)}>
-                {formatStatus(manuscript.status)}
-              </StatusBadge>
+              <div className="flex items-center gap-2">
+                <StatusBadge tone={statusTone(manuscript.status)}>
+                  {formatStatus(manuscript.status)}
+                </StatusBadge>
+                {activeRole === ROLE_KEYS.author &&
+                ["DRAFT", "RETURNED_FOR_TECHNICAL_CORRECTIONS"].includes(
+                  manuscript.status,
+                ) ? (
+                  <Link
+                    href={`/manuscripts/new?draft=${manuscript.id}`}
+                    className="inline-flex h-10 items-center gap-2 rounded-md border border-stone-300 bg-white px-3 text-sm font-medium text-stone-900 hover:bg-stone-50"
+                  >
+                    <Pencil size={16} aria-hidden="true" /> Edit draft
+                  </Link>
+                ) : null}
+              </div>
             </div>
           </header>
 

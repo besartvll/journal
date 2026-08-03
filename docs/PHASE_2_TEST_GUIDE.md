@@ -16,6 +16,7 @@ npm.cmd ci
 npm.cmd run db:generate
 npm.cmd run db:deploy
 npm.cmd run db:seed
+npm.cmd run db:seed
 npm.cmd run build --workspace=@jms/shared
 npm.cmd run build --workspace=@jms/database
 npm.cmd run build --workspace=apps/api
@@ -33,6 +34,11 @@ because S3 `HeadObject` is an external integration boundary. It still exercises
 submission validation, editorial file approval, Reviewer list filtering, and
 direct signed-URL denial for title-page and identifying files. Use the manual
 scenario below to verify browser-to-object-store PUT and finalization.
+
+Running the seed twice verifies that the local official JEL XML import is
+idempotent. The expected table state is 1,015 unique codes: 20 level 1, 139
+level 2, and 856 level 3. `A10` must have parent `A1`, `B21` parent `B2`, and
+`C38` parent `C3`.
 
 ## Seed Accounts
 
@@ -54,9 +60,12 @@ unset.
 ## Manual Scenario
 
 1. Sign in as Author and verify redirect to `/author/dashboard`.
-2. Open `/manuscripts/new`, complete metadata and declarations, add coauthors,
-   and upload separate anonymous manuscript and title-page files.
-3. Save the draft, refresh the browser, and submit it.
+2. Open `/manuscripts/new`, select two to five level 3 JEL codes, complete
+   metadata and declarations, add coauthors, and upload separate anonymous
+   manuscript and title-page files.
+3. Enter a valid ORCID in compact or URL form and verify canonical formatting.
+   Save a draft with one JEL code, refresh, and confirm both values are restored.
+   Add a second JEL code and submit the manuscript.
 4. Sign in as Managing Editor, open `/editor/submissions`, and open the record.
 5. Complete screening. Test return-for-correction once, resubmit as Author, and
    then complete a passing screening.

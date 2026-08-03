@@ -361,9 +361,14 @@ model JelCode {
   id          String              @id @default(uuid()) @db.Uuid
   code        String              @unique
   label       String
+  level       Int
+  parentCode  String?
+  parent      JelCode?            @relation("JelCodeHierarchy", fields: [parentCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  children    JelCode[]           @relation("JelCodeHierarchy")
   manuscripts ManuscriptJelCode[]
   reviewers   ReviewerJelCode[]
 
+  @@index([level, parentCode, code])
   @@map("jel_codes")
 }
 

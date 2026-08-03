@@ -7,7 +7,9 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Field } from "@jms/ui";
+import { formatOrcidInput, validateOrcid } from "@jms/shared";
 import { useAuth } from "../lib/auth";
+import { JelCodeMultiselect, type JelCodeOption } from "./jel-code-multiselect";
 
 type JournalOption = {
   id: string;
@@ -18,7 +20,35 @@ type JournalOption = {
 type SavedManuscript = {
   id: string;
   manuscriptId: string;
+  journalId: string;
+  articleTypeId: string;
+  status: string;
+  title: string;
+  shortTitle: string | null;
+  abstract: string;
+  coverLetter: string | null;
+  ethicalDeclarations: string | null;
+  fundingInformation: string | null;
+  conflictOfInterest: string | null;
+  dataAvailability: string | null;
+  originalityConfirmed: boolean;
+  notUnderReviewElsewhere: boolean;
   currentVersion?: { id: string; versionId: string } | null;
+  keywords: Array<{ keyword: { value: string } }>;
+  jelCodes: Array<{ jelCode: JelCodeOption }>;
+  authors: Array<{
+    authorOrder: number;
+    isCorresponding: boolean;
+    affiliation: string | null;
+    author: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      institution: string | null;
+      country: string | null;
+      orcid: string | null;
+    };
+  }>;
 };
 
 type UploadCategory =
@@ -41,7 +71,13 @@ const schema = z.object({
   shortTitle: z.string().optional(),
   abstract: z.string().optional(),
   keywords: z.string().optional(),
-  jelClassifications: z.string().optional(),
+  jelCodes: z
+    .array(z.string())
+    .max(5, "Select no more than five JEL codes.")
+    .refine(
+      (codes) => new Set(codes).size === codes.length,
+      "Duplicate JEL codes are not allowed.",
+    ),
   correspondingFirstName: z
     .string()
     .min(1, "Enter the corresponding author first name."),
@@ -53,7 +89,16 @@ const schema = z.object({
     .email("Enter a valid corresponding author email."),
   correspondingInstitution: z.string().min(1, "Enter an affiliation."),
   correspondingCountry: z.string().min(1, "Enter a country."),
-  correspondingOrcid: z.string().optional(),
+  correspondingOrcid: z
+    .string()
+    .optional()
+    .superRefine((value, context) => {
+      if (!value?.trim()) return;
+      const result = validateOrcid(value);
+      if (!result.valid) {
+        context.addIssue({ code: "custom", message: result.message });
+      }
+    }),
   coauthors: z.string().optional(),
   coverLetter: z.string().optional(),
   ethicalDeclarations: z.string().optional(),
@@ -76,9 +121,11 @@ const steps = [
 ];
 
 export function SubmissionWizard() {
-  const { authFetch, user } = useAuth();
+  const { accessToken, authFetch, user } = useAuth();
   const router = useRouter();
   const [journals, setJournals] = useState<JournalOption[]>([]);
+  const [jelOptions, setJelOptions] = useState<JelCodeOption[]>([]);
+  const [jelError, setJelError] = useState<string | null>(null);
   const [draft, setDraft] = useState<SavedManuscript | null>(null);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [step, setStep] = useState(0);
@@ -91,7 +138,9 @@ export function SubmissionWizard() {
     register,
     handleSubmit,
     watch,
+    getValues,
     setValue,
+    reset,
     formState: { errors },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -101,7 +150,7 @@ export function SubmissionWizard() {
       title: "",
       abstract: "",
       keywords: "",
-      jelClassifications: "",
+      jelCodes: [],
       correspondingFirstName: user?.firstName ?? "",
       correspondingLastName: user?.lastName ?? "",
       correspondingEmail: user?.email ?? "",
@@ -116,25 +165,56 @@ export function SubmissionWizard() {
     (journal) => journal.id === watch("journalId"),
   );
   const articleTypes = selectedJournal?.articleTypes ?? [];
+  const correspondingOrcidField = register("correspondingOrcid");
 
   useEffect(() => {
-    authFetch("/journals")
-      .then(async (response) => {
-        if (!response.ok) throw new Error(await response.text());
-        return response.json() as Promise<JournalOption[]>;
-      })
-      .then((payload) => {
-        setJournals(payload);
-        if (payload[0]) {
-          setValue("journalId", payload[0].id);
-          if (payload[0].articleTypes[0])
-            setValue("articleTypeId", payload[0].articleTypes[0].id);
+    if (!accessToken) return;
+    Promise.all([
+      authFetch("/journals").then(parseResponse<JournalOption[]>),
+      authFetch("/jel-codes?level=3").then(parseResponse<JelCodeOption[]>),
+    ])
+      .then(([journalPayload, jelPayload]) => {
+        setJournals(journalPayload);
+        setJelOptions(jelPayload);
+        if (journalPayload[0] && !getValues("journalId")) {
+          setValue("journalId", journalPayload[0].id);
+          if (journalPayload[0].articleTypes[0])
+            setValue("articleTypeId", journalPayload[0].articleTypes[0].id);
         }
       })
       .catch(() =>
-        setError("Journal settings could not be loaded. Please try again."),
+        setError(
+          "Submission reference data could not be loaded. Please try again.",
+        ),
       );
-  }, [authFetch, setValue]);
+  }, [accessToken, authFetch, getValues, setValue]);
+
+  useEffect(() => {
+    if (!accessToken || typeof window === "undefined") return;
+    const draftId = new URLSearchParams(window.location.search).get("draft");
+    if (!draftId) return;
+    authFetch(`/manuscripts/${draftId}`)
+      .then(parseResponse<SavedManuscript>)
+      .then((saved) => {
+        if (
+          !["DRAFT", "RETURNED_FOR_TECHNICAL_CORRECTIONS"].includes(
+            saved.status,
+          )
+        ) {
+          throw new Error(
+            "This manuscript can no longer be edited as a draft.",
+          );
+        }
+        setDraft(saved);
+        reset(formValuesForDraft(saved));
+        setMessage(`Draft ${saved.manuscriptId} restored.`);
+      })
+      .catch((reason) =>
+        setError(
+          messageForError(reason, "The saved draft could not be restored."),
+        ),
+      );
+  }, [accessToken, authFetch, reset]);
 
   const currentValues = watch();
   const reviewItems = useMemo(
@@ -147,6 +227,7 @@ export function SubmissionWizard() {
       ],
       ["Title", currentValues.title || "Missing"],
       ["Keywords", splitList(currentValues.keywords).join(", ") || "Missing"],
+      ["JEL codes", currentValues.jelCodes.join(", ") || "Missing"],
       [
         "Authors",
         buildAuthors(currentValues)
@@ -170,23 +251,33 @@ export function SubmissionWizard() {
   async function saveDraft(values: FormData) {
     setSaving(true);
     setError(null);
+    setJelError(null);
     setMessage(null);
     try {
+      const isNewDraft = !draft;
       const created = draft ?? (await createDraft(values));
       setDraft(created);
+      if (isNewDraft && typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.set("draft", created.id);
+        window.history.replaceState(null, "", url);
+      }
       const updated = await updateDraft(created.id, values);
       const withFiles = await uploadPendingFiles(updated);
       setDraft(withFiles);
       setMessage("Your manuscript draft has been saved.");
       return withFiles;
     } catch (saveError) {
+      if (saveError instanceof ApiResponseError) {
+        setJelError(saveError.errors.jelCodes?.[0] ?? null);
+      }
       setError(
         messageForError(
           saveError,
           "The manuscript could not be saved because the database operation failed.",
         ),
       );
-      throw saveError;
+      return null;
     } finally {
       setSaving(false);
     }
@@ -202,7 +293,7 @@ export function SubmissionWizard() {
         shortTitle: values.shortTitle,
         abstract: values.abstract,
         keywords: splitList(values.keywords),
-        jelClassifications: splitList(values.jelClassifications),
+        jelCodes: values.jelCodes,
       }),
     });
     return parseResponse<SavedManuscript>(response);
@@ -217,7 +308,7 @@ export function SubmissionWizard() {
         shortTitle: values.shortTitle,
         abstract: values.abstract,
         keywords: splitList(values.keywords),
-        jelClassifications: splitList(values.jelClassifications),
+        jelCodes: values.jelCodes,
         authors: buildAuthors(values),
         coverLetter: values.coverLetter,
         ethicalDeclarations: values.ethicalDeclarations,
@@ -291,19 +382,35 @@ export function SubmissionWizard() {
   }
 
   async function submit(values: FormData) {
+    if (values.jelCodes.length < 2) {
+      setJelError("Select at least two JEL codes before final submission.");
+      setError("Please complete the highlighted fields before submitting.");
+      setStep(1);
+      return;
+    }
     setSubmitting(true);
     setError(null);
+    setJelError(null);
     setMessage(null);
     try {
       const saved = await saveDraft(values);
+      if (!saved) return;
       const response = await authFetch(`/manuscripts/${saved.id}/submit`, {
         method: "POST",
         body: "{}",
       });
       const submitted = await parseResponse<SavedManuscript>(response);
       setMessage(`Manuscript ${submitted.manuscriptId} has been submitted.`);
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("draft");
+        window.history.replaceState(null, "", url);
+      }
       router.push(`/manuscripts?submitted=${encodeURIComponent(submitted.id)}`);
     } catch (submitError) {
+      if (submitError instanceof ApiResponseError) {
+        setJelError(submitError.errors.jelCodes?.[0] ?? null);
+      }
       setError(
         messageForError(
           submitError,
@@ -394,9 +501,19 @@ export function SubmissionWizard() {
               placeholder="trade, growth, econometrics"
             />
           </Field>
-          <Field label="JEL classifications">
-            <input {...register("jelClassifications")} placeholder="C10, E10" />
-          </Field>
+          <JelCodeMultiselect
+            options={jelOptions}
+            selected={watch("jelCodes")}
+            loading={!jelOptions.length}
+            error={jelError ?? errors.jelCodes?.message}
+            onChange={(codes) => {
+              setValue("jelCodes", codes, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              setJelError(null);
+            }}
+          />
           <div className="md:col-span-2">
             <Field label="Abstract">
               <textarea rows={7} {...register("abstract")} />
@@ -422,12 +539,38 @@ export function SubmissionWizard() {
           <Field label="Country">
             <input {...register("correspondingCountry")} />
           </Field>
-          <Field label="ORCID">
-            <input
-              {...register("correspondingOrcid")}
-              placeholder="0000-0000-0000-0000"
-            />
-          </Field>
+          <div className="grid gap-1">
+            <Field label="ORCID">
+              <input
+                {...correspondingOrcidField}
+                placeholder="0000-0000-0000-0000"
+                inputMode="text"
+                autoComplete="off"
+                aria-invalid={Boolean(errors.correspondingOrcid)}
+                aria-describedby={
+                  errors.correspondingOrcid
+                    ? "corresponding-orcid-error"
+                    : undefined
+                }
+                onChange={(event) =>
+                  setValue(
+                    "correspondingOrcid",
+                    formatOrcidInput(event.target.value),
+                    { shouldDirty: true, shouldValidate: true },
+                  )
+                }
+              />
+            </Field>
+            {errors.correspondingOrcid ? (
+              <p
+                id="corresponding-orcid-error"
+                role="alert"
+                className="text-sm text-red-700"
+              >
+                {errors.correspondingOrcid.message}
+              </p>
+            ) : null}
+          </div>
           <Field label="Co-authors in order">
             <textarea
               rows={4}
@@ -583,13 +726,39 @@ export function SubmissionWizard() {
 async function parseResponse<T>(response: Response) {
   const payload = await response.json().catch(() => undefined);
   if (!response.ok) {
-    const message =
-      payload && typeof payload === "object" && "message" in payload
-        ? String((payload as { message: unknown }).message)
-        : "Request failed.";
-    throw new Error(message);
+    const record =
+      payload && typeof payload === "object"
+        ? (payload as Record<string, unknown>)
+        : {};
+    const errors = normalizeApiErrors(record.errors);
+    const message = Array.isArray(record.message)
+      ? record.message.map(String).join(" ")
+      : typeof record.message === "string"
+        ? record.message
+        : (Object.values(errors)[0]?.[0] ?? "Request failed.");
+    throw new ApiResponseError(message, errors);
   }
   return payload as T;
+}
+
+class ApiResponseError extends Error {
+  constructor(
+    message: string,
+    readonly errors: Record<string, string[]>,
+  ) {
+    super(message);
+    this.name = "ApiResponseError";
+  }
+}
+
+function normalizeApiErrors(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).map(([key, messages]) => [
+      key,
+      Array.isArray(messages) ? messages.map(String) : [String(messages)],
+    ]),
+  );
 }
 
 function messageForError(error: unknown, fallback: string) {
@@ -605,6 +774,46 @@ function splitList(value?: string) {
         .filter(Boolean),
     ),
   ];
+}
+
+function formValuesForDraft(manuscript: SavedManuscript): FormData {
+  const corresponding =
+    manuscript.authors.find((entry) => entry.isCorresponding) ??
+    manuscript.authors[0];
+  const coauthors = manuscript.authors
+    .filter((entry) => entry !== corresponding)
+    .sort((left, right) => left.authorOrder - right.authorOrder)
+    .map(
+      (entry) =>
+        `${entry.author.firstName} ${entry.author.lastName} <${entry.author.email}>, ${entry.affiliation ?? entry.author.institution ?? ""}, ${entry.author.country ?? ""}`,
+    )
+    .join("; ");
+  return {
+    journalId: manuscript.journalId,
+    articleTypeId: manuscript.articleTypeId,
+    title: manuscript.title,
+    shortTitle: manuscript.shortTitle ?? "",
+    abstract: manuscript.abstract,
+    keywords: manuscript.keywords
+      .map((entry) => entry.keyword.value)
+      .join(", "),
+    jelCodes: manuscript.jelCodes.map((entry) => entry.jelCode.code),
+    correspondingFirstName: corresponding?.author.firstName ?? "",
+    correspondingLastName: corresponding?.author.lastName ?? "",
+    correspondingEmail: corresponding?.author.email ?? "",
+    correspondingInstitution:
+      corresponding?.affiliation ?? corresponding?.author.institution ?? "",
+    correspondingCountry: corresponding?.author.country ?? "",
+    correspondingOrcid: corresponding?.author.orcid ?? "",
+    coauthors,
+    coverLetter: manuscript.coverLetter ?? "",
+    ethicalDeclarations: manuscript.ethicalDeclarations ?? "",
+    fundingInformation: manuscript.fundingInformation ?? "",
+    conflictOfInterest: manuscript.conflictOfInterest ?? "",
+    dataAvailability: manuscript.dataAvailability ?? "",
+    originalityConfirmed: manuscript.originalityConfirmed,
+    notUnderReviewElsewhere: manuscript.notUnderReviewElsewhere,
+  };
 }
 
 function buildAuthors(values: FormData) {

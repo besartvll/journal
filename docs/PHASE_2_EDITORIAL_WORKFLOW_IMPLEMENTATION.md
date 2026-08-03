@@ -34,7 +34,10 @@ The implementation follows the findings and status mappings approved in
 
 ## Database Changes
 
-Migration: `20260803000000_phase_2_editorial_workflow`
+Migrations:
+
+- `20260803000000_phase_2_editorial_workflow`
+- `20260804000000_jel_classification_hierarchy`
 
 The non-destructive migration adds:
 
@@ -53,12 +56,39 @@ The non-destructive migration adds:
 Existing Reviewer assignments and reports are backfilled to round 1 where
 possible. No table or existing workflow data is dropped.
 
+### JEL Classification Dataset
+
+The canonical classification source is the official American Economic
+Association JEL classification XML supplied for Phase 2. The source attachment
+was named `classificationTree (1).xml`; the versioned repository copy is
+`packages/database/data/jel-classification.xml`.
+
+- Import date: 2026-08-04
+- SHA-256: `5BF3D44AD066A8751C263B8F2E5E6A148A771904C7FF8516BA66A8ADB4C68562`
+- Imported entries: 1,015 total; 20 level 1, 139 level 2, and 856 level 3
+- Dataset version/last-updated date: not present in the supplied XML
+
+The seed reads this local file without network access, recursively parses every
+classification, and idempotently upserts code, label, level, and parent code.
+Existing `JelCode` rows are updated in place, so manuscript and Reviewer links
+remain attached when the seed is rerun.
+
 ## Submission And Files
 
 The Author wizard saves metadata, ordered authors, affiliation, corresponding
 author, ORCID, declarations, and confirmations. Files are uploaded through a
 15-minute S3-compatible signed PUT URL and finalized only after object size is
 verified with `HeadObject`.
+
+The wizard obtains the official hierarchy from `GET /api/jel-codes` and allows
+Authors to select only level 3 codes. Drafts may contain zero or one JEL code;
+final submission requires two to five unique, existing level 3 codes. The API
+enforces the same rules independently of the browser.
+
+ORCID remains optional. Entered values accept canonical, compact, or
+`https://orcid.org/` forms and are stored as `XXXX-XXXX-XXXX-XXXX`. The shared
+validator enforces character positions and the ISO 7064 MOD 11-2 checksum on
+both frontend and backend paths.
 
 Submission requires:
 
@@ -104,6 +134,7 @@ only while the manuscript remains `UNDER_REVIEW`.
 
 | Method     | Endpoint                                             | Purpose                                    |
 | ---------- | ---------------------------------------------------- | ------------------------------------------ |
+| `GET`      | `/api/jel-codes`                                     | Search and filter the JEL hierarchy        |
 | `POST`     | `/api/files/manuscript/:id/initiate-upload`          | Start Author file upload                   |
 | `POST`     | `/api/files/reviewer-assignment/:id/initiate-upload` | Start anonymous review-attachment upload   |
 | `POST`     | `/api/files/:id/finalize-upload`                     | Verify and finalize an object              |

@@ -1,5 +1,6 @@
 import { PrismaClient, User } from "@prisma/client";
 import { config as loadEnv } from "dotenv";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   PERMISSIONS,
@@ -9,6 +10,8 @@ import {
   type RoleKey,
 } from "@jms/shared";
 import * as argon2 from "argon2";
+import { parseJelClassificationXml } from "../src/jel-classification";
+import { seedJelCodes } from "../src/jel-seed";
 
 loadEnv({ path: resolve(__dirname, "../../../.env") });
 
@@ -113,19 +116,11 @@ async function main() {
     });
   }
 
-  for (const [code, label] of [
-    ["C10", "Econometric and Statistical Methods"],
-    ["E10", "General Aggregative Models"],
-    ["F30", "International Finance"],
-    ["G20", "Financial Institutions and Services"],
-    ["O10", "Economic Development"],
-  ] as const) {
-    await prisma.jelCode.upsert({
-      where: { code },
-      update: { label },
-      create: { code, label },
-    });
-  }
+  const jelXml = await readFile(
+    resolve(__dirname, "../data/jel-classification.xml"),
+    "utf8",
+  );
+  await seedJelCodes(prisma, parseJelClassificationXml(jelXml));
 
   const seedUsers = [
     {

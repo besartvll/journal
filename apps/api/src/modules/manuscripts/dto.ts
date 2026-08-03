@@ -1,6 +1,8 @@
 import { Type } from "class-transformer";
 import {
+  ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsIn,
   IsArray,
   IsBoolean,
@@ -79,6 +81,9 @@ export class SubmitManuscriptDto {
   keywords!: string[];
 
   @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(5)
+  @ArrayUnique((code: string) => code.trim().toUpperCase())
   @IsString({ each: true })
   jelCodes: string[] = [];
 
@@ -165,6 +170,11 @@ export class CreateDraftManuscriptDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  jelCodes?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   jelClassifications?: string[];
 }
 
@@ -190,6 +200,11 @@ export class UpdateManuscriptDto {
   @IsArray()
   @IsString({ each: true })
   keywords?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  jelCodes?: string[];
 
   @IsOptional()
   @IsArray()
