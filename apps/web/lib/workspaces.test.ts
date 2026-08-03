@@ -1,5 +1,10 @@
 import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
-import { findRouteMetadata, hasAnyPermission, NAVIGATION } from "./workspaces";
+import {
+  findRouteMetadata,
+  hasAnyPermission,
+  isWorkspaceRedirectAllowed,
+  NAVIGATION,
+} from "./workspaces";
 
 describe("workspace route and navigation metadata", () => {
   it.each([
@@ -34,5 +39,18 @@ describe("workspace route and navigation metadata", () => {
         [PERMISSIONS.manuscriptsReadOwn, PERMISSIONS.manuscriptsReadAssigned],
       ),
     ).toBe(true);
+  });
+
+  it("accepts return URLs only inside the active workspace", () => {
+    expect(
+      isWorkspaceRedirectAllowed("/author/dashboard", ROLE_KEYS.author, [
+        PERMISSIONS.dashboardAuthor,
+      ]),
+    ).toBe(true);
+    expect(
+      isWorkspaceRedirectAllowed("/admin/dashboard", ROLE_KEYS.author, [
+        PERMISSIONS.dashboardAuthor,
+      ]),
+    ).toBe(false);
   });
 });

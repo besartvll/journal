@@ -75,16 +75,15 @@ export class RbacGuard implements CanActivate {
     }
 
     const roles = session.user.roles;
-    const roleKeys = roles.map((entry) => entry.role.key);
-    const activeRoleKey = roleKeys.includes(session.activeRoleKey ?? "")
-      ? session.activeRoleKey
-      : (roles.find((entry) => entry.primary)?.role.key ??
-        roles[0]?.role.key ??
-        null);
+    const activeRole =
+      roles.find((entry) => entry.role.key === session.activeRoleKey) ??
+      roles.find((entry) => entry.primary) ??
+      roles[0];
+    const activeRoleKey = activeRole?.role.key ?? null;
     const permissions = [
       ...new Set(
-        roles.flatMap((entry) =>
-          entry.role.permissions.map(({ permission }) => permission.key),
+        (activeRole?.role.permissions ?? []).map(
+          ({ permission }) => permission.key,
         ),
       ),
     ];
@@ -93,15 +92,9 @@ export class RbacGuard implements CanActivate {
       email: session.user.email,
       sessionId: session.id,
       permissions,
-      roleKeys,
+      roleKeys: activeRoleKey ? [activeRoleKey] : [],
       activeRoleKey,
-      journalIds: [
-        ...new Set(
-          roles
-            .map((entry) => entry.journalId)
-            .filter((journalId): journalId is string => Boolean(journalId)),
-        ),
-      ],
+      journalIds: activeRole?.journalId ? [activeRole.journalId] : [],
     };
 
     const required =

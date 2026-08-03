@@ -58,7 +58,32 @@ describe("RbacGuard", () => {
     request.user = undefined;
   });
 
-  it("calculates effective permissions from every active assigned role", async () => {
+  it("calculates effective permissions from only the active role", async () => {
+    const reflector = {
+      getAllAndOverride: jest
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(["manuscripts.view_own"]),
+    };
+    const guard = new RbacGuard(
+      reflector as never,
+      {
+        verifyAsync: jest
+          .fn()
+          .mockResolvedValue({ sub: "user-1", sessionId: "session-1" }),
+      } as never,
+      {
+        userSession: { findUnique: jest.fn().mockResolvedValue(session()) },
+      } as never,
+    );
+
+    await expect(guard.canActivate(context())).resolves.toBe(true);
+    expect((request.user as { permissions: string[] }).permissions).toEqual([
+      "manuscripts.view_own",
+    ]);
+  });
+
+  it("denies permissions held only by a non-active assigned role", async () => {
     const reflector = {
       getAllAndOverride: jest
         .fn()
@@ -77,9 +102,8 @@ describe("RbacGuard", () => {
       } as never,
     );
 
-    await expect(guard.canActivate(context())).resolves.toBe(true);
-    expect((request.user as { permissions: string[] }).permissions).toEqual(
-      expect.arrayContaining(["manuscripts.view_own", "reviews.submit"]),
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(
+      ForbiddenException,
     );
   });
 

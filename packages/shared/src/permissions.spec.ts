@@ -13,9 +13,18 @@ describe("role permission matrix", () => {
     );
   });
 
-  it("assigns administrators every known permission", () => {
-    expect(new Set(ROLE_PERMISSION_MATRIX.SYSTEM_ADMINISTRATOR)).toEqual(
-      new Set(Object.values(PERMISSIONS)),
+  it("keeps system administrators out of editorial actions", () => {
+    const administratorPermissions =
+      ROLE_PERMISSION_MATRIX.SYSTEM_ADMINISTRATOR;
+    expect(administratorPermissions).toContain(PERMISSIONS.usersAssignRoles);
+    expect(administratorPermissions).toContain(PERMISSIONS.settingsManage);
+    expect(administratorPermissions).toContain(PERMISSIONS.auditRead);
+    expect(administratorPermissions).not.toContain(
+      PERMISSIONS.manuscriptsScreen,
+    );
+    expect(administratorPermissions).not.toContain(PERMISSIONS.reviewersInvite);
+    expect(administratorPermissions).not.toContain(
+      PERMISSIONS.decisionsApprove,
     );
   });
 

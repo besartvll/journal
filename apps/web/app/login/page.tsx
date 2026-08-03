@@ -8,6 +8,7 @@ import { Button, Field } from "@jms/ui";
 import { AuthPanel } from "../../components/auth-panel";
 import { useAuth } from "../../lib/auth";
 import { authErrorMessage } from "../../lib/api-client";
+import { isWorkspaceRedirectAllowed } from "../../lib/workspaces";
 
 export default function LoginPage() {
   return (
@@ -43,13 +44,13 @@ function LoginForm() {
     try {
       const session = await login({ email, password, rememberMe: remember });
       const requested = params.get("redirect");
-      const safeRedirect =
-        requested &&
-        requested.startsWith("/") &&
-        !requested.startsWith("//") &&
-        requested !== "/"
-          ? requested
-          : session.redirectTo;
+      const safeRedirect = isWorkspaceRedirectAllowed(
+        requested,
+        session.user.activeRoleKey,
+        session.user.permissions,
+      )
+        ? requested!
+        : session.redirectTo;
       router.replace(safeRedirect);
     } catch (loginError) {
       setError(authErrorMessage(loginError));

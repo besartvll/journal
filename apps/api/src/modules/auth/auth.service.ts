@@ -362,15 +362,6 @@ export class AuthService {
         primary: entry.primary,
         journalId: entry.journalId,
       }));
-    const permissions = [
-      ...new Set(
-        user.roles
-          .filter((entry) => entry.active && entry.role.active)
-          .flatMap((entry) =>
-            entry.role.permissions.map(({ permission }) => permission.key),
-          ),
-      ),
-    ];
     const requestedRole = roles.find(
       (role) => role.key === requestedRoleKey,
     )?.key;
@@ -379,6 +370,17 @@ export class AuthService {
       roles.find((role) => role.primary)?.key ??
       roles[0]?.key ??
       null;
+    const activeAssignment = user.roles.find(
+      (entry) =>
+        entry.active && entry.role.active && entry.role.key === activeRoleKey,
+    );
+    const permissions = [
+      ...new Set(
+        (activeAssignment?.role.permissions ?? []).map(
+          ({ permission }) => permission.key,
+        ),
+      ),
+    ];
     return {
       id: user.id,
       email: user.email,
@@ -390,13 +392,9 @@ export class AuthService {
       roles,
       primaryRoleKey: roles.find((role) => role.primary)?.key ?? null,
       activeRoleKey,
-      journalIds: [
-        ...new Set(
-          roles
-            .map((entry) => entry.journalId)
-            .filter((journalId): journalId is string => Boolean(journalId)),
-        ),
-      ],
+      journalIds: activeAssignment?.journalId
+        ? [activeAssignment.journalId]
+        : [],
       permissions,
       redirectTo: getDefaultWorkspaceRoute({ roles, activeRoleKey }),
     };

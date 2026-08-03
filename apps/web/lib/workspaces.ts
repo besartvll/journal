@@ -207,6 +207,29 @@ export function hasAnyPermission(
   return entries.some((permission) => permissions.includes(permission));
 }
 
+export function isWorkspaceRedirectAllowed(
+  requested: string | null,
+  activeRoleKey: string | null,
+  permissions: readonly string[],
+) {
+  if (
+    !requested ||
+    !requested.startsWith("/") ||
+    requested.startsWith("//") ||
+    requested === "/" ||
+    !activeRoleKey
+  ) {
+    return false;
+  }
+  const pathname = requested.split(/[?#]/, 1)[0];
+  const metadata = findRouteMetadata(pathname);
+  return Boolean(
+    metadata &&
+    metadata.workspace.includes(activeRoleKey as RoleKey) &&
+    hasAnyPermission(permissions, metadata.requiredPermission),
+  );
+}
+
 function route(
   routePath: string,
   workspace: RoleKey[],
