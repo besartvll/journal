@@ -17,7 +17,7 @@ describe("FilesController resource authorization", () => {
       manuscript: { findFirst: jest.fn().mockResolvedValue(null) },
       manuscriptFile: { findMany: jest.fn() },
     };
-    const controller = new FilesController(prisma as never);
+    const controller = new FilesController(prisma as never, {} as never);
 
     await expect(
       controller.list("manuscript-1", reviewer),
@@ -30,7 +30,7 @@ describe("FilesController resource authorization", () => {
       manuscript: { findFirst: jest.fn().mockResolvedValue({ id: "m1" }) },
       manuscriptFile: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    const controller = new FilesController(prisma as never);
+    const controller = new FilesController(prisma as never, {} as never);
 
     await controller.list("manuscript-1", reviewer);
 
@@ -39,6 +39,11 @@ describe("FilesController resource authorization", () => {
         manuscriptId: "manuscript-1",
         active: true,
         visibility: { in: ["REVIEWER_VISIBLE", "PUBLIC"] },
+        category: {
+          in: ["ANONYMOUS_MANUSCRIPT", "ANONYMOUS_SUPPLEMENTARY"],
+        },
+        processingStatus: "APPROVED",
+        reviewerApprovedAt: { not: null },
       },
       orderBy: { uploadedAt: "desc" },
     });
@@ -49,12 +54,12 @@ describe("FilesController resource authorization", () => {
       manuscript: { findFirst: jest.fn().mockResolvedValue({ id: "m1" }) },
       manuscriptFile: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    const controller = new FilesController(prisma as never);
+    const controller = new FilesController(prisma as never, {} as never);
 
     await controller.list("manuscript-1", {
       ...reviewer,
       permissions: ["manuscripts.view_assigned", "manuscripts.view_all"],
-      roleKeys: ["REVIEWER", "READ_ONLY_AUDITOR"],
+      roleKeys: ["REVIEWER"],
     });
 
     expect(prisma.manuscriptFile.findMany).toHaveBeenCalledWith({
@@ -62,6 +67,11 @@ describe("FilesController resource authorization", () => {
         manuscriptId: "manuscript-1",
         active: true,
         visibility: { in: ["REVIEWER_VISIBLE", "PUBLIC"] },
+        category: {
+          in: ["ANONYMOUS_MANUSCRIPT", "ANONYMOUS_SUPPLEMENTARY"],
+        },
+        processingStatus: "APPROVED",
+        reviewerApprovedAt: { not: null },
       },
       orderBy: { uploadedAt: "desc" },
     });

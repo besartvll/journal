@@ -18,7 +18,20 @@ type JournalOption = {
 type SavedManuscript = {
   id: string;
   manuscriptId: string;
-  currentVersion?: { versionId: string } | null;
+  currentVersion?: { id: string; versionId: string } | null;
+};
+
+type UploadCategory =
+  | "ANONYMOUS_MANUSCRIPT"
+  | "TITLE_PAGE"
+  | "ANONYMOUS_SUPPLEMENTARY"
+  | "IDENTIFYING_SUPPLEMENTARY";
+
+type PendingFile = {
+  key: string;
+  file: File;
+  category: UploadCategory;
+  uploaded: boolean;
 };
 
 const schema = z.object({
@@ -40,13 +53,15 @@ const schema = z.object({
     .email("Enter a valid corresponding author email."),
   correspondingInstitution: z.string().min(1, "Enter an affiliation."),
   correspondingCountry: z.string().min(1, "Enter a country."),
+  correspondingOrcid: z.string().optional(),
   coauthors: z.string().optional(),
   coverLetter: z.string().optional(),
   ethicalDeclarations: z.string().optional(),
   fundingInformation: z.string().optional(),
   conflictOfInterest: z.string().optional(),
   dataAvailability: z.string().optional(),
-  confirmation: z.boolean().default(false),
+  originalityConfirmed: z.boolean().default(false),
+  notUnderReviewElsewhere: z.boolean().default(false),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -65,7 +80,7 @@ export function SubmissionWizard() {
   const router = useRouter();
   const [journals, setJournals] = useState<JournalOption[]>([]);
   const [draft, setDraft] = useState<SavedManuscript | null>(null);
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<PendingFile[]>([]);
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -92,7 +107,8 @@ export function SubmissionWizard() {
       correspondingEmail: user?.email ?? "",
       correspondingInstitution: "",
       correspondingCountry: "Kosovo",
-      confirmation: false,
+      originalityConfirmed: false,
+      notUnderReviewElsewhere: false,
     },
   });
 
@@ -139,7 +155,13 @@ export function SubmissionWizard() {
       ],
       [
         "Files",
-        files.length ? files.map((file) => file.name).join(", ") : "Missing",
+        files.length
+          ? files
+              .map(
+                (entry) => `${fileLabel(entry.category)}: ${entry.file.name}`,
+              )
+              .join(", ")
+          : "Missing",
       ],
     ],
     [articleTypes, currentValues, files, selectedJournal],
@@ -153,9 +175,10 @@ export function SubmissionWizard() {
       const created = draft ?? (await createDraft(values));
       setDraft(created);
       const updated = await updateDraft(created.id, values);
-      setDraft(updated);
+      const withFiles = await uploadPendingFiles(updated);
+      setDraft(withFiles);
       setMessage("Your manuscript draft has been saved.");
-      return updated;
+      return withFiles;
     } catch (saveError) {
       setError(
         messageForError(
@@ -196,21 +219,75 @@ export function SubmissionWizard() {
         keywords: splitList(values.keywords),
         jelClassifications: splitList(values.jelClassifications),
         authors: buildAuthors(values),
-        files: files.map((file) => ({
-          originalFilename: file.name,
-          mimeType: file.type || "application/octet-stream",
-          sizeBytes: file.size,
-          category: "ORIGINAL_MANUSCRIPT",
-        })),
         coverLetter: values.coverLetter,
         ethicalDeclarations: values.ethicalDeclarations,
         fundingInformation: values.fundingInformation,
         conflictOfInterest: values.conflictOfInterest,
         dataAvailability: values.dataAvailability,
-        confirmation: values.confirmation,
+        originalityConfirmed: values.originalityConfirmed,
+        notUnderReviewElsewhere: values.notUnderReviewElsewhere,
       }),
     });
     return parseResponse<SavedManuscript>(response);
+  }
+
+  async function uploadPendingFiles(manuscript: SavedManuscript) {
+    if (!manuscript.currentVersion?.id) {
+      throw new Error("The draft version is unavailable for file upload.");
+    }
+    for (const entry of files.filter((item) => !item.uploaded)) {
+      const initiated = await parseResponse<{
+        file: { id: string };
+        uploadUrl: string;
+        headers: Record<string, string>;
+      }>(
+        await authFetch(`/files/manuscript/${manuscript.id}/initiate-upload`, {
+          method: "POST",
+          body: JSON.stringify({
+            versionId: manuscript.currentVersion.id,
+            filename: entry.file.name,
+            mimeType: entry.file.type || "application/octet-stream",
+            sizeBytes: entry.file.size,
+            category: entry.category,
+          }),
+        }),
+      );
+      const uploaded = await fetch(initiated.uploadUrl, {
+        method: "PUT",
+        headers: initiated.headers,
+        body: entry.file,
+      });
+      if (!uploaded.ok)
+        throw new Error(`Upload failed for ${entry.file.name}.`);
+      await parseResponse(
+        await authFetch(`/files/${initiated.file.id}/finalize-upload`, {
+          method: "POST",
+          body: JSON.stringify({
+            checksum: await sha256(entry.file),
+            metadataSanitizationConfirmed: true,
+          }),
+        }),
+      );
+      setFiles((current) =>
+        current.map((item) =>
+          item.key === entry.key ? { ...item, uploaded: true } : item,
+        ),
+      );
+      entry.uploaded = true;
+    }
+    return manuscript;
+  }
+
+  function addFiles(category: UploadCategory, selected: File[]) {
+    setFiles((current) => [
+      ...current,
+      ...selected.map((file) => ({
+        key: `${category}:${file.name}:${file.size}:${file.lastModified}`,
+        file,
+        category,
+        uploaded: false,
+      })),
+    ]);
   }
 
   async function submit(values: FormData) {
@@ -345,6 +422,12 @@ export function SubmissionWizard() {
           <Field label="Country">
             <input {...register("correspondingCountry")} />
           </Field>
+          <Field label="ORCID">
+            <input
+              {...register("correspondingOrcid")}
+              placeholder="0000-0000-0000-0000"
+            />
+          </Field>
           <Field label="Co-authors in order">
             <textarea
               rows={4}
@@ -357,27 +440,46 @@ export function SubmissionWizard() {
 
       {step === 3 ? (
         <section className="grid gap-4 bg-white p-5 shadow-sm">
-          <label className="flex min-h-36 cursor-pointer items-center justify-center rounded-md border border-dashed border-stone-300 bg-stone-50">
-            <input
-              type="file"
-              className="sr-only"
-              accept=".pdf,.doc,.docx,.txt"
-              onChange={(event) =>
-                setFiles(Array.from(event.target.files ?? []))
+          <div className="grid gap-4 md:grid-cols-2">
+            <FilePicker
+              label="Anonymized manuscript"
+              required
+              onFiles={(selected) => addFiles("ANONYMOUS_MANUSCRIPT", selected)}
+            />
+            <FilePicker
+              label="Separate title page"
+              required
+              onFiles={(selected) => addFiles("TITLE_PAGE", selected)}
+            />
+            <FilePicker
+              label="Anonymous supplementary files"
+              multiple
+              onFiles={(selected) =>
+                addFiles("ANONYMOUS_SUPPLEMENTARY", selected)
               }
             />
-            <div className="text-center">
-              <Upload className="mx-auto text-stone-500" />
-              <p className="mt-2 text-sm font-medium text-stone-700">
-                Choose manuscript file
-              </p>
-              <p className="text-xs text-stone-500">PDF, DOC, DOCX, or TXT</p>
-            </div>
-          </label>
+            <FilePicker
+              label="Identifying supplementary files"
+              multiple
+              onFiles={(selected) =>
+                addFiles("IDENTIFYING_SUPPLEMENTARY", selected)
+              }
+            />
+          </div>
           {files.length ? (
-            <p className="text-sm text-stone-700">
-              {files.map((file) => file.name).join(", ")}
-            </p>
+            <ul className="grid gap-2 text-sm text-stone-700">
+              {files.map((entry) => (
+                <li
+                  key={entry.key}
+                  className="flex items-center justify-between border-b border-stone-100 pb-2"
+                >
+                  <span>
+                    {fileLabel(entry.category)}: {entry.file.name}
+                  </span>
+                  <span>{entry.uploaded ? "Uploaded" : "Pending"}</span>
+                </li>
+              ))}
+            </ul>
           ) : null}
         </section>
       ) : null}
@@ -405,11 +507,21 @@ export function SubmissionWizard() {
             <input
               type="checkbox"
               className="mt-1 size-4"
-              {...register("confirmation")}
+              {...register("originalityConfirmed")}
             />
             <span>
-              I confirm that all authors approve this submission and the
-              manuscript is not under consideration elsewhere.
+              I confirm that this manuscript is original and all authors approve
+              the submission.
+            </span>
+          </label>
+          <label className="flex items-start gap-3 text-sm text-stone-700 md:col-span-2">
+            <input
+              type="checkbox"
+              className="mt-1 size-4"
+              {...register("notUnderReviewElsewhere")}
+            />
+            <span>
+              I confirm that this manuscript is not under review elsewhere.
             </span>
           </label>
         </section>
@@ -502,6 +614,7 @@ function buildAuthors(values: FormData) {
     email: values.correspondingEmail,
     institution: values.correspondingInstitution,
     country: values.correspondingCountry,
+    orcid: values.correspondingOrcid,
     authorOrder: 1,
     role: "Corresponding Author",
     isCorresponding: true,
@@ -527,4 +640,48 @@ function buildAuthors(values: FormData) {
       };
     });
   return [primary, ...coauthors];
+}
+
+function FilePicker({
+  label,
+  required = false,
+  multiple = false,
+  onFiles,
+}: {
+  label: string;
+  required?: boolean;
+  multiple?: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <label className="flex min-h-32 cursor-pointer items-center justify-center rounded-md border border-dashed border-stone-300 bg-stone-50 p-4">
+      <input
+        type="file"
+        className="sr-only"
+        accept=".pdf,.doc,.docx,.txt"
+        multiple={multiple}
+        required={required}
+        onChange={(event) => onFiles(Array.from(event.target.files ?? []))}
+      />
+      <div className="text-center">
+        <Upload className="mx-auto text-stone-500" />
+        <p className="mt-2 text-sm font-medium text-stone-700">{label}</p>
+        <p className="text-xs text-stone-500">PDF, DOC, DOCX, or TXT</p>
+      </div>
+    </label>
+  );
+}
+
+function fileLabel(category: UploadCategory) {
+  return category.toLowerCase().replaceAll("_", " ");
+}
+
+async function sha256(file: File) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    await file.arrayBuffer(),
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("");
 }

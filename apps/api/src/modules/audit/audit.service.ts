@@ -15,6 +15,12 @@ export class AuditService {
     requestId?: string;
     ipAddress?: string;
     userAgent?: string;
+    sessionId?: string;
+    activeRoleKey?: string | null;
+    manuscriptId?: string;
+    versionId?: string | null;
+    reviewRoundId?: string | null;
+    metadata?: unknown;
   }) {
     return this.prisma.auditLog.create({
       data: {
@@ -27,6 +33,12 @@ export class AuditService {
         requestId: input.requestId,
         ipAddress: input.ipAddress,
         userAgent: input.userAgent,
+        sessionId: input.sessionId,
+        activeRoleKey: input.activeRoleKey,
+        manuscriptId: input.manuscriptId,
+        versionId: input.versionId,
+        reviewRoundId: input.reviewRoundId,
+        metadata: input.metadata as object,
       },
     });
   }

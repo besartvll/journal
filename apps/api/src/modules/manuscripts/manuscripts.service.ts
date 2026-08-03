@@ -8,9 +8,9 @@ import {
 import {
   PERMISSIONS,
   ROLE_KEYS,
-  canTransition,
   formatManuscriptId,
   formatVersionId,
+  type Phase2WorkflowAction,
   validateAuthorOrdering,
 } from "@jms/shared";
 import type { Prisma } from "@prisma/client";
@@ -19,6 +19,8 @@ import { AuditService } from "../audit/audit.service";
 import { CommunicationsService } from "../communications/communications.service";
 import { RequestUser } from "../../common/current-user.decorator";
 import { PaginationDto } from "../../common/pagination.dto";
+import { ManuscriptTransitionService } from "../workflow/manuscript-transition.service";
+import { WorkflowEventsService } from "../workflow/workflow-events.service";
 import {
   CreateDraftManuscriptDto,
   DraftManuscriptFileDto,
@@ -27,16 +29,6 @@ import {
   SubmitManuscriptDto,
   UpdateManuscriptDto,
 } from "./dto";
-
-const statusToEnum = (status: string) =>
-  status.replaceAll(" ", "_").replaceAll("-", "_").toUpperCase();
-
-const enumToWorkflowLabel = (status: string) =>
-  status
-    .toLowerCase()
-    .split("_")
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join(" ");
 
 const EMPTY_UUID = "00000000-0000-0000-0000-000000000000";
 
@@ -77,6 +69,8 @@ export class ManuscriptsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly communications: CommunicationsService,
+    private readonly transitions: ManuscriptTransitionService,
+    private readonly workflowEvents: WorkflowEventsService,
   ) {}
 
   async createDraft(dto: CreateDraftManuscriptDto, user: RequestUser) {
@@ -234,6 +228,25 @@ export class ManuscriptsService {
             dto.coverLetter !== undefined
               ? normalizeOptionalText(dto.coverLetter)
               : undefined,
+          fundingInformation:
+            dto.fundingInformation !== undefined
+              ? normalizeOptionalText(dto.fundingInformation)
+              : undefined,
+          conflictOfInterest:
+            dto.conflictOfInterest !== undefined
+              ? normalizeOptionalText(dto.conflictOfInterest)
+              : undefined,
+          ethicalDeclarations:
+            dto.ethicalDeclarations !== undefined
+              ? normalizeOptionalText(dto.ethicalDeclarations)
+              : undefined,
+          dataAvailability:
+            dto.dataAvailability !== undefined
+              ? normalizeOptionalText(dto.dataAvailability)
+              : undefined,
+          originalityConfirmed: dto.originalityConfirmed ?? dto.confirmation,
+          notUnderReviewElsewhere:
+            dto.notUnderReviewElsewhere ?? dto.confirmation,
           notes: JSON.stringify(notes),
           updatedById: user.sub,
         },
@@ -292,7 +305,7 @@ export class ManuscriptsService {
   }
 
   async submitFinal(id: string, user: RequestUser) {
-    const manuscriptId = await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const manuscript = await tx.manuscript.findUnique({
         where: { id },
         include: {
@@ -308,17 +321,20 @@ export class ManuscriptsService {
       if (!manuscript || manuscript.deletedAt)
         throw new NotFoundException("Manuscript not found");
       await this.assertCanEditDraft(tx, manuscript, user);
-      if (manuscript.status !== "DRAFT") {
+      if (
+        !["DRAFT", "RETURNED_FOR_TECHNICAL_CORRECTIONS"].includes(
+          manuscript.status,
+        )
+      ) {
         throw new ConflictException(
           "Manuscript has already been submitted or cannot be submitted from its current status",
         );
       }
       this.validateFinalSubmission(manuscript);
       const now = new Date();
-      const updated = await tx.manuscript.update({
+      await tx.manuscript.update({
         where: { id },
         data: {
-          status: "SUBMITTED",
           submissionDate: now,
           updatedById: user.sub,
         },
@@ -332,54 +348,41 @@ export class ManuscriptsService {
           submittedById: user.sub,
         },
       });
-      await tx.manuscriptStatusHistory.create({
-        data: {
-          manuscriptId: id,
-          versionId: manuscript.currentVersionId,
-          previousStatus: manuscript.status,
-          newStatus: "SUBMITTED",
-          changedById: user.sub,
-          reason: "Final submission",
-        },
-      });
-      await tx.auditLog.create({
-        data: {
-          userId: user.sub,
-          action: "manuscript.submit",
-          entityType: "Manuscript",
-          entityId: id,
-          newValues: {
-            manuscriptId: manuscript.manuscriptId,
-            status: "SUBMITTED",
+      const editorialRecipients = await tx.userRole.findMany({
+        where: {
+          active: true,
+          OR: [{ journalId: manuscript.journalId }, { journalId: null }],
+          role: {
+            active: true,
+            key: { in: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief] },
           },
+          user: { active: true, deletedAt: null },
         },
+        select: { userId: true, user: { select: { email: true } } },
       });
-      const corresponding = manuscript.authors.find(
-        (entry) => entry.isCorresponding,
-      );
-      await tx.communicationLog.create({
-        data: {
-          manuscriptId: id,
-          versionId: manuscript.currentVersionId,
-          correspondingAuthorEmail: corresponding?.author.email,
-          toEmail: corresponding?.author.email ?? user.email,
-          ccEmails: manuscript.authors
-            .filter((entry) => !entry.isCorresponding)
-            .map((entry) => entry.author.email),
-          coAuthorEmails: manuscript.authors
-            .filter((entry) => !entry.isCorresponding)
-            .map((entry) => entry.author.email),
-          recipientType: "Authors",
-          communicationType: "Submission Acknowledgement",
-          subject: `Submission Acknowledgement - ${manuscript.manuscriptId}`,
-          direction: "OUTGOING",
-          deliveryStatus: "QUEUED",
-          notes: "Automatic acknowledgement queued after final submission.",
-        },
+      const transition = await this.transitions.apply(tx, {
+        manuscriptId: id,
+        action: "SUBMIT_MANUSCRIPT",
+        actor: user,
+        reason: "Final manuscript submission received.",
+        title: `Submission received - ${manuscript.manuscriptId}`,
+        recipients: [
+          ...manuscript.authors.map((entry) => ({
+            userId: entry.author.userId ?? undefined,
+            email: entry.author.email,
+            recipientType: "Author",
+          })),
+          ...editorialRecipients.map((entry) => ({
+            userId: entry.userId,
+            email: entry.user.email,
+            recipientType: "Editor",
+          })),
+        ],
       });
-      return updated.id;
+      return { manuscriptId: id, recordedEmails: transition.recordedEmails };
     });
-    return this.findOne(manuscriptId, user);
+    await this.workflowEvents.dispatch(result.recordedEmails);
+    return this.findOne(result.manuscriptId, user);
   }
 
   private async assertJournalAndArticleType(
@@ -569,6 +572,7 @@ export class ManuscriptsService {
           fullName: `${normalizeText(entry.firstName)} ${normalizeText(entry.lastName)}`,
           institution: normalizeText(entry.institution),
           country: normalizeText(entry.country),
+          orcid: normalizeOptionalText(entry.orcid),
         },
         create: {
           firstName: normalizeText(entry.firstName),
@@ -577,6 +581,7 @@ export class ManuscriptsService {
           email: entry.email.trim().toLowerCase(),
           institution: normalizeText(entry.institution),
           country: normalizeText(entry.country),
+          orcid: normalizeOptionalText(entry.orcid),
         },
       });
       await tx.manuscriptAuthor.create({
@@ -647,13 +652,22 @@ export class ManuscriptsService {
     title: string;
     abstract: string;
     currentVersionId: string | null;
-    notes: string | null;
+    ethicalDeclarations: string | null;
+    conflictOfInterest: string | null;
+    dataAvailability: string | null;
+    originalityConfirmed: boolean;
+    notUnderReviewElsewhere: boolean;
     authors: Array<{
       authorOrder: number;
       isCorresponding: boolean;
       author: { email: string };
     }>;
-    files: Array<{ category: string; active: boolean }>;
+    files: Array<{
+      category: string;
+      active: boolean;
+      versionId: string | null;
+      processingStatus: string;
+    }>;
   }) {
     const errors: Record<string, string[]> = {};
     if (!manuscript.title || manuscript.title.trim().length < 10)
@@ -675,23 +689,29 @@ export class ManuscriptsService {
         error instanceof Error ? error.message : "Authors are invalid.",
       ];
     }
-    const hasManuscriptFile = manuscript.files.some((file) =>
-      [
-        "ORIGINAL_MANUSCRIPT",
-        "REVISED_MANUSCRIPT",
-        "ANONYMOUS_MANUSCRIPT",
-      ].includes(file.category),
+    const currentFiles = manuscript.files.filter(
+      (file) =>
+        file.versionId === manuscript.currentVersionId &&
+        ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
+          file.processingStatus,
+        ),
     );
-    if (!hasManuscriptFile)
-      errors.files = ["At least one manuscript file is required."];
-    const notes = parseNotes(manuscript.notes);
-    for (const field of [
-      "ethicalDeclarations",
-      "conflictOfInterest",
-      "dataAvailability",
-    ] as const) {
-      if (!notes[field]) errors[field] = [`${field} is required.`];
-    }
+    if (!currentFiles.some((file) => file.category === "ANONYMOUS_MANUSCRIPT"))
+      errors.anonymousManuscript = ["An anonymized manuscript is required."];
+    if (!currentFiles.some((file) => file.category === "TITLE_PAGE"))
+      errors.titlePage = ["A separate title page is required."];
+    if (!manuscript.ethicalDeclarations?.trim())
+      errors.ethicalDeclarations = ["Ethics declarations are required."];
+    if (!manuscript.conflictOfInterest?.trim())
+      errors.conflictOfInterest = ["Conflict of interest is required."];
+    if (!manuscript.dataAvailability?.trim())
+      errors.dataAvailability = ["Data availability is required."];
+    if (!manuscript.originalityConfirmed)
+      errors.originalityConfirmed = ["Originality must be confirmed."];
+    if (!manuscript.notUnderReviewElsewhere)
+      errors.notUnderReviewElsewhere = [
+        "The manuscript must not be under review elsewhere.",
+      ];
     if (Object.keys(errors).length) {
       throw new BadRequestException({
         message: "Please complete the highlighted fields before submitting.",
@@ -883,7 +903,16 @@ export class ManuscriptsService {
         { editorAssignments: { some: { editorId: user.sub, active: true } } },
         {
           reviewerAssignments: {
-            some: { reviewer: { userId: user.sub }, active: true },
+            some: {
+              reviewer: { userId: user.sub },
+              active: true,
+              ...(user.activeRoleKey === ROLE_KEYS.reviewer
+                ? {
+                    invitationResponse: "ACCEPTED" as const,
+                    confidentialityAgreementAccepted: true,
+                  }
+                : {}),
+            },
           },
         },
       );
@@ -951,7 +980,15 @@ export class ManuscriptsService {
       }),
       this.prisma.manuscript.count({ where }),
     ]);
-    return { items, total, page: query.page, pageSize: query.pageSize };
+    return {
+      items:
+        user.activeRoleKey === ROLE_KEYS.reviewer
+          ? items.map(redactManuscriptListForReviewer)
+          : items,
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   async findOne(id: string, user: RequestUser) {
@@ -984,13 +1021,19 @@ export class ManuscriptsService {
     const canReadOwn =
       manuscript.createdById === user.sub ||
       manuscript.authors.some((entry) => entry.author.userId === user.sub);
+    const assignedAsEditor = manuscript.editorAssignments.some(
+      (entry) => entry.editorId === user.sub && entry.active,
+    );
+    const acceptedReviewerAssignment = manuscript.reviewerAssignments.some(
+      (entry) =>
+        entry.reviewer.userId === user.sub &&
+        entry.active &&
+        entry.invitationResponse === "ACCEPTED" &&
+        entry.confidentialityAgreementAccepted,
+    );
     const canReadAssigned =
-      manuscript.editorAssignments.some(
-        (entry) => entry.editorId === user.sub && entry.active,
-      ) ||
-      manuscript.reviewerAssignments.some(
-        (entry) => entry.reviewer.userId === user.sub && entry.active,
-      );
+      assignedAsEditor ||
+      (user.activeRoleKey === ROLE_KEYS.reviewer && acceptedReviewerAssignment);
     const canReadProduction =
       user.permissions.includes(PERMISSIONS.productionView) &&
       [
@@ -1004,12 +1047,9 @@ export class ManuscriptsService {
     if (!canReadAll && !canReadOwn && !canReadAssigned && !canReadProduction) {
       throw new NotFoundException("Manuscript not found");
     }
-    const assignedAsReviewer = manuscript.reviewerAssignments.some(
-      (entry) => entry.reviewer.userId === user.sub && entry.active,
-    );
     if (
       user.activeRoleKey === ROLE_KEYS.reviewer &&
-      assignedAsReviewer &&
+      acceptedReviewerAssignment &&
       manuscript.journal.reviewModel === "DOUBLE_BLIND"
     ) {
       return redactManuscriptForBlindReviewer(manuscript);
@@ -1021,68 +1061,19 @@ export class ManuscriptsService {
   }
 
   async changeStatus(id: string, dto: StatusChangeDto, user: RequestUser) {
-    const manuscript = await this.prisma.manuscript.findUniqueOrThrow({
-      where: { id },
-      include: {
-        editorAssignments: {
-          where: { active: true, editorId: user.sub },
-          select: { id: true },
-        },
-      },
-    });
-    const canManageAll =
-      user.permissions.includes(PERMISSIONS.manuscriptsReadAll) &&
-      (user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
-        !user.journalIds.length ||
-        user.journalIds.includes(manuscript.journalId));
-    const isAssignedEditor = manuscript.editorAssignments.length > 0;
-    const isProductionChange =
-      user.permissions.includes(PERMISSIONS.productionManage) &&
-      [
-        "ACCEPTED",
-        "IN_COPYEDITING",
-        "PROOFS_SENT",
-        "PROOF_CORRECTIONS_RECEIVED",
-        "READY_FOR_PUBLICATION",
-      ].includes(manuscript.status);
-    if (!canManageAll && !isAssignedEditor && !isProductionChange) {
-      throw new NotFoundException("Manuscript not found");
-    }
-    const newStatus = statusToEnum(dto.newStatus);
-    if (
-      !canTransition(
-        enumToWorkflowLabel(manuscript.status) as never,
-        dto.newStatus as never,
-      )
-    ) {
+    const action = statusAction(dto.newStatus);
+    if (!action) {
       throw new BadRequestException(
-        `Invalid transition from ${manuscript.status} to ${newStatus}`,
+        "Direct status changes are disabled; use an authorized workflow action",
       );
     }
-    const updated = await this.prisma.manuscript.update({
-      where: { id },
-      data: { status: newStatus as never, updatedById: user.sub },
+    return this.transitions.execute({
+      manuscriptId: id,
+      action,
+      actor: user,
+      reason: dto.reason?.trim() || `Workflow action ${action}`,
+      metadata: { internalNote: dto.internalNote },
     });
-    await this.prisma.manuscriptStatusHistory.create({
-      data: {
-        manuscriptId: id,
-        versionId: manuscript.currentVersionId,
-        previousStatus: manuscript.status,
-        newStatus: newStatus as never,
-        changedById: user.sub,
-        reason: dto.reason,
-        internalNote: dto.internalNote,
-      },
-    });
-    await this.audit.log({
-      userId: user.sub,
-      action: "manuscript.status_change",
-      entityType: "Manuscript",
-      entityId: id,
-      previousValues: { status: manuscript.status },
-      newValues: { status: newStatus },
-    });
-    return updated;
   }
 }
 
@@ -1099,8 +1090,59 @@ export function redactManuscriptForBlindReviewer(
     decisions: [],
     statusHistory: [],
     internalNotes: null,
+    notes: null,
+    coverLetter: null,
+    fundingInformation: null,
+    conflictOfInterest: null,
+    ethicalDeclarations: null,
+    dataAvailability: null,
     reviewerAssignments: [],
+    currentVersion: redactVersion(manuscript.currentVersion),
+    versions: Array.isArray(manuscript.versions)
+      ? manuscript.versions.map(redactVersion)
+      : [],
   };
+}
+
+function redactVersion(version: unknown) {
+  if (!version || typeof version !== "object") return version;
+  return { ...(version as Record<string, unknown>), metadataSnapshot: {} };
+}
+
+function redactManuscriptListForReviewer<
+  T extends Record<string, unknown> & { currentVersion?: unknown },
+>(manuscript: T) {
+  return {
+    ...manuscript,
+    authors: [],
+    correspondingAuthorId: null,
+    createdById: null,
+    updatedById: null,
+    coverLetter: null,
+    fundingInformation: null,
+    conflictOfInterest: null,
+    ethicalDeclarations: null,
+    dataAvailability: null,
+    notes: null,
+    internalNotes: null,
+    currentVersion: redactVersion(manuscript.currentVersion),
+  };
+}
+
+function statusAction(status: string): Phase2WorkflowAction | undefined {
+  const normalized = status.replaceAll(" ", "_").toUpperCase();
+  const actions: Record<string, Phase2WorkflowAction> = {
+    ADMINISTRATIVE_CHECK: "START_SCREENING",
+    RETURNED_FOR_TECHNICAL_CORRECTIONS: "RETURN_FOR_CORRECTION",
+    DESK_REJECTED: "DESK_REJECT",
+    AWAITING_EDITOR_ASSIGNMENT: "PROCEED_TO_HANDLING_EDITOR",
+    EDITOR_ASSIGNED: "ASSIGN_HANDLING_EDITOR",
+    REVIEWER_SELECTION: "BEGIN_REVIEWER_SELECTION",
+    REVIEWERS_INVITED: "SEND_REVIEWER_INVITATIONS",
+    UNDER_REVIEW: "START_REVIEW",
+    REVIEWS_COMPLETED: "COMPLETE_REVIEWS",
+  };
+  return actions[normalized];
 }
 
 const allowedManuscriptMimeTypes = new Set([

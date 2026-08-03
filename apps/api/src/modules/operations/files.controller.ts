@@ -1,24 +1,223 @@
 import {
+  BadRequestException,
+  Body,
+  ConflictException,
   Controller,
   Get,
   NotFoundException,
   Param,
+  Post,
   Query,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import {
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import type { HeadObjectCommandOutput } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { FileVisibility, Prisma } from "@prisma/client";
 import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from "class-validator";
+import { randomUUID } from "node:crypto";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
+import { AuditService } from "../audit/audit.service";
+
+const authorUploadCategories = [
+  "ANONYMOUS_MANUSCRIPT",
+  "TITLE_PAGE",
+  "ANONYMOUS_SUPPLEMENTARY",
+  "IDENTIFYING_SUPPLEMENTARY",
+  "COVER_LETTER",
+  "OTHER_EDITORIAL_FILE",
+] as const;
+
+const reviewerCategories = [
+  "ANONYMOUS_MANUSCRIPT",
+  "ANONYMOUS_SUPPLEMENTARY",
+] as const;
+
+const allowedUploadMimeTypes = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+]);
+
+class InitiateUploadDto {
+  @IsUUID()
+  versionId!: string;
+
+  @IsString()
+  filename!: string;
+
+  @IsString()
+  mimeType!: string;
+
+  @IsInt()
+  @Min(1)
+  sizeBytes!: number;
+
+  @IsString()
+  @IsIn(authorUploadCategories)
+  category!: (typeof authorUploadCategories)[number];
+
+  @IsOptional()
+  @IsString()
+  checksum?: string;
+}
+
+class FinalizeUploadDto {
+  @IsOptional()
+  @IsString()
+  checksum?: string;
+
+  @IsBoolean()
+  metadataSanitizationConfirmed!: boolean;
+}
 
 @ApiBearerAuth()
 @ApiTags("files")
 @Controller("files")
 export class FilesController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  @Post("manuscript/:manuscriptId/initiate-upload")
+  @Permissions(PERMISSIONS.manuscriptsUpdateMetadata)
+  async initiateUpload(
+    @Param("manuscriptId") manuscriptId: string,
+    @Body() dto: InitiateUploadDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    const manuscript = await this.assertAuthorCanUpload(
+      manuscriptId,
+      dto.versionId,
+      user,
+    );
+    if (!allowedUploadMimeTypes.has(dto.mimeType)) {
+      throw new BadRequestException("Unsupported manuscript file type");
+    }
+    const safeName = sanitizeDownloadName(dto.filename);
+    const objectId = randomUUID();
+    const storagePath = `manuscripts/${manuscriptId}/${dto.versionId}/${objectId}-${safeName}`;
+    const file = await this.prisma.manuscriptFile.create({
+      data: {
+        manuscriptId,
+        versionId: dto.versionId,
+        originalFilename: safeName,
+        generatedStorageFilename: `${objectId}-${safeName}`,
+        mimeType: dto.mimeType,
+        sizeBytes: BigInt(dto.sizeBytes),
+        checksum: dto.checksum ?? `pending:${objectId}`,
+        uploadedById: user.sub,
+        category: dto.category,
+        visibility: "AUTHOR_VISIBLE",
+        storagePath,
+        processingStatus: "PENDING_UPLOAD",
+      },
+    });
+    const uploadUrl = await getSignedUrl(
+      this.s3Client(),
+      new PutObjectCommand({
+        Bucket: process.env.S3_BUCKET,
+        Key: storagePath,
+        ContentType: dto.mimeType,
+      }),
+      { expiresIn: 900 },
+    );
+    await this.audit.log({
+      userId: user.sub,
+      sessionId: user.sessionId,
+      activeRoleKey: user.activeRoleKey,
+      action: "file.upload_initiated",
+      entityType: "ManuscriptFile",
+      entityId: file.id,
+      manuscriptId,
+      versionId: dto.versionId,
+      newValues: { category: dto.category, sizeBytes: dto.sizeBytes },
+    });
+    return {
+      file: serializeFile(file),
+      uploadUrl,
+      headers: { "Content-Type": dto.mimeType },
+      manuscript: { id: manuscript.id },
+    };
+  }
+
+  @Post(":id/finalize-upload")
+  @Permissions(PERMISSIONS.manuscriptsUpdateMetadata)
+  async finalizeUpload(
+    @Param("id") id: string,
+    @Body() dto: FinalizeUploadDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    const file = await this.prisma.manuscriptFile.findFirst({
+      where: { id, active: true, uploadedById: user.sub },
+    });
+    if (!file) throw new NotFoundException("File not found");
+    await this.assertAuthorCanUpload(
+      file.manuscriptId,
+      file.versionId ?? "",
+      user,
+    );
+    if (file.processingStatus !== "PENDING_UPLOAD") {
+      throw new ConflictException("File upload has already been finalized");
+    }
+    let object: HeadObjectCommandOutput;
+    try {
+      object = await this.s3Client().send(
+        new HeadObjectCommand({
+          Bucket: process.env.S3_BUCKET,
+          Key: file.storagePath,
+        }),
+      );
+    } catch {
+      throw new BadRequestException("Uploaded object could not be verified");
+    }
+    if (
+      object.ContentLength !== undefined &&
+      BigInt(object.ContentLength) !== file.sizeBytes
+    ) {
+      throw new BadRequestException("Uploaded file size does not match");
+    }
+    const updated = await this.prisma.manuscriptFile.update({
+      where: { id: file.id },
+      data: {
+        checksum: dto.checksum ?? file.checksum,
+        processingStatus: "UPLOADED",
+        metadataSanitizationNote: dto.metadataSanitizationConfirmed
+          ? "Author confirmed removal of identifying document metadata; editorial verification remains required."
+          : "Editorial metadata sanitation review required.",
+      },
+    });
+    await this.audit.log({
+      userId: user.sub,
+      sessionId: user.sessionId,
+      activeRoleKey: user.activeRoleKey,
+      action: "file.upload_finalized",
+      entityType: "ManuscriptFile",
+      entityId: file.id,
+      manuscriptId: file.manuscriptId,
+      versionId: file.versionId,
+      newValues: { processingStatus: "UPLOADED" },
+    });
+    return serializeFile(updated);
+  }
 
   @Get("manuscript/:manuscriptId")
   @Permissions(
@@ -32,14 +231,33 @@ export class FilesController {
     @CurrentUser() user: RequestUser,
   ) {
     await this.assertManuscriptAccess(manuscriptId, user);
-    return this.prisma.manuscriptFile.findMany({
-      where: {
-        manuscriptId,
-        active: true,
-        visibility: { in: this.allowedVisibilities(user) },
-      },
-      orderBy: { uploadedAt: "desc" },
-    });
+    return this.prisma.manuscriptFile
+      .findMany({
+        where: {
+          manuscriptId,
+          active: true,
+          visibility: { in: this.allowedVisibilities(user) },
+          ...(user.activeRoleKey === ROLE_KEYS.reviewer
+            ? {
+                category: { in: [...reviewerCategories] },
+                processingStatus: "APPROVED" as const,
+                reviewerApprovedAt: { not: null },
+              }
+            : {}),
+          ...(user.activeRoleKey === ROLE_KEYS.author
+            ? {
+                category: {
+                  notIn: [
+                    "REVIEWER_ATTACHMENT",
+                    "SIMILARITY_REPORT",
+                  ] as never[],
+                },
+              }
+            : {}),
+        },
+        orderBy: { uploadedAt: "desc" },
+      })
+      .then((files) => files.map(serializeFile));
   }
 
   @Get(":id/signed-url")
@@ -62,17 +280,20 @@ export class FilesController {
       },
     });
     if (!file) throw new NotFoundException("File not found");
-    await this.assertManuscriptAccess(file.manuscriptId, user);
+    await this.assertManuscriptAccess(
+      file.manuscriptId,
+      user,
+      file.versionId ?? undefined,
+    );
+    if (
+      user.activeRoleKey === ROLE_KEYS.reviewer &&
+      (!reviewerCategories.includes(file.category as never) ||
+        file.processingStatus !== "APPROVED" ||
+        !file.reviewerApprovedAt)
+    ) {
+      throw new NotFoundException("File not found");
+    }
 
-    const client = new S3Client({
-      region: process.env.S3_REGION,
-      endpoint: process.env.S3_ENDPOINT,
-      forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== "false",
-      credentials: {
-        accessKeyId: process.env.S3_ACCESS_KEY ?? "",
-        secretAccessKey: process.env.S3_SECRET_KEY ?? "",
-      },
-    });
     const filename = sanitizeDownloadName(
       downloadName ?? file.originalFilename,
     );
@@ -81,12 +302,27 @@ export class FilesController {
       Key: file.storagePath,
       ResponseContentDisposition: `attachment; filename="${filename}"`,
     });
-    return { url: await getSignedUrl(client, command, { expiresIn: 300 }) };
+    const url = await getSignedUrl(this.s3Client(), command, {
+      expiresIn: 300,
+    });
+    await this.audit.log({
+      userId: user.sub,
+      sessionId: user.sessionId,
+      activeRoleKey: user.activeRoleKey,
+      action: "file.secure_access",
+      entityType: "ManuscriptFile",
+      entityId: file.id,
+      manuscriptId: file.manuscriptId,
+      versionId: file.versionId,
+      metadata: { category: file.category },
+    });
+    return { url, expiresIn: 300 };
   }
 
   private async assertManuscriptAccess(
     manuscriptId: string,
     user: RequestUser,
+    versionId?: string,
   ) {
     const access: Prisma.ManuscriptWhereInput[] = [];
     if (user.permissions.includes(PERMISSIONS.manuscriptsReadAll)) {
@@ -108,7 +344,23 @@ export class FilesController {
         { editorAssignments: { some: { editorId: user.sub, active: true } } },
         {
           reviewerAssignments: {
-            some: { reviewer: { userId: user.sub }, active: true },
+            some: {
+              reviewer: { userId: user.sub },
+              active: true,
+              invitationResponse: "ACCEPTED",
+              confidentialityAgreementAccepted: true,
+              status: {
+                in: [
+                  "ACCEPTED",
+                  "REVIEW_IN_PROGRESS",
+                  "DUE_SOON",
+                  "OVERDUE",
+                  "SUBMITTED",
+                  "COMPLETED",
+                ],
+              },
+              ...(versionId ? { versionId } : {}),
+            },
           },
         },
       );
@@ -146,7 +398,7 @@ export class FilesController {
       return ["REVIEWER_VISIBLE", "PUBLIC"];
     }
     if (user.activeRoleKey === ROLE_KEYS.author) {
-      return ["AUTHOR_VISIBLE", "PUBLIC"];
+      return ["AUTHOR_VISIBLE", "REVIEWER_VISIBLE", "PUBLIC"];
     }
     if (user.activeRoleKey === ROLE_KEYS.productionEditor) {
       return ["PRODUCTION_ONLY", "PUBLIC"];
@@ -168,6 +420,43 @@ export class FilesController {
     }
     return ["AUTHOR_VISIBLE", "REVIEWER_VISIBLE", "EDITOR_ONLY", "PUBLIC"];
   }
+
+  private async assertAuthorCanUpload(
+    manuscriptId: string,
+    versionId: string,
+    user: RequestUser,
+  ) {
+    if (user.activeRoleKey !== ROLE_KEYS.author) {
+      throw new NotFoundException("Manuscript not found");
+    }
+    const manuscript = await this.prisma.manuscript.findFirst({
+      where: {
+        id: manuscriptId,
+        currentVersionId: versionId,
+        status: { in: ["DRAFT", "RETURNED_FOR_TECHNICAL_CORRECTIONS"] },
+        deletedAt: null,
+        OR: [
+          { createdById: user.sub },
+          { authors: { some: { author: { userId: user.sub } } } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!manuscript) throw new NotFoundException("Manuscript not found");
+    return manuscript;
+  }
+
+  private s3Client() {
+    return new S3Client({
+      region: process.env.S3_REGION,
+      endpoint: process.env.S3_ENDPOINT,
+      forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== "false",
+      credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY ?? "",
+        secretAccessKey: process.env.S3_SECRET_KEY ?? "",
+      },
+    });
+  }
 }
 
 function sanitizeDownloadName(filename: string) {
@@ -176,4 +465,8 @@ function sanitizeDownloadName(filename: string) {
     .replace(/[<>:/\\|?*]/g, "-")
     .trim();
   return (safe || "download").slice(0, 180);
+}
+
+function serializeFile<T extends { sizeBytes: bigint }>(file: T) {
+  return { ...file, sizeBytes: Number(file.sizeBytes) };
 }

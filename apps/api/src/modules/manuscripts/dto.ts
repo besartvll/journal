@@ -35,6 +35,10 @@ export class ManuscriptAuthorDto {
   @IsString()
   country!: string;
 
+  @IsOptional()
+  @IsString()
+  orcid?: string;
+
   @IsInt()
   @Min(1)
   authorOrder!: number;
@@ -127,6 +131,9 @@ export class DraftManuscriptFileDto {
     "TITLE_PAGE",
     "COVER_LETTER",
     "SUPPLEMENTARY_MATERIAL",
+    "ANONYMOUS_SUPPLEMENTARY",
+    "IDENTIFYING_SUPPLEMENTARY",
+    "OTHER_EDITORIAL_FILE",
   ])
   category!: string;
 }
@@ -222,6 +229,14 @@ export class UpdateManuscriptDto {
   @IsOptional()
   @IsBoolean()
   confirmation?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  originalityConfirmed?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notUnderReviewElsewhere?: boolean;
 }
 
 export class StatusChangeDto {

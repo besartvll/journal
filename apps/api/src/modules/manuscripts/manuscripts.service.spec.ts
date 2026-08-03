@@ -77,6 +77,8 @@ describe("ManuscriptsService authorization", () => {
       prisma as never,
       { log: jest.fn() } as never,
       { logSystemEmail: jest.fn() } as never,
+      { apply: jest.fn(), execute: jest.fn() } as never,
+      { dispatch: jest.fn() } as never,
     );
   }
 
@@ -148,6 +150,8 @@ describe("ManuscriptsService authorization", () => {
       reviewerAssignments: [
         {
           active: true,
+          invitationResponse: "ACCEPTED",
+          confidentialityAgreementAccepted: true,
           reviewerName: "Current Reviewer",
           reviewer: { userId: "reviewer-user" },
         },
@@ -170,7 +174,7 @@ describe("ManuscriptsService authorization", () => {
         PERMISSIONS.manuscriptsReadAssigned,
         PERMISSIONS.manuscriptsReadAll,
       ],
-      roleKeys: [ROLE_KEYS.reviewer, ROLE_KEYS.readOnlyAuditor],
+      roleKeys: [ROLE_KEYS.reviewer],
       activeRoleKey: ROLE_KEYS.reviewer,
       journalIds: ["journal-1"],
     })) as Record<string, unknown>;
