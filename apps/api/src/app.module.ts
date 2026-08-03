@@ -25,6 +25,7 @@ import { RolesModule } from "./modules/roles/roles.module";
 import { RbacGuard } from "./common/rbac.guard";
 import { WorkflowModule } from "./modules/workflow/workflow.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { EditorAssignmentsModule } from "./modules/editor-assignments/editor-assignments.module";
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { NotificationsModule } from "./modules/notifications/notifications.modul
     AuditModule,
     WorkflowModule,
     NotificationsModule,
+    EditorAssignmentsModule,
     AuthModule,
     UsersModule,
     JournalsModule,

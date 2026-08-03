@@ -1,105 +1,75 @@
-import {
-  Body,
-  Controller,
-  Get,
-  NotFoundException,
-  Param,
-  Post,
-} from "@nestjs/common";
+import { Body, Controller, Get, Param, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import {
-  IsArray,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-} from "class-validator";
-import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
-import type { Prisma } from "@jms/database";
+import { PERMISSIONS } from "@jms/shared";
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID } from "class-validator";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
-import { PrismaService } from "../../prisma/prisma.service";
+import { ScreeningService } from "./screening.service";
 
-class ScreeningDto {
+const screeningOutcomes = [
+  "RETURN_FOR_CORRECTION",
+  "DESK_REJECT",
+  "PROCEED_TO_REVIEW",
+] as const;
+
+export class ScreeningDto {
   @IsUUID()
   manuscriptId!: string;
 
-  @IsArray()
-  checklistResults!: Array<{ item: string; passed: boolean; note?: string }>;
+  @IsBoolean()
+  completenessPassed!: boolean;
 
-  @IsString()
-  decision!:
-    | "Pass"
-    | "Return to author for technical corrections"
-    | "Assign to handling editor"
-    | "Desk reject";
+  @IsBoolean()
+  scopePassed!: boolean;
+
+  @IsBoolean()
+  anonymizationPassed!: boolean;
+
+  @IsBoolean()
+  ethicsPassed!: boolean;
+
+  @IsBoolean()
+  conflictPassed!: boolean;
+
+  @IsBoolean()
+  plagiarismPassed!: boolean;
+
+  @IsBoolean()
+  filesPassed!: boolean;
+
+  @IsBoolean()
+  formattingPassed!: boolean;
 
   @IsOptional()
-  @IsNumber()
-  similarityScore?: number;
-
-  @IsOptional()
   @IsString()
-  notes?: string;
+  plagiarismNotes?: string;
+
+  @IsString()
+  @IsIn(screeningOutcomes)
+  outcome!: (typeof screeningOutcomes)[number];
+
+  @IsString()
+  message!: string;
 }
 
 @ApiBearerAuth()
 @ApiTags("editorial screening")
 @Controller("editorial-screening")
 export class ScreeningController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly screening: ScreeningService) {}
 
   @Get(":manuscriptId")
   @Permissions(PERMISSIONS.manuscriptsScreen, PERMISSIONS.manuscriptsReadAll)
-  async get(
+  get(
     @Param("manuscriptId") manuscriptId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    await this.assertManuscriptScope(manuscriptId, user);
-    return this.prisma.auditLog.findMany({
-      where: { entityType: "EditorialScreening", entityId: manuscriptId },
-      orderBy: { createdAt: "desc" },
-    });
+    return this.screening.get(manuscriptId, user);
   }
 
   @Post()
   @Permissions(PERMISSIONS.manuscriptsScreen)
-  async save(@Body() dto: ScreeningDto, @CurrentUser() user: RequestUser) {
-    await this.assertManuscriptScope(dto.manuscriptId, user);
-    const status =
-      dto.decision === "Desk reject"
-        ? "DESK_REJECTED"
-        : dto.decision === "Return to author for technical corrections"
-          ? "RETURNED_FOR_TECHNICAL_CORRECTIONS"
-          : "AWAITING_EDITOR_ASSIGNMENT";
-    await this.prisma.manuscript.update({
-      where: { id: dto.manuscriptId },
-      data: { status: status as never, updatedById: user.sub },
-    });
-    return this.prisma.auditLog.create({
-      data: {
-        userId: user.sub,
-        action: "screening.save",
-        entityType: "EditorialScreening",
-        entityId: dto.manuscriptId,
-        newValues: dto as unknown as Prisma.InputJsonObject,
-      },
-    });
-  }
-
-  private async assertManuscriptScope(manuscriptId: string, user: RequestUser) {
-    const manuscript = await this.prisma.manuscript.findFirst({
-      where: {
-        id: manuscriptId,
-        deletedAt: null,
-        journalId:
-          user.roleKeys.includes(ROLE_KEYS.systemAdministrator) ||
-          !user.journalIds.length
-            ? undefined
-            : { in: user.journalIds },
-      },
-      select: { id: true },
-    });
-    if (!manuscript) throw new NotFoundException("Manuscript not found");
+  save(@Body() dto: ScreeningDto, @CurrentUser() user: RequestUser) {
+    return this.screening.save(dto, user);
   }
 }

@@ -1,6 +1,6 @@
 import { NotFoundException } from "@nestjs/common";
 import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
-import { ScreeningController } from "./screening.controller";
+import { ScreeningController, type ScreeningDto } from "./screening.controller";
 
 const editor = {
   sub: "editor-1",
@@ -12,49 +12,39 @@ const editor = {
   journalIds: ["journal-1"],
 };
 
-describe("ScreeningController resource authorization", () => {
-  it("hides screening history outside the editor's journals", async () => {
-    const prisma = {
-      manuscript: { findFirst: jest.fn().mockResolvedValue(null) },
-      auditLog: { findMany: jest.fn() },
-    };
-    const controller = new ScreeningController(prisma as never);
+const screening: ScreeningDto = {
+  manuscriptId: "00000000-0000-4000-8000-000000000002",
+  completenessPassed: true,
+  scopePassed: true,
+  anonymizationPassed: true,
+  ethicsPassed: true,
+  conflictPassed: true,
+  plagiarismPassed: true,
+  filesPassed: true,
+  formattingPassed: true,
+  outcome: "PROCEED_TO_REVIEW",
+  message: "Screening completed.",
+};
 
-    await expect(controller.get("manuscript-2", editor)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
-    expect(prisma.manuscript.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: "manuscript-2",
-        deletedAt: null,
-        journalId: { in: ["journal-1"] },
-      },
-      select: { id: true },
-    });
-  });
-
-  it("does not mutate an out-of-scope manuscript", async () => {
-    const prisma = {
-      manuscript: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        update: jest.fn(),
-      },
-      auditLog: { create: jest.fn() },
-    };
-    const controller = new ScreeningController(prisma as never);
+describe("ScreeningController", () => {
+  it("delegates scoped history reads to ScreeningService", async () => {
+    const service = { get: jest.fn().mockResolvedValue([]) };
+    const controller = new ScreeningController(service as never);
 
     await expect(
-      controller.save(
-        {
-          manuscriptId: "manuscript-2",
-          checklistResults: [],
-          decision: "Pass",
-        },
-        editor,
-      ),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    expect(prisma.manuscript.update).not.toHaveBeenCalled();
-    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+      controller.get(screening.manuscriptId, editor),
+    ).resolves.toEqual([]);
+    expect(service.get).toHaveBeenCalledWith(screening.manuscriptId, editor);
+  });
+
+  it("does not hide service authorization failures", async () => {
+    const service = {
+      save: jest.fn().mockRejectedValue(new NotFoundException()),
+    };
+    const controller = new ScreeningController(service as never);
+
+    await expect(controller.save(screening, editor)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });

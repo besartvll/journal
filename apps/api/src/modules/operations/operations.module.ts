@@ -6,9 +6,11 @@ import { ReportsController } from "./reports.controller";
 import { SettingsController } from "./settings.controller";
 import { ProductionController } from "./production.controller";
 import { AuditModule } from "../audit/audit.module";
+import { WorkflowModule } from "../workflow/workflow.module";
+import { ScreeningService } from "./screening.service";
 
 @Module({
-  imports: [AuditModule],
+  imports: [AuditModule, WorkflowModule],
   controllers: [
     ScreeningController,
     ReviewReportsController,
@@ -17,5 +19,6 @@ import { AuditModule } from "../audit/audit.module";
     SettingsController,
     ProductionController,
   ],
+  providers: [ScreeningService],
 })
 export class OperationsModule {}
