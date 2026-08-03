@@ -102,30 +102,30 @@ only while the manuscript remains `UNDER_REVIEW`.
 
 ## Endpoints
 
-| Method      | Endpoint                                             | Purpose                                    |
-| ----------- | ---------------------------------------------------- | ------------------------------------------ |
-| `POST`      | `/api/files/manuscript/:id/initiate-upload`          | Start Author file upload                   |
-| `POST`      | `/api/files/reviewer-assignment/:id/initiate-upload` | Start anonymous review-attachment upload   |
-| `POST`      | `/api/files/:id/finalize-upload`                     | Verify and finalize an object              |
-| `GET`       | `/api/files/manuscript/:id`                          | List role-filtered files                   |
-| `GET`       | `/api/files/:id/signed-url`                          | Authorize and audit a short download URL   |
-| `GET`       | `/api/editorial-screening/:manuscriptId`             | Read screening history                     |
-| `POST`      | `/api/editorial-screening`                           | Complete screening                         |
-| `GET`       | `/api/editor-assignments/eligible`                   | List eligible Handling Editors             |
-| `GET/POST`  | `/api/editor-assignments/manuscript/:id`             | Read history or assign an editor           |
-| `GET`       | `/api/review-rounds/manuscript/:id`                  | Read review rounds                         |
-| `POST`      | `/api/review-rounds/manuscript/:id/start`            | Start a review round                       |
-| `GET`       | `/api/reviewers`                                     | Search safe Reviewer profiles and workload |
-| `POST`      | `/api/reviewer-assignments/invite`                   | Invite one Reviewer                        |
-| `POST`      | `/api/reviewer-assignments/invite-batch`             | Invite multiple Reviewers                  |
-| `PATCH`     | `/api/reviewer-assignments/:id/respond`              | Accept or decline                          |
-| `PATCH`     | `/api/reviewer-assignments/:id/expire`               | Record invitation expiry                   |
-| `PATCH`     | `/api/reviewer-assignments/:id/replace`              | Replace a Reviewer                         |
-| `GET`       | `/api/review-reports/assignment/:id`                 | Read a scoped report                       |
-| `POST`      | `/api/review-reports`                                | Save draft or submit final report          |
-| `PATCH`     | `/api/review-reports/:id/reopen`                     | Explicitly reopen a final report           |
-| `GET`       | `/api/notifications`                                 | List notifications                         |
-| `PATCH`     | `/api/notifications/:id/read`                        | Mark a notification read                   |
+| Method     | Endpoint                                             | Purpose                                    |
+| ---------- | ---------------------------------------------------- | ------------------------------------------ |
+| `POST`     | `/api/files/manuscript/:id/initiate-upload`          | Start Author file upload                   |
+| `POST`     | `/api/files/reviewer-assignment/:id/initiate-upload` | Start anonymous review-attachment upload   |
+| `POST`     | `/api/files/:id/finalize-upload`                     | Verify and finalize an object              |
+| `GET`      | `/api/files/manuscript/:id`                          | List role-filtered files                   |
+| `GET`      | `/api/files/:id/signed-url`                          | Authorize and audit a short download URL   |
+| `GET`      | `/api/editorial-screening/:manuscriptId`             | Read screening history                     |
+| `POST`     | `/api/editorial-screening`                           | Complete screening                         |
+| `GET`      | `/api/editor-assignments/eligible`                   | List eligible Handling Editors             |
+| `GET/POST` | `/api/editor-assignments/manuscript/:id`             | Read history or assign an editor           |
+| `GET`      | `/api/review-rounds/manuscript/:id`                  | Read review rounds                         |
+| `POST`     | `/api/review-rounds/manuscript/:id/start`            | Start a review round                       |
+| `GET`      | `/api/reviewers`                                     | Search safe Reviewer profiles and workload |
+| `POST`     | `/api/reviewer-assignments/invite`                   | Invite one Reviewer                        |
+| `POST`     | `/api/reviewer-assignments/invite-batch`             | Invite multiple Reviewers                  |
+| `PATCH`    | `/api/reviewer-assignments/:id/respond`              | Accept or decline                          |
+| `PATCH`    | `/api/reviewer-assignments/:id/expire`               | Record invitation expiry                   |
+| `PATCH`    | `/api/reviewer-assignments/:id/replace`              | Replace a Reviewer                         |
+| `GET`      | `/api/review-reports/assignment/:id`                 | Read a scoped report                       |
+| `POST`     | `/api/review-reports`                                | Save draft or submit final report          |
+| `PATCH`    | `/api/review-reports/:id/reopen`                     | Explicitly reopen a final report           |
+| `GET`      | `/api/notifications`                                 | List notifications                         |
+| `PATCH`    | `/api/notifications/:id/read`                        | Mark a notification read                   |
 
 ## Frontend Routes
 
