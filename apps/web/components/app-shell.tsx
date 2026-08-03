@@ -57,12 +57,24 @@ export function AppShell({
     loading,
     denied,
     hasPermission,
+    authFetch,
     logout,
     setActiveRole,
   } = useProtectedRoute(requiredPermission);
   const pathname = usePathname();
   const router = useRouter();
   const [workspaceTarget, setWorkspaceTarget] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<{
+    items: Array<{
+      id: string;
+      title: string;
+      body: string;
+      readAt: string | null;
+      createdAt: string;
+    }>;
+    unread: number;
+  }>({ items: [], unread: 0 });
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const routeMetadata = findRouteMetadata(pathname);
   const workspaceDenied = Boolean(
     !workspaceTarget &&
@@ -80,6 +92,13 @@ export function AppShell({
       setWorkspaceTarget(null);
     }
   }, [pathname, workspaceTarget]);
+  useEffect(() => {
+    if (!user) return;
+    authFetch("/notifications")
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then(setNotifications)
+      .catch(() => undefined);
+  }, [authFetch, user]);
 
   if (loading || !user || denied || workspaceDenied) {
     return (
@@ -191,12 +210,69 @@ export function AppShell({
                   "No role"}
               </div>
             )}
-            <button
-              className="grid size-10 place-items-center rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
-              aria-label="Alerts"
-            >
-              <Bell size={18} />
-            </button>
+            <div className="relative">
+              <button
+                className="relative grid size-10 place-items-center rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                aria-label="Notifications"
+                aria-expanded={notificationsOpen}
+                onClick={() => setNotificationsOpen((value) => !value)}
+              >
+                <Bell size={18} />
+                {notifications.unread ? (
+                  <span className="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                    {notifications.unread > 9 ? "9+" : notifications.unread}
+                  </span>
+                ) : null}
+              </button>
+              {notificationsOpen ? (
+                <div className="absolute right-0 top-12 z-30 w-80 border border-stone-200 bg-white shadow-lg">
+                  <p className="border-b border-stone-200 px-4 py-3 text-sm font-semibold text-stone-950">
+                    Notifications
+                  </p>
+                  <div className="max-h-96 overflow-y-auto">
+                    {notifications.items.length ? (
+                      notifications.items.slice(0, 10).map((item) => (
+                        <button
+                          key={item.id}
+                          className={`block w-full border-b border-stone-100 px-4 py-3 text-left text-sm hover:bg-stone-50 ${item.readAt ? "text-stone-600" : "bg-emerald-50/40 text-stone-950"}`}
+                          onClick={() => {
+                            if (!item.readAt) {
+                              void authFetch(`/notifications/${item.id}/read`, {
+                                method: "PATCH",
+                                body: "{}",
+                              }).then(() =>
+                                setNotifications((current) => ({
+                                  unread: Math.max(0, current.unread - 1),
+                                  items: current.items.map((entry) =>
+                                    entry.id === item.id
+                                      ? {
+                                          ...entry,
+                                          readAt: new Date().toISOString(),
+                                        }
+                                      : entry,
+                                  ),
+                                })),
+                              );
+                            }
+                          }}
+                        >
+                          <span className="block font-medium">
+                            {item.title}
+                          </span>
+                          <span className="mt-1 block text-xs text-stone-500">
+                            {item.body}
+                          </span>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-4 py-6 text-sm text-stone-600">
+                        No notifications.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </div>
             <button
               className="grid size-10 place-items-center rounded-md bg-moss text-sm font-bold text-white"
               aria-label={`Account for ${user.fullName}`}

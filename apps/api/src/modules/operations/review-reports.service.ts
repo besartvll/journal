@@ -68,7 +68,13 @@ export class ReviewReportsService {
           confidentialityAgreementAccepted: true,
           reviewer: { userId: user.sub, active: true },
           status: {
-            in: ["ACCEPTED", "REVIEW_IN_PROGRESS", "DUE_SOON", "OVERDUE"],
+            in: [
+              "ACCEPTED",
+              "REVIEW_IN_PROGRESS",
+              "DUE_SOON",
+              "OVERDUE",
+              "COMPLETED",
+            ],
           },
         },
         include: {

@@ -260,6 +260,54 @@ export class ReviewerAssignmentsService {
     return result.replacement;
   }
 
+  async expire(id: string, user: RequestUser) {
+    this.assertHandlingEditor(user);
+    const result = await this.prisma.$transaction(async (tx) => {
+      const assignment = await tx.reviewerAssignment.findFirst({
+        where: {
+          id,
+          active: true,
+          handlingEditorId: user.sub,
+          status: { in: ["INVITATION_PENDING", "INVITATION_SENT"] },
+          invitationResponse: "NO_RESPONSE",
+          invitationResponseDueAt: { lte: new Date() },
+          manuscript: {
+            journalId: user.journalIds.length
+              ? { in: user.journalIds }
+              : undefined,
+          },
+        },
+        include: { manuscript: { select: { manuscriptId: true } } },
+      });
+      if (!assignment) {
+        throw new NotFoundException("Expired invitation not found");
+      }
+      const expired = await tx.reviewerAssignment.update({
+        where: { id },
+        data: {
+          status: "NO_RESPONSE",
+          declineReason: "Invitation expired without a response.",
+        },
+      });
+      const recordedEmails = await this.events.record(tx, {
+        actor: user,
+        action: "workflow.reviewer_invitation_expired",
+        entityType: "ReviewerAssignment",
+        entityId: assignment.id,
+        manuscriptId: assignment.manuscriptId,
+        versionId: assignment.versionId,
+        reviewRoundId: assignment.reviewRoundId,
+        newValues: { status: "NO_RESPONSE" },
+        title: `Reviewer invitation expired - ${assignment.manuscript.manuscriptId}`,
+        body: "The invitation deadline passed without a Reviewer response.",
+        recipients: [],
+      });
+      return { expired, recordedEmails };
+    });
+    await this.events.dispatch(result.recordedEmails);
+    return result.expired;
+  }
+
   async respond(id: string, dto: ReviewerResponseDto, user: RequestUser) {
     if (user.activeRoleKey !== ROLE_KEYS.reviewer) {
       throw new ForbiddenException("The active Reviewer workspace is required");

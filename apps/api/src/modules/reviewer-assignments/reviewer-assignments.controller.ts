@@ -48,6 +48,12 @@ export class ReviewerAssignmentsController {
     return this.assignments.replace(id, dto, user);
   }
 
+  @Patch(":id/expire")
+  @Permissions(PERMISSIONS.reviewersInvite)
+  expire(@Param("id") id: string, @CurrentUser() user: RequestUser) {
+    return this.assignments.expire(id, user);
+  }
+
   @Patch(":id/respond")
   @Permissions(PERMISSIONS.reviewsSubmit)
   respond(

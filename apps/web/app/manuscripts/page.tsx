@@ -119,9 +119,13 @@ export default function ManuscriptsPage() {
               rows.map((row) => (
                 <tr key={row.id} className="border-t border-stone-100">
                   <td className="px-4 py-3 font-semibold text-moss">
-                    {row.manuscriptId ?? "Draft"}
+                    <Link href={`/manuscripts/${row.id}`}>
+                      {row.manuscriptId ?? "Draft"}
+                    </Link>
                   </td>
-                  <td className="px-4 py-3">{row.title}</td>
+                  <td className="px-4 py-3">
+                    <Link href={`/manuscripts/${row.id}`}>{row.title}</Link>
+                  </td>
                   <td className="px-4 py-3 text-stone-600">
                     {row.articleType.name}
                   </td>

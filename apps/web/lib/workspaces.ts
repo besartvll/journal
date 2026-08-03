@@ -59,6 +59,14 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Dashboard",
   ),
   route(
+    "/editor/submissions",
+    [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
+    PERMISSIONS.manuscriptsReadAll,
+    "Submission queue",
+    "Editorial",
+    "Submissions",
+  ),
+  route(
     "/handling-editor/dashboard",
     [ROLE_KEYS.handlingEditor],
     PERMISSIONS.dashboardHandlingEditor,
@@ -67,12 +75,28 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Dashboard",
   ),
   route(
+    "/handling-editor/manuscripts",
+    [ROLE_KEYS.handlingEditor],
+    PERMISSIONS.manuscriptsReadAssigned,
+    "Assigned manuscripts",
+    "Editorial",
+    "Assignments",
+  ),
+  route(
     "/reviewer/dashboard",
     [ROLE_KEYS.reviewer],
     PERMISSIONS.dashboardReviewer,
     "Reviewer dashboard",
     "Review",
     "Dashboard",
+  ),
+  route(
+    "/reviewer/assignments",
+    [ROLE_KEYS.reviewer],
+    PERMISSIONS.reviewsRead,
+    "Reviewer assignments",
+    "Review",
+    "Assignments",
   ),
   route(
     "/author/dashboard",
@@ -257,6 +281,9 @@ function navLabel(routePath: string, title: string) {
 function navIcon(routePath: string): NavigationConfig["icon"] {
   if (routePath.endsWith("/dashboard")) return "dashboard";
   if (routePath === "/manuscripts") return "manuscripts";
+  if (routePath.includes("submissions") || routePath.includes("manuscripts"))
+    return "manuscripts";
+  if (routePath.includes("assignments")) return "schedule";
   if (routePath === "/manuscripts/new") return "submit";
   if (routePath.includes("review-schedule")) return "schedule";
   if (routePath.includes("communications")) return "communications";
