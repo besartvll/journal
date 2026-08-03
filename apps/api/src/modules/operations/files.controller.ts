@@ -88,6 +88,18 @@ class FinalizeUploadDto {
   metadataSanitizationConfirmed!: boolean;
 }
 
+class ReviewerUploadDto {
+  @IsString()
+  filename!: string;
+
+  @IsString()
+  mimeType!: string;
+
+  @IsInt()
+  @Min(1)
+  sizeBytes!: number;
+}
+
 @ApiBearerAuth()
 @ApiTags("files")
 @Controller("files")
@@ -96,6 +108,64 @@ export class FilesController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
+
+  @Post("reviewer-assignment/:assignmentId/initiate-upload")
+  @Permissions(PERMISSIONS.reviewsSubmit)
+  async initiateReviewerUpload(
+    @Param("assignmentId") assignmentId: string,
+    @Body() dto: ReviewerUploadDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    const assignment = await this.assertReviewerCanUpload(assignmentId, user);
+    if (!allowedUploadMimeTypes.has(dto.mimeType)) {
+      throw new BadRequestException("Unsupported review attachment type");
+    }
+    const safeName = sanitizeDownloadName(dto.filename);
+    const objectId = randomUUID();
+    const storagePath = `manuscripts/${assignment.manuscriptId}/${assignment.versionId}/reviews/${objectId}-${safeName}`;
+    const file = await this.prisma.manuscriptFile.create({
+      data: {
+        manuscriptId: assignment.manuscriptId,
+        versionId: assignment.versionId,
+        originalFilename: safeName,
+        generatedStorageFilename: `${objectId}-${safeName}`,
+        mimeType: dto.mimeType,
+        sizeBytes: BigInt(dto.sizeBytes),
+        checksum: `pending:${objectId}`,
+        uploadedById: user.sub,
+        category: "REVIEWER_ATTACHMENT",
+        visibility: "EDITOR_ONLY",
+        storagePath,
+        processingStatus: "PENDING_UPLOAD",
+        metadata: { assignmentId },
+      },
+    });
+    const uploadUrl = await getSignedUrl(
+      this.s3Client(),
+      new PutObjectCommand({
+        Bucket: process.env.S3_BUCKET,
+        Key: storagePath,
+        ContentType: dto.mimeType,
+      }),
+      { expiresIn: 900 },
+    );
+    await this.audit.log({
+      userId: user.sub,
+      sessionId: user.sessionId,
+      activeRoleKey: user.activeRoleKey,
+      action: "review.attachment_upload_initiated",
+      entityType: "ManuscriptFile",
+      entityId: file.id,
+      manuscriptId: assignment.manuscriptId,
+      versionId: assignment.versionId,
+      newValues: { assignmentId, sizeBytes: dto.sizeBytes },
+    });
+    return {
+      file: serializeFile(file),
+      uploadUrl,
+      headers: { "Content-Type": dto.mimeType },
+    };
+  }
 
   @Post("manuscript/:manuscriptId/initiate-upload")
   @Permissions(PERMISSIONS.manuscriptsUpdateMetadata)
@@ -160,7 +230,7 @@ export class FilesController {
   }
 
   @Post(":id/finalize-upload")
-  @Permissions(PERMISSIONS.manuscriptsUpdateMetadata)
+  @Permissions(PERMISSIONS.manuscriptsUpdateMetadata, PERMISSIONS.reviewsSubmit)
   async finalizeUpload(
     @Param("id") id: string,
     @Body() dto: FinalizeUploadDto,
@@ -170,11 +240,15 @@ export class FilesController {
       where: { id, active: true, uploadedById: user.sub },
     });
     if (!file) throw new NotFoundException("File not found");
-    await this.assertAuthorCanUpload(
-      file.manuscriptId,
-      file.versionId ?? "",
-      user,
-    );
+    if (file.category === "REVIEWER_ATTACHMENT") {
+      await this.assertReviewerCanUploadForFile(file, user);
+    } else {
+      await this.assertAuthorCanUpload(
+        file.manuscriptId,
+        file.versionId ?? "",
+        user,
+      );
+    }
     if (file.processingStatus !== "PENDING_UPLOAD") {
       throw new ConflictException("File upload has already been finalized");
     }
@@ -200,9 +274,19 @@ export class FilesController {
       data: {
         checksum: dto.checksum ?? file.checksum,
         processingStatus: "UPLOADED",
-        metadataSanitizationNote: dto.metadataSanitizationConfirmed
-          ? "Author confirmed removal of identifying document metadata; editorial verification remains required."
-          : "Editorial metadata sanitation review required.",
+        metadataSanitizedAt:
+          file.category === "REVIEWER_ATTACHMENT" &&
+          dto.metadataSanitizationConfirmed
+            ? new Date()
+            : undefined,
+        metadataSanitizationNote:
+          file.category === "REVIEWER_ATTACHMENT"
+            ? dto.metadataSanitizationConfirmed
+              ? "Reviewer confirmed that the attachment contains no identifying metadata."
+              : "Reviewer attachment requires editorial metadata review."
+            : dto.metadataSanitizationConfirmed
+              ? "Author confirmed removal of identifying document metadata; editorial verification remains required."
+              : "Editorial metadata sanitation review required.",
       },
     });
     await this.audit.log({
@@ -444,6 +528,55 @@ export class FilesController {
     });
     if (!manuscript) throw new NotFoundException("Manuscript not found");
     return manuscript;
+  }
+
+  private async assertReviewerCanUpload(
+    assignmentId: string,
+    user: RequestUser,
+  ) {
+    if (user.activeRoleKey !== ROLE_KEYS.reviewer) {
+      throw new NotFoundException("Reviewer assignment not found");
+    }
+    const assignment = await this.prisma.reviewerAssignment.findFirst({
+      where: {
+        id: assignmentId,
+        active: true,
+        invitationResponse: "ACCEPTED",
+        confidentialityAgreementAccepted: true,
+        status: { in: ["REVIEW_IN_PROGRESS", "DUE_SOON", "OVERDUE"] },
+        reviewer: { userId: user.sub, active: true },
+        manuscript: { status: "UNDER_REVIEW", deletedAt: null },
+      },
+      select: { id: true, manuscriptId: true, versionId: true },
+    });
+    if (!assignment) {
+      throw new NotFoundException("Reviewer assignment not found");
+    }
+    return assignment;
+  }
+
+  private async assertReviewerCanUploadForFile(
+    file: {
+      manuscriptId: string;
+      versionId: string | null;
+      metadata: Prisma.JsonValue | null;
+    },
+    user: RequestUser,
+  ) {
+    const assignmentId =
+      file.metadata &&
+      typeof file.metadata === "object" &&
+      !Array.isArray(file.metadata) &&
+      "assignmentId" in file.metadata
+        ? String(file.metadata.assignmentId)
+        : "";
+    const assignment = await this.assertReviewerCanUpload(assignmentId, user);
+    if (
+      assignment.manuscriptId !== file.manuscriptId ||
+      assignment.versionId !== file.versionId
+    ) {
+      throw new NotFoundException("Reviewer assignment not found");
+    }
   }
 
   private s3Client() {

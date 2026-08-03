@@ -1,205 +1,424 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { PERMISSIONS, formatReviewerAssignmentId } from "@jms/shared";
+import type { Prisma } from "@jms/database";
+import { ROLE_KEYS, formatReviewerAssignmentId } from "@jms/shared";
+import { createHash, randomBytes } from "node:crypto";
+import type { RequestUser } from "../../common/current-user.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
-import { RequestUser } from "../../common/current-user.decorator";
-import { AuditService } from "../audit/audit.service";
-import { CommunicationsService } from "../communications/communications.service";
-import { InviteReviewerDto, ReviewerResponseDto } from "./dto";
+import { ManuscriptTransitionService } from "../workflow/manuscript-transition.service";
+import {
+  type RecordedEmail,
+  WorkflowEventsService,
+} from "../workflow/workflow-events.service";
+import type {
+  InviteReviewerDto,
+  InviteReviewersDto,
+  ReplaceReviewerDto,
+  ReviewerResponseDto,
+} from "./dto";
+
+type InvitationInput = Omit<InviteReviewersDto, "reviewerIds"> & {
+  reviewerIds: string[];
+};
 
 @Injectable()
 export class ReviewerAssignmentsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
-    private readonly communications: CommunicationsService,
+    private readonly transitions: ManuscriptTransitionService,
+    private readonly events: WorkflowEventsService,
   ) {}
 
-  async invite(dto: InviteReviewerDto, user: RequestUser) {
-    const [version, reviewer] = await Promise.all([
-      this.prisma.manuscriptVersion.findUniqueOrThrow({
-        where: { id: dto.versionId },
-        include: {
+  invite(dto: InviteReviewerDto, user: RequestUser) {
+    return this.inviteMany(
+      {
+        manuscriptId: dto.manuscriptId,
+        versionId: dto.versionId,
+        reviewRoundId: dto.reviewRoundId,
+        reviewerIds: [dto.reviewerId],
+        invitationResponseDueAt: dto.invitationResponseDueAt,
+        reviewDueAt: dto.reviewDueAt,
+        notes: dto.notes,
+      },
+      user,
+    ).then((assignments) => assignments[0]);
+  }
+
+  async inviteMany(dto: InvitationInput, user: RequestUser) {
+    this.assertHandlingEditor(user);
+    const result = await this.prisma.$transaction(async (tx) => {
+      const context = await this.loadRound(tx, dto, user);
+      const reviewers = await tx.reviewer.findMany({
+        where: {
+          id: { in: [...new Set(dto.reviewerIds)] },
+          active: true,
+          blacklisted: false,
+          deletedAt: null,
+        },
+      });
+      if (reviewers.length !== new Set(dto.reviewerIds).size) {
+        throw new BadRequestException(
+          "One or more selected Reviewers are unavailable",
+        );
+      }
+      this.assertNoAuthorConflicts(context.manuscript, reviewers);
+      const duplicates = await tx.reviewerAssignment.findMany({
+        where: {
+          reviewRoundId: context.id,
+          reviewerId: { in: reviewers.map((reviewer) => reviewer.id) },
+          active: true,
+          status: { notIn: ["DECLINED", "CANCELLED", "COMPLETED"] },
+        },
+        select: { reviewerId: true },
+      });
+      if (duplicates.length) {
+        throw new BadRequestException(
+          "A selected Reviewer already has an active assignment in this round",
+        );
+      }
+
+      const assignments = [];
+      const recordedEmails: RecordedEmail[] = [];
+      for (const reviewer of reviewers) {
+        const assignment = await this.createAssignment(
+          tx,
+          context,
+          reviewer,
+          dto,
+          user,
+        );
+        assignments.push(assignment);
+        recordedEmails.push(
+          ...(await this.events.record(tx, {
+            actor: user,
+            action: "workflow.reviewer_invited",
+            entityType: "ReviewerAssignment",
+            entityId: assignment.id,
+            manuscriptId: context.manuscript.id,
+            versionId: context.versionId,
+            reviewRoundId: context.id,
+            newValues: {
+              assignmentId: assignment.assignmentId,
+              responseDueAt: assignment.invitationResponseDueAt,
+              reviewDueAt: assignment.reviewDueAt,
+            },
+            title: `Reviewer invitation - ${context.manuscript.manuscriptId}`,
+            body: `Please respond by ${assignment.invitationResponseDueAt?.toISOString().slice(0, 10)}.`,
+            recipients: [
+              {
+                userId: reviewer.userId ?? undefined,
+                email: reviewer.email,
+                recipientType: "Reviewer",
+              },
+            ],
+          })),
+        );
+      }
+
+      const invitationCount = await tx.reviewerAssignment.count({
+        where: {
+          reviewRoundId: context.id,
+          active: true,
+          status: { notIn: ["DECLINED", "CANCELLED"] },
+        },
+      });
+      if (
+        context.manuscript.status === "REVIEWER_SELECTION" &&
+        invitationCount >= context.requiredReviewCount
+      ) {
+        const transitioned = await this.transitions.apply(tx, {
+          manuscriptId: context.manuscript.id,
+          action: "SEND_REVIEWER_INVITATIONS",
+          actor: user,
+          reason: `${invitationCount} Reviewer invitations sent for round ${context.roundNumber}.`,
+          metadata: { reviewRoundId: context.id },
+        });
+        recordedEmails.push(...transitioned.recordedEmails);
+      }
+      return { assignments, recordedEmails };
+    });
+    await this.events.dispatch(result.recordedEmails);
+    return result.assignments;
+  }
+
+  async replace(id: string, dto: ReplaceReviewerDto, user: RequestUser) {
+    this.assertHandlingEditor(user);
+    const result = await this.prisma.$transaction(async (tx) => {
+      const previous = await tx.reviewerAssignment.findFirst({
+        where: {
+          id,
+          active: true,
+          handlingEditorId: user.sub,
           manuscript: {
+            journalId: user.journalIds.length
+              ? { in: user.journalIds }
+              : undefined,
+          },
+        },
+        include: {
+          reviewRound: {
             include: {
-              journal: true,
-              authors: {
+              version: true,
+              manuscript: {
                 include: {
-                  author: {
-                    select: { userId: true, email: true },
-                  },
+                  journal: true,
+                  authors: { include: { author: true } },
                 },
               },
             },
           },
         },
-      }),
-      this.prisma.reviewer.findUniqueOrThrow({ where: { id: dto.reviewerId } }),
-    ]);
-    if (version.manuscriptId !== dto.manuscriptId) {
-      throw new BadRequestException("Version does not belong to manuscript");
-    }
-    const canManageAll = user.permissions.includes(
-      PERMISSIONS.manuscriptsReadAll,
-    );
-    const journalAllowed =
-      user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
-      !user.journalIds.length ||
-      user.journalIds.includes(version.manuscript.journalId);
-    if (!journalAllowed) {
-      throw new NotFoundException("Manuscript not found");
-    }
-    const assignedEditor = await this.prisma.editorAssignment.findFirst({
-      where: {
-        manuscriptId: dto.manuscriptId,
-        editorId: user.sub,
-        active: true,
-      },
-      select: { id: true },
-    });
-    if (!canManageAll && !assignedEditor) {
-      throw new NotFoundException("Manuscript not found");
-    }
-    if (reviewer.blacklisted || !reviewer.active)
-      throw new BadRequestException("Reviewer is not available");
-    const reviewerIsAuthor =
-      (Boolean(reviewer.userId) &&
-        reviewer.userId === version.manuscript.createdById) ||
-      version.manuscript.authors.some(
-        ({ author }) =>
-          (Boolean(reviewer.userId) && author.userId === reviewer.userId) ||
-          author.email.toLowerCase() === reviewer.email.toLowerCase(),
+      });
+      if (!previous?.reviewRound) {
+        throw new NotFoundException("Reviewer assignment not found");
+      }
+      if (["COMPLETED", "CANCELLED"].includes(previous.status)) {
+        throw new ConflictException(
+          "This Reviewer assignment cannot be replaced",
+        );
+      }
+      const reason = dto.reason.trim();
+      if (!reason)
+        throw new BadRequestException("A replacement reason is required");
+      const reviewer = await tx.reviewer.findFirst({
+        where: {
+          id: dto.reviewerId,
+          active: true,
+          blacklisted: false,
+          deletedAt: null,
+        },
+      });
+      if (!reviewer) throw new BadRequestException("Reviewer is unavailable");
+      this.assertNoAuthorConflicts(previous.reviewRound.manuscript, [reviewer]);
+      const duplicate = await tx.reviewerAssignment.findFirst({
+        where: {
+          reviewRoundId: previous.reviewRound.id,
+          reviewerId: reviewer.id,
+          active: true,
+        },
+      });
+      if (duplicate) {
+        throw new BadRequestException(
+          "The replacement Reviewer already has an active round assignment",
+        );
+      }
+      await tx.reviewerAssignment.update({
+        where: { id: previous.id },
+        data: {
+          active: false,
+          status: "CANCELLED",
+          cancelledAt: new Date(),
+          declineReason: reason,
+        },
+      });
+      if (previous.invitationResponse === "ACCEPTED") {
+        await tx.reviewer.update({
+          where: { id: previous.reviewerId },
+          data: { currentActiveReviews: { decrement: 1 } },
+        });
+      }
+      const replacement = await this.createAssignment(
+        tx,
+        previous.reviewRound,
+        reviewer,
+        {
+          invitationResponseDueAt: dto.invitationResponseDueAt,
+          reviewDueAt: dto.reviewDueAt,
+          notes: reason,
+        },
+        user,
+        previous.id,
       );
-    if (reviewerIsAuthor) {
-      throw new BadRequestException(
-        "Reviewer cannot review a manuscript they authored",
-      );
-    }
-    const duplicate = await this.prisma.reviewerAssignment.findFirst({
-      where: {
-        versionId: dto.versionId,
-        reviewerId: dto.reviewerId,
-        active: true,
-        status: { notIn: ["DECLINED", "CANCELLED", "COMPLETED"] },
-      },
+      const recordedEmails = await this.events.record(tx, {
+        actor: user,
+        action: "workflow.reviewer_replaced",
+        entityType: "ReviewerAssignment",
+        entityId: replacement.id,
+        manuscriptId: previous.manuscriptId,
+        versionId: previous.versionId,
+        reviewRoundId: previous.reviewRound.id,
+        previousValues: { assignmentId: previous.assignmentId },
+        newValues: { assignmentId: replacement.assignmentId },
+        title: `Reviewer invitation - ${previous.reviewRound.manuscript.manuscriptId}`,
+        body: "You have been invited as a replacement Reviewer.",
+        recipients: [
+          {
+            userId: reviewer.userId ?? undefined,
+            email: reviewer.email,
+            recipientType: "Reviewer",
+          },
+        ],
+      });
+      return { replacement, recordedEmails };
     });
-    if (duplicate)
-      throw new BadRequestException(
-        "Reviewer already has an active assignment for this manuscript version",
-      );
-
-    const sequence =
-      (await this.prisma.reviewerAssignment.count({
-        where: { versionId: dto.versionId },
-      })) + 1;
-    const now = new Date();
-    const assignment = await this.prisma.reviewerAssignment.create({
-      data: {
-        assignmentId: formatReviewerAssignmentId(version.versionId, sequence),
-        manuscriptId: dto.manuscriptId,
-        versionId: dto.versionId,
-        reviewerId: dto.reviewerId,
-        reviewerName: reviewer.name,
-        handlingEditorId: user.sub,
-        invitationSentAt: now,
-        invitationResponseDueAt: new Date(
-          now.getTime() +
-            version.manuscript.journal.defaultInvitationResponseDays *
-              86_400_000,
-        ),
-        reviewDueAt: new Date(
-          now.getTime() +
-            version.manuscript.journal.defaultReviewDays * 86_400_000,
-        ),
-        status: "INVITATION_SENT",
-        notes: dto.notes,
-      },
-    });
-    await this.prisma.manuscript.update({
-      where: { id: dto.manuscriptId },
-      data: { status: "REVIEWERS_INVITED" },
-    });
-    await this.communications.logSystemEmail({
-      manuscriptId: dto.manuscriptId,
-      versionId: dto.versionId,
-      toEmail: reviewer.email,
-      recipientType: "Reviewer",
-      communicationType: "Reviewer Invitation",
-      subject: `Reviewer Invitation - ${version.manuscript.manuscriptId}`,
-      relatedReviewerAssignmentId: assignment.id,
-      notes: `Please respond by ${assignment.invitationResponseDueAt?.toISOString().slice(0, 10)}.`,
-    });
-    await this.audit.log({
-      userId: user.sub,
-      action: "reviewer.invite",
-      entityType: "ReviewerAssignment",
-      entityId: assignment.id,
-      newValues: { assignmentId: assignment.assignmentId },
-    });
-    return assignment;
+    await this.events.dispatch(result.recordedEmails);
+    return result.replacement;
   }
 
   async respond(id: string, dto: ReviewerResponseDto, user: RequestUser) {
-    const existing = await this.prisma.reviewerAssignment.findFirst({
-      where: {
-        id,
-        active: true,
-        reviewer: { userId: user.sub, active: true },
-      },
-    });
-    if (!existing) throw new NotFoundException("Assignment not found");
-    if (!["INVITATION_PENDING", "INVITATION_SENT"].includes(existing.status)) {
-      throw new ConflictException("Invitation has already been answered");
+    if (user.activeRoleKey !== ROLE_KEYS.reviewer) {
+      throw new ForbiddenException("The active Reviewer workspace is required");
     }
-    if (dto.response === "ACCEPTED" && !dto.confidentialityAgreementAccepted) {
-      throw new BadRequestException("Confidentiality terms must be accepted");
-    }
-    if (dto.response === "DECLINED" && !dto.declineReason?.trim()) {
-      throw new BadRequestException("A decline reason is required");
-    }
-    const assignment = await this.prisma.reviewerAssignment.update({
-      where: { id },
-      data: {
-        invitationResponse: dto.response,
-        invitationResponseAt: new Date(),
-        conflictOfInterestDeclaration: dto.conflictOfInterestDeclaration,
-        confidentialityAgreementAccepted:
-          dto.response === "ACCEPTED" && dto.confidentialityAgreementAccepted,
-        notes:
-          dto.response === "DECLINED"
-            ? dto.declineReason?.trim()
-            : existing.notes,
-        status: dto.response === "ACCEPTED" ? "REVIEW_IN_PROGRESS" : "DECLINED",
-      },
+    const result = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.reviewerAssignment.findFirst({
+        where: {
+          id,
+          active: true,
+          reviewer: { userId: user.sub, active: true },
+        },
+        include: {
+          reviewer: true,
+          reviewRound: true,
+          manuscript: {
+            select: {
+              id: true,
+              manuscriptId: true,
+              status: true,
+              handlingEditorId: true,
+            },
+          },
+        },
+      });
+      if (!existing?.reviewRound)
+        throw new NotFoundException("Assignment not found");
+      if (
+        !["INVITATION_PENDING", "INVITATION_SENT"].includes(existing.status)
+      ) {
+        throw new ConflictException("Invitation has already been answered");
+      }
+      if (
+        existing.invitationResponseDueAt &&
+        existing.invitationResponseDueAt < new Date()
+      ) {
+        throw new ConflictException("Invitation response deadline has passed");
+      }
+      if (!dto.conflictOfInterestDeclaration.trim()) {
+        throw new BadRequestException(
+          "A conflict-of-interest declaration is required",
+        );
+      }
+      if (
+        dto.response === "ACCEPTED" &&
+        !dto.confidentialityAgreementAccepted
+      ) {
+        throw new BadRequestException("Confidentiality terms must be accepted");
+      }
+      if (dto.response === "DECLINED" && !dto.declineReason?.trim()) {
+        throw new BadRequestException("A decline reason is required");
+      }
+      const assignment = await tx.reviewerAssignment.update({
+        where: { id },
+        data: {
+          invitationResponse: dto.response,
+          invitationResponseAt: new Date(),
+          conflictOfInterestDeclaration:
+            dto.conflictOfInterestDeclaration.trim(),
+          confidentialityAgreementAccepted:
+            dto.response === "ACCEPTED" && dto.confidentialityAgreementAccepted,
+          declineReason:
+            dto.response === "DECLINED" ? dto.declineReason?.trim() : null,
+          status: dto.response === "ACCEPTED" ? "ACCEPTED" : "DECLINED",
+        },
+      });
+      if (dto.response === "ACCEPTED") {
+        await tx.reviewer.update({
+          where: { id: existing.reviewerId },
+          data: { currentActiveReviews: { increment: 1 } },
+        });
+      }
+      const editor = existing.manuscript.handlingEditorId
+        ? await tx.user.findUnique({
+            where: { id: existing.manuscript.handlingEditorId },
+            select: { id: true, email: true },
+          })
+        : null;
+      const recordedEmails = await this.events.record(tx, {
+        actor: user,
+        action: `workflow.reviewer_${dto.response.toLowerCase()}`,
+        entityType: "ReviewerAssignment",
+        entityId: id,
+        manuscriptId: existing.manuscriptId,
+        versionId: existing.versionId,
+        reviewRoundId: existing.reviewRound.id,
+        newValues: { response: dto.response },
+        title: `Reviewer response - ${existing.manuscript.manuscriptId}`,
+        body:
+          dto.response === "ACCEPTED"
+            ? "A Reviewer accepted the invitation."
+            : `A Reviewer declined: ${dto.declineReason?.trim()}`,
+        recipients: editor
+          ? [
+              {
+                userId: editor.id,
+                email: editor.email,
+                recipientType: "Handling Editor",
+              },
+            ]
+          : [],
+      });
+
+      if (dto.response === "ACCEPTED") {
+        const accepted = await tx.reviewerAssignment.count({
+          where: {
+            reviewRoundId: existing.reviewRound.id,
+            active: true,
+            invitationResponse: "ACCEPTED",
+            confidentialityAgreementAccepted: true,
+          },
+        });
+        if (
+          existing.manuscript.status === "REVIEWERS_INVITED" &&
+          accepted >= existing.reviewRound.requiredReviewCount
+        ) {
+          const transitioned = await this.transitions.apply(tx, {
+            manuscriptId: existing.manuscriptId,
+            action: "START_REVIEW",
+            actor: user,
+            reason: `${accepted} Reviewers accepted round ${existing.reviewRound.roundNumber}.`,
+            metadata: { reviewRoundId: existing.reviewRound.id },
+          });
+          recordedEmails.push(...transitioned.recordedEmails);
+          await tx.reviewerAssignment.updateMany({
+            where: {
+              reviewRoundId: existing.reviewRound.id,
+              active: true,
+              invitationResponse: "ACCEPTED",
+            },
+            data: { status: "REVIEW_IN_PROGRESS" },
+          });
+        } else if (existing.manuscript.status === "UNDER_REVIEW") {
+          await tx.reviewerAssignment.update({
+            where: { id },
+            data: { status: "REVIEW_IN_PROGRESS" },
+          });
+        }
+      }
+      return { assignment, recordedEmails };
     });
-    await this.audit.log({
-      userId: user.sub,
-      action: "reviewer.response",
-      entityType: "ReviewerAssignment",
-      entityId: id,
-      newValues: dto,
-    });
-    return assignment;
+    await this.events.dispatch(result.recordedEmails);
+    return result.assignment;
   }
 
   list(user: RequestUser) {
-    const canSeeAll = user.permissions.includes(PERMISSIONS.manuscriptsReadAll);
+    const where: Prisma.ReviewerAssignmentWhereInput =
+      user.activeRoleKey === ROLE_KEYS.reviewer
+        ? { reviewer: { userId: user.sub } }
+        : user.activeRoleKey === ROLE_KEYS.handlingEditor
+          ? { handlingEditorId: user.sub }
+          : {
+              manuscript: {
+                journalId: user.journalIds.length
+                  ? { in: user.journalIds }
+                  : undefined,
+              },
+            };
     return this.prisma.reviewerAssignment.findMany({
-      where: canSeeAll
-        ? user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
-          !user.journalIds.length
-          ? {}
-          : { manuscript: { journalId: { in: user.journalIds } } }
-        : {
-            OR: [
-              { handlingEditorId: user.sub },
-              { reviewer: { userId: user.sub } },
-            ],
-          },
+      where,
       include: {
         reviewer: { select: { id: true, userId: true, name: true } },
         manuscript: {
@@ -214,8 +433,158 @@ export class ReviewerAssignmentsService {
         version: {
           select: { id: true, versionId: true, versionNumber: true },
         },
+        reviewRound: {
+          select: { id: true, roundNumber: true, status: true },
+        },
       },
       orderBy: { updatedAt: "desc" },
     });
   }
+
+  private async loadRound(
+    tx: Prisma.TransactionClient,
+    dto: Pick<InvitationInput, "manuscriptId" | "versionId" | "reviewRoundId">,
+    user: RequestUser,
+  ) {
+    const round = await tx.reviewRound.findFirst({
+      where: {
+        id: dto.reviewRoundId,
+        manuscriptId: dto.manuscriptId,
+        versionId: dto.versionId,
+        status: { in: ["REVIEWER_SELECTION", "INVITING"] },
+        manuscript: {
+          status: { in: ["REVIEWER_SELECTION", "REVIEWERS_INVITED"] },
+          journalId: user.journalIds.length
+            ? { in: user.journalIds }
+            : undefined,
+          editorAssignments: {
+            some: {
+              editorId: user.sub,
+              assignmentRole: "HANDLING_EDITOR",
+              active: true,
+            },
+          },
+        },
+      },
+      include: {
+        version: true,
+        manuscript: {
+          include: {
+            journal: true,
+            authors: { include: { author: true } },
+          },
+        },
+      },
+      orderBy: { roundNumber: "desc" },
+    });
+    if (!round) throw new NotFoundException("Active review round not found");
+    return round;
+  }
+
+  private async createAssignment(
+    tx: Prisma.TransactionClient,
+    context: {
+      id: string;
+      roundNumber: number;
+      versionId: string;
+      version: { versionId: string };
+      manuscript: {
+        id: string;
+        manuscriptId: string | null;
+        journal: {
+          defaultInvitationResponseDays: number;
+          defaultReviewDays: number;
+        };
+      };
+    },
+    reviewer: { id: string; name: string },
+    dto: {
+      invitationResponseDueAt?: string;
+      reviewDueAt?: string;
+      notes?: string;
+    },
+    user: RequestUser,
+    replacementForId?: string,
+  ) {
+    const sequence =
+      (await tx.reviewerAssignment.count({
+        where: { versionId: context.versionId },
+      })) + 1;
+    const now = new Date();
+    const responseDueAt = dto.invitationResponseDueAt
+      ? new Date(dto.invitationResponseDueAt)
+      : addDays(now, context.manuscript.journal.defaultInvitationResponseDays);
+    const reviewDueAt = dto.reviewDueAt
+      ? new Date(dto.reviewDueAt)
+      : addDays(now, context.manuscript.journal.defaultReviewDays);
+    if (responseDueAt <= now || reviewDueAt <= responseDueAt) {
+      throw new BadRequestException(
+        "Invitation and review deadlines must be chronological and in the future",
+      );
+    }
+    return tx.reviewerAssignment.create({
+      data: {
+        assignmentId: formatReviewerAssignmentId(
+          context.version.versionId,
+          sequence,
+        ),
+        manuscriptId: context.manuscript.id,
+        versionId: context.versionId,
+        reviewRoundId: context.id,
+        reviewerId: reviewer.id,
+        reviewerName: reviewer.name,
+        handlingEditorId: user.sub,
+        invitationSentAt: now,
+        invitationResponseDueAt: responseDueAt,
+        reviewDueAt,
+        status: "INVITATION_SENT",
+        notes: dto.notes?.trim(),
+        replacementForId,
+        invitationTokenHash: createHash("sha256")
+          .update(randomBytes(32))
+          .digest("hex"),
+      },
+    });
+  }
+
+  private assertNoAuthorConflicts(
+    manuscript: {
+      createdById: string | null;
+      authors: Array<{ author: { userId: string | null; email: string } }>;
+    },
+    reviewers: Array<{ userId: string | null; email: string }>,
+  ) {
+    const authorUserIds = new Set(
+      manuscript.authors.flatMap(({ author }) =>
+        author.userId ? [author.userId] : [],
+      ),
+    );
+    if (manuscript.createdById) authorUserIds.add(manuscript.createdById);
+    const authorEmails = new Set(
+      manuscript.authors.map(({ author }) => author.email.toLowerCase()),
+    );
+    if (
+      reviewers.some(
+        (reviewer) =>
+          (Boolean(reviewer.userId) && authorUserIds.has(reviewer.userId!)) ||
+          authorEmails.has(reviewer.email.toLowerCase()),
+      )
+    ) {
+      throw new BadRequestException(
+        "Reviewer cannot review a manuscript they authored",
+      );
+    }
+  }
+
+  private assertHandlingEditor(user: RequestUser) {
+    if (user.activeRoleKey !== ROLE_KEYS.handlingEditor) {
+      throw new ForbiddenException(
+        "The active Handling Editor workspace is required",
+      );
+    }
+  }
+}
+
+function addDays(value: Date, days: number) {
+  return new Date(value.getTime() + days * 86_400_000);
 }

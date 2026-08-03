@@ -3,7 +3,12 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
-import { InviteReviewerDto, ReviewerResponseDto } from "./dto";
+import {
+  InviteReviewerDto,
+  InviteReviewersDto,
+  ReplaceReviewerDto,
+  ReviewerResponseDto,
+} from "./dto";
 import { ReviewerAssignmentsService } from "./reviewer-assignments.service";
 
 @ApiBearerAuth()
@@ -22,6 +27,25 @@ export class ReviewerAssignmentsController {
   @Permissions(PERMISSIONS.reviewersInvite)
   invite(@Body() dto: InviteReviewerDto, @CurrentUser() user: RequestUser) {
     return this.assignments.invite(dto, user);
+  }
+
+  @Post("invite-batch")
+  @Permissions(PERMISSIONS.reviewersInvite)
+  inviteBatch(
+    @Body() dto: InviteReviewersDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.assignments.inviteMany(dto, user);
+  }
+
+  @Patch(":id/replace")
+  @Permissions(PERMISSIONS.reviewersInvite)
+  replace(
+    @Param("id") id: string,
+    @Body() dto: ReplaceReviewerDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.assignments.replace(id, dto, user);
   }
 
   @Patch(":id/respond")

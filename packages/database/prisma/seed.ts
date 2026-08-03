@@ -279,6 +279,7 @@ async function main() {
   });
 
   const managingEditor = users.get("managing.editor@example.org")!;
+  const handlingEditor = users.get("handling.editor@example.org")!;
   const authorUser = users.get("author@example.org")!;
   const reviewerUser = users.get("reviewer@example.org")!;
 
@@ -341,7 +342,7 @@ async function main() {
     },
     update: {
       status: "UNDER_REVIEW",
-      handlingEditorId: managingEditor.id,
+      handlingEditorId: handlingEditor.id,
       createdById: authorUser.id,
     },
     create: {
@@ -354,7 +355,7 @@ async function main() {
       articleTypeId: articleType.id,
       language: "en",
       status: "UNDER_REVIEW",
-      handlingEditorId: managingEditor.id,
+      handlingEditorId: handlingEditor.id,
       createdById: authorUser.id,
       authors: {
         create: [
@@ -399,14 +400,68 @@ async function main() {
 
   await prisma.manuscript.update({
     where: { id: manuscript.id },
-    data: { currentVersionId: version.id, correspondingAuthorId: author.id },
+    data: {
+      currentVersionId: version.id,
+      correspondingAuthorId: author.id,
+      handlingEditorId: handlingEditor.id,
+    },
+  });
+
+  const currentEditorAssignment = await prisma.editorAssignment.findFirst({
+    where: {
+      manuscriptId: manuscript.id,
+      assignmentRole: "HANDLING_EDITOR",
+      active: true,
+    },
+  });
+  if (currentEditorAssignment) {
+    await prisma.editorAssignment.update({
+      where: { id: currentEditorAssignment.id },
+      data: { editorId: handlingEditor.id, assignedById: managingEditor.id },
+    });
+  } else {
+    await prisma.editorAssignment.create({
+      data: {
+        manuscriptId: manuscript.id,
+        editorId: handlingEditor.id,
+        assignmentRole: "HANDLING_EDITOR",
+        assignedById: managingEditor.id,
+        notes: "Development seed Handling Editor assignment",
+      },
+    });
+  }
+
+  const reviewRound = await prisma.reviewRound.upsert({
+    where: {
+      manuscriptId_roundNumber: {
+        manuscriptId: manuscript.id,
+        roundNumber: 1,
+      },
+    },
+    update: {
+      versionId: version.id,
+      status: "UNDER_REVIEW",
+      requiredReviewCount: 1,
+      createdById: handlingEditor.id,
+      startedAt: new Date("2026-07-03T12:00:00Z"),
+    },
+    create: {
+      manuscriptId: manuscript.id,
+      versionId: version.id,
+      roundNumber: 1,
+      status: "UNDER_REVIEW",
+      requiredReviewCount: 1,
+      createdById: handlingEditor.id,
+      startedAt: new Date("2026-07-03T12:00:00Z"),
+    },
   });
 
   await prisma.reviewerAssignment.upsert({
     where: { assignmentId: "26-JEA-0001-001-REV01" },
     update: {
       reviewerId: reviewer.id,
-      handlingEditorId: managingEditor.id,
+      reviewRoundId: reviewRound.id,
+      handlingEditorId: handlingEditor.id,
       status: "OVERDUE",
       active: true,
     },
@@ -414,9 +469,10 @@ async function main() {
       assignmentId: "26-JEA-0001-001-REV01",
       manuscriptId: manuscript.id,
       versionId: version.id,
+      reviewRoundId: reviewRound.id,
       reviewerId: reviewer.id,
       reviewerName: reviewer.name,
-      handlingEditorId: managingEditor.id,
+      handlingEditorId: handlingEditor.id,
       invitationSentAt: new Date("2026-07-02T09:00:00Z"),
       invitationResponseDueAt: new Date("2026-07-09T09:00:00Z"),
       invitationResponse: "ACCEPTED",
