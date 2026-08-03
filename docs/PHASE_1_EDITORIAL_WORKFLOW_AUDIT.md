@@ -25,15 +25,15 @@ Recommended Phase 2 scope is deliberately bounded: make submission files real an
 
 ### Applications and packages
 
-| Classification | Path | Evidence and purpose | State |
-| --- | --- | --- | --- |
-| Root workspace | `package.json`, `package-lock.json` | npm workspaces `apps/*` and `packages/*`; ordered build, test, lint, typecheck, database scripts | EXISTING |
-| API | `apps/api` | NestJS 10 application, controllers/services, Prisma, JWT, BullMQ, S3 signing, Swagger | EXISTING |
-| Web | `apps/web` | Next.js 15 App Router, React 19, workspace pages, auth provider, Playwright/Jest | EXISTING |
-| Shared contracts | `packages/shared` | role keys, permissions, route selection, workflow labels/transitions, validation schemas | EXISTING |
-| Database | `packages/database` | Prisma schema/client export, migrations, seed | EXISTING |
-| Configuration | `packages/config` | validated environment/configuration exports | EXISTING |
-| UI | `packages/ui` | reusable React `Button`, `Field`, and status UI exports | EXISTING |
+| Classification   | Path                                | Evidence and purpose                                                                             | State    |
+| ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------ | -------- |
+| Root workspace   | `package.json`, `package-lock.json` | npm workspaces `apps/*` and `packages/*`; ordered build, test, lint, typecheck, database scripts | EXISTING |
+| API              | `apps/api`                          | NestJS 10 application, controllers/services, Prisma, JWT, BullMQ, S3 signing, Swagger            | EXISTING |
+| Web              | `apps/web`                          | Next.js 15 App Router, React 19, workspace pages, auth provider, Playwright/Jest                 | EXISTING |
+| Shared contracts | `packages/shared`                   | role keys, permissions, route selection, workflow labels/transitions, validation schemas         | EXISTING |
+| Database         | `packages/database`                 | Prisma schema/client export, migrations, seed                                                    | EXISTING |
+| Configuration    | `packages/config`                   | validated environment/configuration exports                                                      | EXISTING |
+| UI               | `packages/ui`                       | reusable React `Button`, `Field`, and status UI exports                                          | EXISTING |
 
 ### Important folders and configuration
 
@@ -78,68 +78,68 @@ Canonical evidence is `packages/database/prisma/schema.prisma`; migration eviden
 
 ### Workflow enums
 
-| Enum | Current values/purpose | Support and gap |
-| --- | --- | --- |
-| `ReviewModel` | `SINGLE_BLIND`, `DOUBLE_BLIND`, `OPEN_REVIEW`; `Journal.reviewModel` defaults to `DOUBLE_BLIND` | EXISTING configuration; PARTIAL enforcement is spread across response redaction and file visibility. |
-| `ManuscriptStatus` | 27 values listed in section 6 | EXISTING broad lifecycle; PARTIAL target mapping and no role/prerequisite-aware state machine. |
-| `AssignmentStatus` | `DRAFT`, `INVITATION_PENDING`, `INVITATION_SENT`, `ACCEPTED`, `DECLINED`, `NO_RESPONSE`, `REVIEW_IN_PROGRESS`, `DUE_SOON`, `OVERDUE`, `SUBMITTED`, `COMPLETED`, `CANCELLED` | EXISTING invitation/review tracking; PARTIAL because service jumps from invitation to `REVIEW_IN_PROGRESS` and report completion to `COMPLETED`. |
-| `InvitationResponse` | `ACCEPTED`, `DECLINED`, `NO_RESPONSE`, `WITHDRAWN` | EXISTING; decline reason remains in generic `notes`. |
-| `DecisionType` | desk reject, reject, major/minor revision, accept, withdrawn, administrative closure | EXISTING; `RESUBMIT_FOR_REVIEW` is MISSING from reviewer recommendations, which are untyped strings. |
-| `CommunicationDirection`, `DeliveryStatus` | incoming/outgoing and `QUEUED`, `SENT`, `FAILED`, `SKIPPED` | EXISTING delivery persistence; retry scheduling has no explicit state. |
-| `FileVisibility`, `FileCategory` | audience visibility plus manuscript/title page/supplement/revision/review/proof/publication categories | EXISTING useful vocabulary; PARTIAL assignment and access lifecycle. |
-| `ProductionStatus` | `NOT_STARTED`, `COPYEDITING`, `PROOFS`, `CORRECTIONS_RECEIVED`, `READY`, `PUBLISHED` | EXISTING data vocabulary; MISSING author proof approval/correction-request states. |
+| Enum                                       | Current values/purpose                                                                                                                                                      | Support and gap                                                                                                                                  |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ReviewModel`                              | `SINGLE_BLIND`, `DOUBLE_BLIND`, `OPEN_REVIEW`; `Journal.reviewModel` defaults to `DOUBLE_BLIND`                                                                             | EXISTING configuration; PARTIAL enforcement is spread across response redaction and file visibility.                                             |
+| `ManuscriptStatus`                         | 27 values listed in section 6                                                                                                                                               | EXISTING broad lifecycle; PARTIAL target mapping and no role/prerequisite-aware state machine.                                                   |
+| `AssignmentStatus`                         | `DRAFT`, `INVITATION_PENDING`, `INVITATION_SENT`, `ACCEPTED`, `DECLINED`, `NO_RESPONSE`, `REVIEW_IN_PROGRESS`, `DUE_SOON`, `OVERDUE`, `SUBMITTED`, `COMPLETED`, `CANCELLED` | EXISTING invitation/review tracking; PARTIAL because service jumps from invitation to `REVIEW_IN_PROGRESS` and report completion to `COMPLETED`. |
+| `InvitationResponse`                       | `ACCEPTED`, `DECLINED`, `NO_RESPONSE`, `WITHDRAWN`                                                                                                                          | EXISTING; decline reason remains in generic `notes`.                                                                                             |
+| `DecisionType`                             | desk reject, reject, major/minor revision, accept, withdrawn, administrative closure                                                                                        | EXISTING; `RESUBMIT_FOR_REVIEW` is MISSING from reviewer recommendations, which are untyped strings.                                             |
+| `CommunicationDirection`, `DeliveryStatus` | incoming/outgoing and `QUEUED`, `SENT`, `FAILED`, `SKIPPED`                                                                                                                 | EXISTING delivery persistence; retry scheduling has no explicit state.                                                                           |
+| `FileVisibility`, `FileCategory`           | audience visibility plus manuscript/title page/supplement/revision/review/proof/publication categories                                                                      | EXISTING useful vocabulary; PARTIAL assignment and access lifecycle.                                                                             |
+| `ProductionStatus`                         | `NOT_STARTED`, `COPYEDITING`, `PROOFS`, `CORRECTIONS_RECEIVED`, `READY`, `PUBLISHED`                                                                                        | EXISTING data vocabulary; MISSING author proof approval/correction-request states.                                                               |
 
 ### Identity, journal, and RBAC models
 
-| Model | Important fields, relationships, constraints/indexes | Workflow support and gap |
-| --- | --- | --- |
-| `Journal` | ISSN/eISSN, publisher, languages, `reviewModel`, default deadlines, ID formats; relations to settings, manuscripts, article types, templates, reminders, volumes; unique `shortName` | EXISTING journal configuration. MISSING DOI prefix, license defaults, publication policies/frequency, preservation configuration. |
-| `JournalSetting` | JSON key/value; unique `(journalId,key)` | PARTIAL flexible configuration without typed lifecycle/DOI policy. |
-| `User` | identity, ORCID, institution, expertise, external researcher IDs, account status; roles/sessions/author/reviewer/assignments; unique/indexed email | EXISTING account/profile base. |
-| `UserSession` | refresh hash, `activeRoleKey`, user agent/IP, revocation/expiry; index `(userId,revokedAt)` | EXISTING active workspace persistence; PARTIAL because permissions are not reduced to that role. |
-| `Role`, `Permission`, `RolePermission` | unique role key/name and permission key; composite RolePermission primary key | EXISTING RBAC catalog. |
-| `UserRole` | user/role, optional `journalId`, active/primary; unique `(userId,roleId,journalId)`; active indexes | EXISTING multi-role/journal assignment. `journalId` has no Prisma relation to `Journal`; active-role journal scope is aggregated from all roles. |
-| `Author` | identity, email, ORCID, institution/country; optional unique user; unique email | EXISTING author identity. PARTIAL affiliation representation: no normalized affiliation entity or multiple affiliations. |
-| `Country` | unique ISO-2 code/name and active flag | EXISTING reference data; PARTIAL because Author DTOs accept free-text country values rather than this catalog. |
-| `SystemSetting` | unique key with JSON value and timestamps | EXISTING generic technical configuration; PARTIAL untyped settings and limited administration workflow. |
+| Model                                  | Important fields, relationships, constraints/indexes                                                                                                                                 | Workflow support and gap                                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Journal`                              | ISSN/eISSN, publisher, languages, `reviewModel`, default deadlines, ID formats; relations to settings, manuscripts, article types, templates, reminders, volumes; unique `shortName` | EXISTING journal configuration. MISSING DOI prefix, license defaults, publication policies/frequency, preservation configuration.                |
+| `JournalSetting`                       | JSON key/value; unique `(journalId,key)`                                                                                                                                             | PARTIAL flexible configuration without typed lifecycle/DOI policy.                                                                               |
+| `User`                                 | identity, ORCID, institution, expertise, external researcher IDs, account status; roles/sessions/author/reviewer/assignments; unique/indexed email                                   | EXISTING account/profile base.                                                                                                                   |
+| `UserSession`                          | refresh hash, `activeRoleKey`, user agent/IP, revocation/expiry; index `(userId,revokedAt)`                                                                                          | EXISTING active workspace persistence; PARTIAL because permissions are not reduced to that role.                                                 |
+| `Role`, `Permission`, `RolePermission` | unique role key/name and permission key; composite RolePermission primary key                                                                                                        | EXISTING RBAC catalog.                                                                                                                           |
+| `UserRole`                             | user/role, optional `journalId`, active/primary; unique `(userId,roleId,journalId)`; active indexes                                                                                  | EXISTING multi-role/journal assignment. `journalId` has no Prisma relation to `Journal`; active-role journal scope is aggregated from all roles. |
+| `Author`                               | identity, email, ORCID, institution/country; optional unique user; unique email                                                                                                      | EXISTING author identity. PARTIAL affiliation representation: no normalized affiliation entity or multiple affiliations.                         |
+| `Country`                              | unique ISO-2 code/name and active flag                                                                                                                                               | EXISTING reference data; PARTIAL because Author DTOs accept free-text country values rather than this catalog.                                   |
+| `SystemSetting`                        | unique key with JSON value and timestamps                                                                                                                                            | EXISTING generic technical configuration; PARTIAL untyped settings and limited administration workflow.                                          |
 
 ### Manuscript and editorial models
 
-| Model | Important fields, relationships, constraints/indexes | Workflow support and gap |
-| --- | --- | --- |
-| `ArticleType`, `Keyword`, `JelCode` | journal article types and normalized keyword/JEL catalogs; unique journal/name, keyword value, and JEL code | EXISTING metadata catalogs. |
-| `ManuscriptKeyword`, `ManuscriptJelCode` | composite primary keys joining manuscript to normalized metadata | EXISTING many-to-many persistence and duplicate prevention. |
-| `Manuscript` | journal/type, IDs, title/abstract/language, current version/status, handling/section editor scalar IDs, latest decision, DOI/volume/issue/pages/date, notes; relations to all workflow records; unique `(journalId,manuscriptId)`; indexes journal/status, title, submission date | EXISTING aggregate root. PARTIAL: ethics/funding/conflicts/declarations are serialized in `notes`; editor IDs are not relations; DOI/publication fields duplicate production/publication fields; no received/revised/accepted date fields. |
-| `ManuscriptAuthor` | author order/role, affiliation, corresponding flag/contribution; unique manuscript-author and manuscript-order; corresponding index | EXISTING ordered authorship. PARTIAL multiple affiliations and submission-specific ORCID/contact snapshots. |
-| `ManuscriptVersion` | unique `versionId`, version number, title/abstract/status snapshots, `submittedAt`, lock, JSON metadata; relations to files, assignments, reports, decisions, communications, revisions/history; unique manuscript/version number | EXISTING version container and v1 lock. PARTIAL because `submittedAt` is required even for drafts and no service creates v2+ or ties versions to rounds. |
-| `ManuscriptFile` | version, category, visibility, object metadata/checksum/path, active/deleted; index `(manuscriptId,versionId,category)` | EXISTING access vocabulary/storage pointer. PARTIAL: no upload state, sanitization/scan/approval state, immutable version-of-record marker, or public access policy. |
-| `EditorialBoardMember` | role, expertise/JEL, capacity/workload; index `(active,role)` | EXISTING data model. DISCONNECTED from assignment API and public editorial-board page. |
-| `EditorAssignment` | manuscript/editor/role/assigner/start/end/active; manuscript and editor active indexes | EXISTING assignment record. DISCONNECTED: no create/replace/end controller/service; no uniqueness preventing multiple active assignments for the same role. |
-| `ManuscriptStatusHistory` | previous/new status, actor, reason/internal note, version/decision scalar; manuscript/time index | EXISTING trace model. PARTIAL: not every status writer creates it, and decision relation is not declared. |
+| Model                                    | Important fields, relationships, constraints/indexes                                                                                                                                                                                                                              | Workflow support and gap                                                                                                                                                                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ArticleType`, `Keyword`, `JelCode`      | journal article types and normalized keyword/JEL catalogs; unique journal/name, keyword value, and JEL code                                                                                                                                                                       | EXISTING metadata catalogs.                                                                                                                                                                                                                |
+| `ManuscriptKeyword`, `ManuscriptJelCode` | composite primary keys joining manuscript to normalized metadata                                                                                                                                                                                                                  | EXISTING many-to-many persistence and duplicate prevention.                                                                                                                                                                                |
+| `Manuscript`                             | journal/type, IDs, title/abstract/language, current version/status, handling/section editor scalar IDs, latest decision, DOI/volume/issue/pages/date, notes; relations to all workflow records; unique `(journalId,manuscriptId)`; indexes journal/status, title, submission date | EXISTING aggregate root. PARTIAL: ethics/funding/conflicts/declarations are serialized in `notes`; editor IDs are not relations; DOI/publication fields duplicate production/publication fields; no received/revised/accepted date fields. |
+| `ManuscriptAuthor`                       | author order/role, affiliation, corresponding flag/contribution; unique manuscript-author and manuscript-order; corresponding index                                                                                                                                               | EXISTING ordered authorship. PARTIAL multiple affiliations and submission-specific ORCID/contact snapshots.                                                                                                                                |
+| `ManuscriptVersion`                      | unique `versionId`, version number, title/abstract/status snapshots, `submittedAt`, lock, JSON metadata; relations to files, assignments, reports, decisions, communications, revisions/history; unique manuscript/version number                                                 | EXISTING version container and v1 lock. PARTIAL because `submittedAt` is required even for drafts and no service creates v2+ or ties versions to rounds.                                                                                   |
+| `ManuscriptFile`                         | version, category, visibility, object metadata/checksum/path, active/deleted; index `(manuscriptId,versionId,category)`                                                                                                                                                           | EXISTING access vocabulary/storage pointer. PARTIAL: no upload state, sanitization/scan/approval state, immutable version-of-record marker, or public access policy.                                                                       |
+| `EditorialBoardMember`                   | role, expertise/JEL, capacity/workload; index `(active,role)`                                                                                                                                                                                                                     | EXISTING data model. DISCONNECTED from assignment API and public editorial-board page.                                                                                                                                                     |
+| `EditorAssignment`                       | manuscript/editor/role/assigner/start/end/active; manuscript and editor active indexes                                                                                                                                                                                            | EXISTING assignment record. DISCONNECTED: no create/replace/end controller/service; no uniqueness preventing multiple active assignments for the same role.                                                                                |
+| `ManuscriptStatusHistory`                | previous/new status, actor, reason/internal note, version/decision scalar; manuscript/time index                                                                                                                                                                                  | EXISTING trace model. PARTIAL: not every status writer creates it, and decision relation is not declared.                                                                                                                                  |
 
 ### Review, decision, and communications models
 
-| Model | Important fields, relationships, constraints/indexes | Workflow support and gap |
-| --- | --- | --- |
-| `Reviewer`, `ReviewerJelCode` | identity, ORCID/external IDs, expertise/JEL, workload/performance/conflict/blacklist; active indexes | EXISTING reviewer directory. PARTIAL automated conflicts and workload counters. |
-| `ReviewerAssignment` | manuscript/version/reviewer, reviewer-name snapshot, Handling Editor scalar ID, deadlines/response/status/confidentiality; unique assignment ID; indexes version/status and reviewer/active | EXISTING assignment per version. MISSING `reviewRoundId`, assignment round number, and constraints against duplicate reviewer in a round. |
-| `ReviewForm`, `ReviewFormQuestion`, `ReviewAnswer` | versioned forms and ordered questions/answers; relevant unique constraints | EXISTING structured review schema. DISCONNECTED from the current report DTO, which accepts arbitrary question IDs and does not bind a form. |
-| `ReviewReport` | assignment/version, string recommendation, separate confidential/editor and author comments, draft/submission/lock/reopen; assignment index | EXISTING draft/lock fields. PARTIAL: no round, typed recommendation, annotated-file relation, unique final report per assignment, or audit fields for submit/reopen. |
-| `RevisionRequest` | manuscript/version, type/dates/status and four file ID strings | EXISTING revision request scaffold. DISCONNECTED: file IDs are not relations and there is no submission service/UI. |
-| `EditorialDecision` | manuscript/version/type/editor/date/letter, optional Handling Editor recommendation, included comments, immutable JSON snapshot; manuscript/date index | EXISTING decision record. PARTIAL: no review round, no separate recommendation/approval workflow, and no uniqueness or supersession policy. |
-| `CommunicationLog` | recipient/type/status, manuscript/version and related assignment/decision/revision, SMTP ID; indexes manuscript/date and type/status | EXISTING trace. PARTIAL because some events bypass `CommunicationsService` and there is no payload/template snapshot. |
-| `EmailTemplate`, `EmailQueue` | versioned journal templates; idempotent queued messages, attempts/failure/sent; status/schedule index | EXISTING delivery support. PARTIAL retry state and idempotency key granularity. |
-| `Notification` | user/journal/category/body/entity/read timestamp; user/read and category/time indexes | DISCONNECTED: no NestJS notification service/controller or frontend consumption. |
-| `ReminderRule`, `ReminderExecution` | journal/category offsets; execution keys and review assignment relation | EXISTING reviewer reminder scheduling. PARTIAL revision reminder relation is a scalar only; no audit/notification integration. |
-| `AuditLog` | user/action/entity/old/new/IP/user agent/request ID/time; entity and time indexes | EXISTING generic audit record. PARTIAL: no active role, manuscript, session, journal, metadata, correlation relation, or tamper-evidence. |
+| Model                                              | Important fields, relationships, constraints/indexes                                                                                                                                        | Workflow support and gap                                                                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Reviewer`, `ReviewerJelCode`                      | identity, ORCID/external IDs, expertise/JEL, workload/performance/conflict/blacklist; active indexes                                                                                        | EXISTING reviewer directory. PARTIAL automated conflicts and workload counters.                                                                                      |
+| `ReviewerAssignment`                               | manuscript/version/reviewer, reviewer-name snapshot, Handling Editor scalar ID, deadlines/response/status/confidentiality; unique assignment ID; indexes version/status and reviewer/active | EXISTING assignment per version. MISSING `reviewRoundId`, assignment round number, and constraints against duplicate reviewer in a round.                            |
+| `ReviewForm`, `ReviewFormQuestion`, `ReviewAnswer` | versioned forms and ordered questions/answers; relevant unique constraints                                                                                                                  | EXISTING structured review schema. DISCONNECTED from the current report DTO, which accepts arbitrary question IDs and does not bind a form.                          |
+| `ReviewReport`                                     | assignment/version, string recommendation, separate confidential/editor and author comments, draft/submission/lock/reopen; assignment index                                                 | EXISTING draft/lock fields. PARTIAL: no round, typed recommendation, annotated-file relation, unique final report per assignment, or audit fields for submit/reopen. |
+| `RevisionRequest`                                  | manuscript/version, type/dates/status and four file ID strings                                                                                                                              | EXISTING revision request scaffold. DISCONNECTED: file IDs are not relations and there is no submission service/UI.                                                  |
+| `EditorialDecision`                                | manuscript/version/type/editor/date/letter, optional Handling Editor recommendation, included comments, immutable JSON snapshot; manuscript/date index                                      | EXISTING decision record. PARTIAL: no review round, no separate recommendation/approval workflow, and no uniqueness or supersession policy.                          |
+| `CommunicationLog`                                 | recipient/type/status, manuscript/version and related assignment/decision/revision, SMTP ID; indexes manuscript/date and type/status                                                        | EXISTING trace. PARTIAL because some events bypass `CommunicationsService` and there is no payload/template snapshot.                                                |
+| `EmailTemplate`, `EmailQueue`                      | versioned journal templates; idempotent queued messages, attempts/failure/sent; status/schedule index                                                                                       | EXISTING delivery support. PARTIAL retry state and idempotency key granularity.                                                                                      |
+| `Notification`                                     | user/journal/category/body/entity/read timestamp; user/read and category/time indexes                                                                                                       | DISCONNECTED: no NestJS notification service/controller or frontend consumption.                                                                                     |
+| `ReminderRule`, `ReminderExecution`                | journal/category offsets; execution keys and review assignment relation                                                                                                                     | EXISTING reviewer reminder scheduling. PARTIAL revision reminder relation is a scalar only; no audit/notification integration.                                       |
+| `AuditLog`                                         | user/action/entity/old/new/IP/user agent/request ID/time; entity and time indexes                                                                                                           | EXISTING generic audit record. PARTIAL: no active role, manuscript, session, journal, metadata, correlation relation, or tamper-evidence.                            |
 
 ### Production and publication models
 
-| Model | Important fields, relationships, constraints/indexes | Workflow support and gap |
-| --- | --- | --- |
-| `ProductionRecord` | one-to-one manuscript; status, copyeditor, proof/correction dates, DOI, volume/issue scalar IDs, pages | PARTIAL persistence only. No relations for volume/issue, proof cycles, files, approval, license, or audit. |
-| `Volume`, `Issue` | journal/year/number and issue publication date; unique journal-volume-year and volume-issue | EXISTING schema scaffolding. DISCONNECTED from APIs and public pages. |
-| `PublishedArticle` | one-to-one manuscript, optional issue, DOI/title/pages/date/public URL; DOI index | DISCONNECTED minimal publication pointer. DOI is indexed but not unique; no article body, final PDF, metadata snapshot, version, license, references, or lifecycle. |
+| Model              | Important fields, relationships, constraints/indexes                                                   | Workflow support and gap                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ProductionRecord` | one-to-one manuscript; status, copyeditor, proof/correction dates, DOI, volume/issue scalar IDs, pages | PARTIAL persistence only. No relations for volume/issue, proof cycles, files, approval, license, or audit.                                                          |
+| `Volume`, `Issue`  | journal/year/number and issue publication date; unique journal-volume-year and volume-issue            | EXISTING schema scaffolding. DISCONNECTED from APIs and public pages.                                                                                               |
+| `PublishedArticle` | one-to-one manuscript, optional issue, DOI/title/pages/date/public URL; DOI index                      | DISCONNECTED minimal publication pointer. DOI is indexed but not unique; no article body, final PDF, metadata snapshot, version, license, references, or lifecycle. |
 
 ## 5. Current Roles and Permissions
 
@@ -147,16 +147,16 @@ Canonical evidence is `packages/database/prisma/schema.prisma`; migration eviden
 
 `ROLE_KEYS` and `ROLE_DEFINITIONS` in `packages/shared/src/permissions.ts` define all eight required roles:
 
-| Role | Current route | Seed evidence | State |
-| --- | --- | --- | --- |
-| `SYSTEM_ADMINISTRATOR` | `/admin/dashboard` | `packages/database/prisma/seed.ts` | EXISTING |
-| `EDITOR_IN_CHIEF` | `/editor/dashboard` | same | EXISTING |
-| `MANAGING_EDITOR` | `/editor/dashboard` | same | EXISTING |
-| `HANDLING_EDITOR` | `/handling-editor/dashboard` | same | EXISTING |
-| `REVIEWER` | `/reviewer/dashboard` | same | EXISTING |
-| `AUTHOR` | `/author/dashboard` | same | EXISTING |
-| `PRODUCTION_EDITOR` | `/production/dashboard` | same | EXISTING |
-| `READ_ONLY_AUDITOR` | `/audit/dashboard` | same | EXISTING |
+| Role                   | Current route                | Seed evidence                      | State    |
+| ---------------------- | ---------------------------- | ---------------------------------- | -------- |
+| `SYSTEM_ADMINISTRATOR` | `/admin/dashboard`           | `packages/database/prisma/seed.ts` | EXISTING |
+| `EDITOR_IN_CHIEF`      | `/editor/dashboard`          | same                               | EXISTING |
+| `MANAGING_EDITOR`      | `/editor/dashboard`          | same                               | EXISTING |
+| `HANDLING_EDITOR`      | `/handling-editor/dashboard` | same                               | EXISTING |
+| `REVIEWER`             | `/reviewer/dashboard`        | same                               | EXISTING |
+| `AUTHOR`               | `/author/dashboard`          | same                               | EXISTING |
+| `PRODUCTION_EDITOR`    | `/production/dashboard`      | same                               | EXISTING |
+| `READ_ONLY_AUDITOR`    | `/audit/dashboard`           | same                               | EXISTING |
 
 The seed upserts role definitions, permission keys, `ROLE_PERMISSION_MATRIX`, one demo user for each role, a multi-role Author/Reviewer, a journal, article types, JEL codes, templates, reminder rules, and a sample under-review manuscript.
 
@@ -189,43 +189,43 @@ The exact Prisma enum in `packages/database/prisma/schema.prisma` is:
 
 ### Target comparison
 
-| Target status | Current mapping | Assessment |
-| --- | --- | --- |
-| `DRAFT` | `DRAFT` | EXISTING |
-| `SUBMITTED` | `SUBMITTED` | EXISTING |
-| `INITIAL_SCREENING` | `ADMINISTRATIVE_CHECK` and/or `UNDER_INITIAL_EDITORIAL_REVIEW` | REQUIRES MAPPING; two ambiguous current states |
-| `RETURNED_FOR_CORRECTION` | `RETURNED_FOR_TECHNICAL_CORRECTIONS` | REQUIRES MAPPING |
-| `DESK_REJECTED` | `DESK_REJECTED` | EXISTING |
-| `AWAITING_HANDLING_EDITOR` | `AWAITING_EDITOR_ASSIGNMENT` | REQUIRES MAPPING |
-| `HANDLING_EDITOR_ASSIGNED` | `EDITOR_ASSIGNED` | REQUIRES MAPPING; current name does not identify assignment role |
-| `REVIEWER_SELECTION` | `REVIEWER_SELECTION` | EXISTING |
-| `REVIEWERS_INVITED` | `REVIEWERS_INVITED` | EXISTING |
-| `UNDER_REVIEW` | `UNDER_REVIEW` | EXISTING |
-| `REVIEWS_COMPLETED` | `REVIEWS_COMPLETED` | EXISTING |
-| `HANDLING_EDITOR_RECOMMENDATION_PENDING` | no enum value | MISSING |
-| `EDITORIAL_DECISION_PENDING` | `AWAITING_EDITORIAL_DECISION` | REQUIRES MAPPING |
-| `MINOR_REVISION` | `MINOR_REVISION_REQUESTED` | REQUIRES MAPPING |
-| `MAJOR_REVISION` | `MAJOR_REVISION_REQUESTED` | REQUIRES MAPPING |
-| `REVISION_SUBMITTED` | `REVISION_SUBMITTED` | EXISTING enum; PARTIAL workflow |
-| `RE_REVIEW` | `REVISION_UNDER_REVIEW` | REQUIRES MAPPING |
-| `ACCEPTED` | `ACCEPTED` | EXISTING |
-| `REJECTED` | `REJECTED` | EXISTING |
-| `IN_PRODUCTION` | `IN_COPYEDITING` | PARTIAL; target is broader |
-| `PROOF_SENT_TO_AUTHOR` | `PROOFS_SENT` | REQUIRES MAPPING |
-| `PROOF_CORRECTIONS_REQUESTED` | no equivalent; `PROOF_CORRECTIONS_RECEIVED` means a later event | MISSING |
-| `PROOF_APPROVED` | no enum value | MISSING |
-| `READY_FOR_PUBLICATION` | `READY_FOR_PUBLICATION` | EXISTING |
-| `PUBLISHED` | `PUBLISHED` | EXISTING |
-| `WITHDRAWN` | `WITHDRAWN` | EXISTING |
+| Target status                            | Current mapping                                                 | Assessment                                                       |
+| ---------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `DRAFT`                                  | `DRAFT`                                                         | EXISTING                                                         |
+| `SUBMITTED`                              | `SUBMITTED`                                                     | EXISTING                                                         |
+| `INITIAL_SCREENING`                      | `ADMINISTRATIVE_CHECK` and/or `UNDER_INITIAL_EDITORIAL_REVIEW`  | REQUIRES MAPPING; two ambiguous current states                   |
+| `RETURNED_FOR_CORRECTION`                | `RETURNED_FOR_TECHNICAL_CORRECTIONS`                            | REQUIRES MAPPING                                                 |
+| `DESK_REJECTED`                          | `DESK_REJECTED`                                                 | EXISTING                                                         |
+| `AWAITING_HANDLING_EDITOR`               | `AWAITING_EDITOR_ASSIGNMENT`                                    | REQUIRES MAPPING                                                 |
+| `HANDLING_EDITOR_ASSIGNED`               | `EDITOR_ASSIGNED`                                               | REQUIRES MAPPING; current name does not identify assignment role |
+| `REVIEWER_SELECTION`                     | `REVIEWER_SELECTION`                                            | EXISTING                                                         |
+| `REVIEWERS_INVITED`                      | `REVIEWERS_INVITED`                                             | EXISTING                                                         |
+| `UNDER_REVIEW`                           | `UNDER_REVIEW`                                                  | EXISTING                                                         |
+| `REVIEWS_COMPLETED`                      | `REVIEWS_COMPLETED`                                             | EXISTING                                                         |
+| `HANDLING_EDITOR_RECOMMENDATION_PENDING` | no enum value                                                   | MISSING                                                          |
+| `EDITORIAL_DECISION_PENDING`             | `AWAITING_EDITORIAL_DECISION`                                   | REQUIRES MAPPING                                                 |
+| `MINOR_REVISION`                         | `MINOR_REVISION_REQUESTED`                                      | REQUIRES MAPPING                                                 |
+| `MAJOR_REVISION`                         | `MAJOR_REVISION_REQUESTED`                                      | REQUIRES MAPPING                                                 |
+| `REVISION_SUBMITTED`                     | `REVISION_SUBMITTED`                                            | EXISTING enum; PARTIAL workflow                                  |
+| `RE_REVIEW`                              | `REVISION_UNDER_REVIEW`                                         | REQUIRES MAPPING                                                 |
+| `ACCEPTED`                               | `ACCEPTED`                                                      | EXISTING                                                         |
+| `REJECTED`                               | `REJECTED`                                                      | EXISTING                                                         |
+| `IN_PRODUCTION`                          | `IN_COPYEDITING`                                                | PARTIAL; target is broader                                       |
+| `PROOF_SENT_TO_AUTHOR`                   | `PROOFS_SENT`                                                   | REQUIRES MAPPING                                                 |
+| `PROOF_CORRECTIONS_REQUESTED`            | no equivalent; `PROOF_CORRECTIONS_RECEIVED` means a later event | MISSING                                                          |
+| `PROOF_APPROVED`                         | no enum value                                                   | MISSING                                                          |
+| `READY_FOR_PUBLICATION`                  | `READY_FOR_PUBLICATION`                                         | EXISTING                                                         |
+| `PUBLISHED`                              | `PUBLISHED`                                                     | EXISTING                                                         |
+| `WITHDRAWN`                              | `WITHDRAWN`                                                     | EXISTING                                                         |
 
 Current values with no one-to-one target state:
 
-| Current status | Target treatment | Assessment |
-| --- | --- | --- |
-| `ADMINISTRATIVE_CHECK` | map to `INITIAL_SCREENING` after deciding whether to retire `UNDER_INITIAL_EDITORIAL_REVIEW` | REQUIRES MAPPING |
-| `UNDER_INITIAL_EDITORIAL_REVIEW` | map to `INITIAL_SCREENING` or a documented pre-review editorial substate | REQUIRES MAPPING / ambiguous |
-| `REVIEWS_PARTIALLY_RECEIVED` | keep as round-derived progress, not necessarily a manuscript state | PARTIAL / target has no explicit equivalent |
-| `ARCHIVED` | represent retention/closure separately from the terminal semantic status | PARTIAL / target has no explicit equivalent |
+| Current status                   | Target treatment                                                                             | Assessment                                  |
+| -------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `ADMINISTRATIVE_CHECK`           | map to `INITIAL_SCREENING` after deciding whether to retire `UNDER_INITIAL_EDITORIAL_REVIEW` | REQUIRES MAPPING                            |
+| `UNDER_INITIAL_EDITORIAL_REVIEW` | map to `INITIAL_SCREENING` or a documented pre-review editorial substate                     | REQUIRES MAPPING / ambiguous                |
+| `REVIEWS_PARTIALLY_RECEIVED`     | keep as round-derived progress, not necessarily a manuscript state                           | PARTIAL / target has no explicit equivalent |
+| `ARCHIVED`                       | represent retention/closure separately from the terminal semantic status                     | PARTIAL / target has no explicit equivalent |
 
 ### Transition safety
 
@@ -241,58 +241,58 @@ Current values with no one-to-one target state:
 
 All routes below are under the global `/api` prefix from `apps/api/src/main.ts`.
 
-| Area/module | Controllers, endpoints, methods, dependencies | Authorization/integration | Gaps |
-| --- | --- | --- | --- |
-| Auth: `apps/api/src/modules/auth` | `AuthController`; register, login, refresh, logout, `me`, workspace switch, logout-all, forgot/reset password; `AuthService` + Prisma/JWT/Audit | Public auth routes; protected session/workspace routes; switch validates assigned active role; refresh/account checks | PARTIAL permission union; forgot-password only logs and sends no token/email; reset uses access JWT secret; no admin session UI |
-| Users: `apps/api/src/modules/users` | `GET /users`; `UsersService.list` | `users.view`; selected safe fields | PARTIAL read-only: no create/update/deactivate/role-assignment endpoints despite permissions |
-| Roles: `apps/api/src/modules/roles` | `GET /roles`; `RolesService.list` | `roles.view` | PARTIAL read-only: no role/permission mutation |
-| Journals: `apps/api/src/modules/journals` | `GET /journals`, `GET /journals/:id/settings`; direct Prisma | any-of journal view/manage/settings; settings requires manage | PARTIAL no journal CRUD, policy, DOI, publication-frequency APIs |
-| Manuscripts: `apps/api/src/modules/manuscripts` | create/list/get/update draft, final submit, status patch; `ManuscriptsService` | permissions plus ownership/assignment/journal/production scope; Audit and Communications modules imported | PARTIAL file metadata only; no revision/withdraw endpoint; duplicate legacy `submit` service method is DISCONNECTED; generic status patch is overbroad |
-| Files: `apps/api/src/modules/operations/files.controller.ts` | list manuscript files; get five-minute S3 signed URL | manuscript resource check + active-role visibility list | PARTIAL no upload endpoint; reviewer acceptance not required; no scan/sanitize/anonymous approval; production users cannot see author files for copyediting |
-| Screening: `apps/api/src/modules/operations/screening.controller.ts` | get screening pseudo-history; save checklist/decision | `manuscripts.screen` and journal scope | PARTIAL stores checklist inside `AuditLog`, directly updates status, omits `ManuscriptStatusHistory`, communications, notification, formal screening model, and transition validation |
-| Editorial assignments | `EditorAssignment` model only; no module/controller/service | no callable assignment operation | DISCONNECTED; seed creates sample assignment but editors cannot assign/replace/end a Handling Editor |
-| Reviewers: `apps/api/src/modules/reviewers` | `GET /reviewers`; query name/email/institution/expertise/keywords/country; workload ordering | reviewer manage/invite | PARTIAL returns full profiles; `jelCode` DTO field is unused; no manuscript-specific conflict matching or CRUD |
-| Reviewer assignments: `apps/api/src/modules/reviewer-assignments` | list, invite, respond; `ReviewerAssignmentsService` + Audit + Communications | invitation checks journal/assignment scope, self-authorship conflict, duplicate active version assignment; respond restricted to reviewer owner | PARTIAL no round, minimum reviewer count, replacement/cancel endpoint, formal conflict model, status history, notification, or accepted-access grant |
-| Review schedule: `apps/api/src/modules/review-schedule` | `GET /review-schedule`; `ReviewScheduleService.list` and calculated schedule status | journal and Handling Editor scope | EXISTING operational read view; PARTIAL no invitation/replacement actions in UI |
-| Review reports: `apps/api/src/modules/operations/review-reports.controller.ts` | save draft/final; reopen | assignment owner/status check; editors with `reviews.reopen` scoped by journal | PARTIAL free-string recommendation, no form binding/required-question validation, no attachment API, no audit/communication/notification/status aggregation, no round |
-| Decisions: `apps/api/src/modules/decisions` | list/create; `DecisionsService` + Audit + Communications | decision approval and journal/assignment checks | PARTIAL no separate recommendation; allowed source statuses only; direct status update; no active-role isolation; author comments redaction bug; revision `versionNumber` hard-coded to 1 |
-| Communications: `apps/api/src/modules/communications` | list/by manuscript/manual send; `CommunicationsService`, `EmailProcessor` | resource-scoped reads and sends; BullMQ retry with DB statuses | PARTIAL no inbound messages/templates rendering/notifications/audit; repeated event idempotency key omits event/round/attempt identity |
-| Notifications | Prisma `Notification` only | none | DISCONNECTED: no module, service, endpoints, unread count, or frontend |
-| Reminders: `apps/api/src/modules/reminders` | admin-triggered run-due; service/processor | settings manage; reviewer deadlines | PARTIAL only review reminders, no audit/in-app notification/revision/proof reminders or scheduler bootstrap evidence |
-| Dashboard: `apps/api/src/modules/dashboard` | `/dashboard/{me,admin,editorial,handling-editor,reviewer,author,production,audit}`; `DashboardService` | dedicated dashboard permissions and resource filters | EXISTING real Prisma metrics/records; not mock data |
-| Production: `apps/api/src/modules/operations/production.controller.ts` | list and upsert production record | production manage, journal + accepted/production-stage scope | PARTIAL no manuscript transition, proof file/author response, volume/issue relations, publication record, notification, communication, or audit |
-| Publication | Prisma models only | no route | MISSING Nest module/controller/service and unauthenticated read API |
-| Audit: `apps/api/src/modules/audit` | `GET /audit-logs`; `AuditService.log` | `audit.view` | PARTIAL global unfiltered listing; incomplete context fields; many workflow paths write directly or omit audit |
+| Area/module                                                                    | Controllers, endpoints, methods, dependencies                                                                                                   | Authorization/integration                                                                                                                       | Gaps                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth: `apps/api/src/modules/auth`                                              | `AuthController`; register, login, refresh, logout, `me`, workspace switch, logout-all, forgot/reset password; `AuthService` + Prisma/JWT/Audit | Public auth routes; protected session/workspace routes; switch validates assigned active role; refresh/account checks                           | PARTIAL permission union; forgot-password only logs and sends no token/email; reset uses access JWT secret; no admin session UI                                                           |
+| Users: `apps/api/src/modules/users`                                            | `GET /users`; `UsersService.list`                                                                                                               | `users.view`; selected safe fields                                                                                                              | PARTIAL read-only: no create/update/deactivate/role-assignment endpoints despite permissions                                                                                              |
+| Roles: `apps/api/src/modules/roles`                                            | `GET /roles`; `RolesService.list`                                                                                                               | `roles.view`                                                                                                                                    | PARTIAL read-only: no role/permission mutation                                                                                                                                            |
+| Journals: `apps/api/src/modules/journals`                                      | `GET /journals`, `GET /journals/:id/settings`; direct Prisma                                                                                    | any-of journal view/manage/settings; settings requires manage                                                                                   | PARTIAL no journal CRUD, policy, DOI, publication-frequency APIs                                                                                                                          |
+| Manuscripts: `apps/api/src/modules/manuscripts`                                | create/list/get/update draft, final submit, status patch; `ManuscriptsService`                                                                  | permissions plus ownership/assignment/journal/production scope; Audit and Communications modules imported                                       | PARTIAL file metadata only; no revision/withdraw endpoint; duplicate legacy `submit` service method is DISCONNECTED; generic status patch is overbroad                                    |
+| Files: `apps/api/src/modules/operations/files.controller.ts`                   | list manuscript files; get five-minute S3 signed URL                                                                                            | manuscript resource check + active-role visibility list                                                                                         | PARTIAL no upload endpoint; reviewer acceptance not required; no scan/sanitize/anonymous approval; production users cannot see author files for copyediting                               |
+| Screening: `apps/api/src/modules/operations/screening.controller.ts`           | get screening pseudo-history; save checklist/decision                                                                                           | `manuscripts.screen` and journal scope                                                                                                          | PARTIAL stores checklist inside `AuditLog`, directly updates status, omits `ManuscriptStatusHistory`, communications, notification, formal screening model, and transition validation     |
+| Editorial assignments                                                          | `EditorAssignment` model only; no module/controller/service                                                                                     | no callable assignment operation                                                                                                                | DISCONNECTED; seed creates sample assignment but editors cannot assign/replace/end a Handling Editor                                                                                      |
+| Reviewers: `apps/api/src/modules/reviewers`                                    | `GET /reviewers`; query name/email/institution/expertise/keywords/country; workload ordering                                                    | reviewer manage/invite                                                                                                                          | PARTIAL returns full profiles; `jelCode` DTO field is unused; no manuscript-specific conflict matching or CRUD                                                                            |
+| Reviewer assignments: `apps/api/src/modules/reviewer-assignments`              | list, invite, respond; `ReviewerAssignmentsService` + Audit + Communications                                                                    | invitation checks journal/assignment scope, self-authorship conflict, duplicate active version assignment; respond restricted to reviewer owner | PARTIAL no round, minimum reviewer count, replacement/cancel endpoint, formal conflict model, status history, notification, or accepted-access grant                                      |
+| Review schedule: `apps/api/src/modules/review-schedule`                        | `GET /review-schedule`; `ReviewScheduleService.list` and calculated schedule status                                                             | journal and Handling Editor scope                                                                                                               | EXISTING operational read view; PARTIAL no invitation/replacement actions in UI                                                                                                           |
+| Review reports: `apps/api/src/modules/operations/review-reports.controller.ts` | save draft/final; reopen                                                                                                                        | assignment owner/status check; editors with `reviews.reopen` scoped by journal                                                                  | PARTIAL free-string recommendation, no form binding/required-question validation, no attachment API, no audit/communication/notification/status aggregation, no round                     |
+| Decisions: `apps/api/src/modules/decisions`                                    | list/create; `DecisionsService` + Audit + Communications                                                                                        | decision approval and journal/assignment checks                                                                                                 | PARTIAL no separate recommendation; allowed source statuses only; direct status update; no active-role isolation; author comments redaction bug; revision `versionNumber` hard-coded to 1 |
+| Communications: `apps/api/src/modules/communications`                          | list/by manuscript/manual send; `CommunicationsService`, `EmailProcessor`                                                                       | resource-scoped reads and sends; BullMQ retry with DB statuses                                                                                  | PARTIAL no inbound messages/templates rendering/notifications/audit; repeated event idempotency key omits event/round/attempt identity                                                    |
+| Notifications                                                                  | Prisma `Notification` only                                                                                                                      | none                                                                                                                                            | DISCONNECTED: no module, service, endpoints, unread count, or frontend                                                                                                                    |
+| Reminders: `apps/api/src/modules/reminders`                                    | admin-triggered run-due; service/processor                                                                                                      | settings manage; reviewer deadlines                                                                                                             | PARTIAL only review reminders, no audit/in-app notification/revision/proof reminders or scheduler bootstrap evidence                                                                      |
+| Dashboard: `apps/api/src/modules/dashboard`                                    | `/dashboard/{me,admin,editorial,handling-editor,reviewer,author,production,audit}`; `DashboardService`                                          | dedicated dashboard permissions and resource filters                                                                                            | EXISTING real Prisma metrics/records; not mock data                                                                                                                                       |
+| Production: `apps/api/src/modules/operations/production.controller.ts`         | list and upsert production record                                                                                                               | production manage, journal + accepted/production-stage scope                                                                                    | PARTIAL no manuscript transition, proof file/author response, volume/issue relations, publication record, notification, communication, or audit                                           |
+| Publication                                                                    | Prisma models only                                                                                                                              | no route                                                                                                                                        | MISSING Nest module/controller/service and unauthenticated read API                                                                                                                       |
+| Audit: `apps/api/src/modules/audit`                                            | `GET /audit-logs`; `AuditService.log`                                                                                                           | `audit.view`                                                                                                                                    | PARTIAL global unfiltered listing; incomplete context fields; many workflow paths write directly or omit audit                                                                            |
 
 No circular module dependency was observed in this audit. `AuditModule`, `CommunicationsModule`, and global `PrismaModule` are reused by their current consumers.
 
 ## 8. Current Frontend Routes and Workspaces
 
-| Route | Exact page file | Intended role/access and API | Completeness |
-| --- | --- | --- | --- |
-| `/` | `apps/web/app/page.tsx` | refresh-cookie middleware then client redirects to `user.redirectTo` | EXISTING workspace entry; not a public journal home |
-| `/login` | `apps/web/app/login/page.tsx` | public; `POST /auth/login` | EXISTING login; PARTIAL unsafe role-incompatible local redirect |
-| `/register` | `apps/web/app/register/page.tsx` | public; `POST /auth/register` | EXISTING Author registration |
-| `/forgot-password`, `/reset-password`, `/verify-email` | matching `apps/web/app/*/page.tsx` | public UI | PARTIAL/static; not integrated into complete delivery/verification flows |
-| `/access-denied`, `/access-pending`, `/session-expired` | matching page files | public outcome pages | EXISTING basic states |
-| `/admin/dashboard` | `apps/web/app/admin/dashboard/page.tsx` | System Administrator; AppShell + `/dashboard/admin` | EXISTING live dashboard |
-| `/admin/users` | `apps/web/app/admin/users/page.tsx` | System Administrator; `GET /users` | PARTIAL list only |
-| `/admin/roles` | `apps/web/app/admin/roles/page.tsx` | System Administrator; `GET /roles` | PARTIAL list only |
-| `/admin/settings` | `apps/web/app/admin/settings/page.tsx` | System Administrator; settings permission | PARTIAL mostly static controls; no complete save workflow |
-| `/admin/audit-log` | `apps/web/app/admin/audit-log/page.tsx` | Administrator/Auditor metadata; audit permission | PARTIAL static table markup with no API fetch |
-| `/editor/dashboard` | `apps/web/app/editor/dashboard/page.tsx` | EIC/Managing Editor; `/dashboard/editorial` | EXISTING live dashboard, no workflow action screens |
-| `/editor/review-schedule` | `apps/web/app/editor/review-schedule/page.tsx` | editorial/Handling Editor; intended `/review-schedule` | PARTIAL static rows/buttons; no fetch evidence in page |
-| `/editor/communications` | `apps/web/app/editor/communications/page.tsx` | editorial/Handling Editor | PARTIAL static rows/button; no API integration |
-| `/handling-editor/dashboard` | `apps/web/app/handling-editor/dashboard/page.tsx` | Handling Editor; `/dashboard/handling-editor` | EXISTING live scoped dashboard only |
-| `/reviewer/dashboard` | `apps/web/app/reviewer/dashboard/page.tsx` | Reviewer; `/dashboard/reviewer` | EXISTING live dashboard only; no invitation/report/file pages |
-| `/author/dashboard` | `apps/web/app/author/dashboard/page.tsx` | Author; `/dashboard/author` | EXISTING live dashboard |
-| `/manuscripts` | `apps/web/app/manuscripts/page.tsx` | shared permitted roles; `GET /manuscripts` | EXISTING live list/search; no detail route |
-| `/manuscripts/new` | `apps/web/app/manuscripts/new/page.tsx` | Author; draft/update/submit endpoints | PARTIAL submission wizard; metadata-only files and missing strict double-blind fields |
-| `/production/dashboard` | `apps/web/app/production/dashboard/page.tsx` | Production Editor; `/dashboard/production` | EXISTING live dashboard only |
-| `/audit/dashboard` | `apps/web/app/audit/dashboard/page.tsx` | Auditor; `/dashboard/audit` | EXISTING live dashboard only |
-| `/editorial-board/dashboard` | `apps/web/app/editorial-board/dashboard/page.tsx` | no role in required role catalog/route metadata | DISCONNECTED legacy route |
-| `/section-editor/dashboard` | `apps/web/app/section-editor/dashboard/page.tsx` | no role in required role catalog/route metadata | DISCONNECTED legacy route |
-| Public journal/volume/issue/article/search | no page files under `apps/web/app` | unauthenticated target | MISSING |
+| Route                                                   | Exact page file                                   | Intended role/access and API                                         | Completeness                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `/`                                                     | `apps/web/app/page.tsx`                           | refresh-cookie middleware then client redirects to `user.redirectTo` | EXISTING workspace entry; not a public journal home                                   |
+| `/login`                                                | `apps/web/app/login/page.tsx`                     | public; `POST /auth/login`                                           | EXISTING login; PARTIAL unsafe role-incompatible local redirect                       |
+| `/register`                                             | `apps/web/app/register/page.tsx`                  | public; `POST /auth/register`                                        | EXISTING Author registration                                                          |
+| `/forgot-password`, `/reset-password`, `/verify-email`  | matching `apps/web/app/*/page.tsx`                | public UI                                                            | PARTIAL/static; not integrated into complete delivery/verification flows              |
+| `/access-denied`, `/access-pending`, `/session-expired` | matching page files                               | public outcome pages                                                 | EXISTING basic states                                                                 |
+| `/admin/dashboard`                                      | `apps/web/app/admin/dashboard/page.tsx`           | System Administrator; AppShell + `/dashboard/admin`                  | EXISTING live dashboard                                                               |
+| `/admin/users`                                          | `apps/web/app/admin/users/page.tsx`               | System Administrator; `GET /users`                                   | PARTIAL list only                                                                     |
+| `/admin/roles`                                          | `apps/web/app/admin/roles/page.tsx`               | System Administrator; `GET /roles`                                   | PARTIAL list only                                                                     |
+| `/admin/settings`                                       | `apps/web/app/admin/settings/page.tsx`            | System Administrator; settings permission                            | PARTIAL mostly static controls; no complete save workflow                             |
+| `/admin/audit-log`                                      | `apps/web/app/admin/audit-log/page.tsx`           | Administrator/Auditor metadata; audit permission                     | PARTIAL static table markup with no API fetch                                         |
+| `/editor/dashboard`                                     | `apps/web/app/editor/dashboard/page.tsx`          | EIC/Managing Editor; `/dashboard/editorial`                          | EXISTING live dashboard, no workflow action screens                                   |
+| `/editor/review-schedule`                               | `apps/web/app/editor/review-schedule/page.tsx`    | editorial/Handling Editor; intended `/review-schedule`               | PARTIAL static rows/buttons; no fetch evidence in page                                |
+| `/editor/communications`                                | `apps/web/app/editor/communications/page.tsx`     | editorial/Handling Editor                                            | PARTIAL static rows/button; no API integration                                        |
+| `/handling-editor/dashboard`                            | `apps/web/app/handling-editor/dashboard/page.tsx` | Handling Editor; `/dashboard/handling-editor`                        | EXISTING live scoped dashboard only                                                   |
+| `/reviewer/dashboard`                                   | `apps/web/app/reviewer/dashboard/page.tsx`        | Reviewer; `/dashboard/reviewer`                                      | EXISTING live dashboard only; no invitation/report/file pages                         |
+| `/author/dashboard`                                     | `apps/web/app/author/dashboard/page.tsx`          | Author; `/dashboard/author`                                          | EXISTING live dashboard                                                               |
+| `/manuscripts`                                          | `apps/web/app/manuscripts/page.tsx`               | shared permitted roles; `GET /manuscripts`                           | EXISTING live list/search; no detail route                                            |
+| `/manuscripts/new`                                      | `apps/web/app/manuscripts/new/page.tsx`           | Author; draft/update/submit endpoints                                | PARTIAL submission wizard; metadata-only files and missing strict double-blind fields |
+| `/production/dashboard`                                 | `apps/web/app/production/dashboard/page.tsx`      | Production Editor; `/dashboard/production`                           | EXISTING live dashboard only                                                          |
+| `/audit/dashboard`                                      | `apps/web/app/audit/dashboard/page.tsx`           | Auditor; `/dashboard/audit`                                          | EXISTING live dashboard only                                                          |
+| `/editorial-board/dashboard`                            | `apps/web/app/editorial-board/dashboard/page.tsx` | no role in required role catalog/route metadata                      | DISCONNECTED legacy route                                                             |
+| `/section-editor/dashboard`                             | `apps/web/app/section-editor/dashboard/page.tsx`  | no role in required role catalog/route metadata                      | DISCONNECTED legacy route                                                             |
+| Public journal/volume/issue/article/search              | no page files under `apps/web/app`                | unauthenticated target                                               | MISSING                                                                               |
 
 `apps/web/middleware.ts` protects every route except a small public set by checking only presence of `jms_refresh`. It cannot verify session validity, role, permission, or route scope. `useProtectedRoute` and `AppShell` perform client redirects, while the backend remains the authoritative control.
 
@@ -324,24 +324,24 @@ Thus this is a **PARTIAL** frontend redirect-validation defect, not a wrong Auth
 
 ## 10. Current Workflow Trace
 
-| Connection | Current code path and database operation | Permission/events | Missing link |
-| --- | --- | --- | --- |
-| Author draft | `POST /manuscripts` -> `ManuscriptsService.createDraft`; creates `Manuscript`, v1 `ManuscriptVersion`, author link/history/audit | `manuscripts.create`; ownership asserted | PARTIAL draft version has non-null submitted timestamp; no actual file upload |
-| Draft update | `PATCH /manuscripts/:id` -> `updateDraft`; updates metadata/authors/keyword/JEL/file metadata and version snapshot | `manuscripts.update_draft`; owner + DRAFT/correction state; audit | PARTIAL declarations in JSON notes; files all `EDITOR_ONLY`; no upload/checksum verification |
-| Submit | `POST /manuscripts/:id/submit` -> `submitFinal`; validates baseline, locks v1, sets `SUBMITTED`, creates status history/audit/communication row | `manuscripts.submit`; owner | PARTIAL does not require anonymous manuscript + title page; communication bypasses queue service; no notification/editor receipt event |
-| Screening | `POST /editorial-screening` -> `ScreeningController.save`; direct manuscript update and `AuditLog` row | `manuscripts.screen`; journal scope | PARTIAL no formal record/history/notification/email/central transition; "Pass" and assign both map to awaiting assignment |
-| Handling Editor | `EditorAssignment` exists; only seed creates sample row | permission constant `manuscripts.assign_editor` exists | DISCONNECTED no endpoint/service/UI, replacement, workload validation, or event chain |
-| Reviewer selection | `GET /reviewers` -> `ReviewersController.search` | reviewer update/assign permission | PARTIAL JEL parameter unused, conflict checks deferred to invite, no manuscript-aware recommendations |
-| Reviewer invite | `POST /reviewer-assignments/invite` -> `ReviewerAssignmentsService.invite`; creates assignment, sets manuscript `REVIEWERS_INVITED`, queues email, audits | `reviewers.assign`; journal + assigned editor unless read-all | PARTIAL no round/minimum count/history/notification; direct status update; broad read-all roles can invite |
-| Accept/decline | `PATCH /reviewer-assignments/:id/respond`; updates response/confidentiality/status, audits | `reviews.submit`; reviewer ownership | PARTIAL no editor notification/email/status aggregation; accepted state stored as `REVIEW_IN_PROGRESS`, not `ACCEPTED` |
-| Review report | `POST /review-reports`; creates/updates report/answers; final locks report and completes assignment | `reviews.submit`; assignment owner and allowed assignment state | PARTIAL no review-form validation, typed recommendation, anonymous attachment, audit/communications/notification, manuscript completion calculation |
-| HE recommendation | optional string accepted only inside `CreateDecisionDto` and saved on `EditorialDecision` | `decisions.recommend` exists but no route uses it | MISSING independent recommendation record/action/state/editor notification |
-| Editorial decision | `POST /decisions` -> `DecisionsService.create`; creates decision, updates manuscript/history, optional `RevisionRequest`, queues author email, audits | `decisions.approve`; journal/assignment checks | PARTIAL Managing Editor denied by matrix; admin editorial power; no round; author redaction hides included comments by default |
-| Author revision | `RevisionRequest` and revision file categories exist | `revisions.submit` permission exists | DISCONNECTED no controller/service/page, no v2 creation, response letter upload, status/history/events |
-| Additional round | current enum has `REVISION_UNDER_REVIEW`; assignments link versions | no action path | MISSING round entity, round sequencing, reviewer reuse/new selection, second-round reports/recommendations/decisions |
-| Acceptance/production | decision can set `ACCEPTED`; `PUT /production/manuscript/:id` upserts `ProductionRecord` | decision and production permissions | PARTIAL production record does not change manuscript state, create history/audit/events, or manage files |
-| Proof | file category `PROOF`, status `PROOFS_SENT`, date fields exist | generic production update/status patch | DISCONNECTED no proof upload/send/author approve/correct action |
-| Publication | `Volume`, `Issue`, `PublishedArticle`, DOI strings exist | `publication.manage` constant | MISSING service/API/UI, public access, HTML/PDF version-of-record, DOI/Crossref/indexing pipeline |
+| Connection            | Current code path and database operation                                                                                                                  | Permission/events                                                 | Missing link                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Author draft          | `POST /manuscripts` -> `ManuscriptsService.createDraft`; creates `Manuscript`, v1 `ManuscriptVersion`, author link/history/audit                          | `manuscripts.create`; ownership asserted                          | PARTIAL draft version has non-null submitted timestamp; no actual file upload                                                                       |
+| Draft update          | `PATCH /manuscripts/:id` -> `updateDraft`; updates metadata/authors/keyword/JEL/file metadata and version snapshot                                        | `manuscripts.update_draft`; owner + DRAFT/correction state; audit | PARTIAL declarations in JSON notes; files all `EDITOR_ONLY`; no upload/checksum verification                                                        |
+| Submit                | `POST /manuscripts/:id/submit` -> `submitFinal`; validates baseline, locks v1, sets `SUBMITTED`, creates status history/audit/communication row           | `manuscripts.submit`; owner                                       | PARTIAL does not require anonymous manuscript + title page; communication bypasses queue service; no notification/editor receipt event              |
+| Screening             | `POST /editorial-screening` -> `ScreeningController.save`; direct manuscript update and `AuditLog` row                                                    | `manuscripts.screen`; journal scope                               | PARTIAL no formal record/history/notification/email/central transition; "Pass" and assign both map to awaiting assignment                           |
+| Handling Editor       | `EditorAssignment` exists; only seed creates sample row                                                                                                   | permission constant `manuscripts.assign_editor` exists            | DISCONNECTED no endpoint/service/UI, replacement, workload validation, or event chain                                                               |
+| Reviewer selection    | `GET /reviewers` -> `ReviewersController.search`                                                                                                          | reviewer update/assign permission                                 | PARTIAL JEL parameter unused, conflict checks deferred to invite, no manuscript-aware recommendations                                               |
+| Reviewer invite       | `POST /reviewer-assignments/invite` -> `ReviewerAssignmentsService.invite`; creates assignment, sets manuscript `REVIEWERS_INVITED`, queues email, audits | `reviewers.assign`; journal + assigned editor unless read-all     | PARTIAL no round/minimum count/history/notification; direct status update; broad read-all roles can invite                                          |
+| Accept/decline        | `PATCH /reviewer-assignments/:id/respond`; updates response/confidentiality/status, audits                                                                | `reviews.submit`; reviewer ownership                              | PARTIAL no editor notification/email/status aggregation; accepted state stored as `REVIEW_IN_PROGRESS`, not `ACCEPTED`                              |
+| Review report         | `POST /review-reports`; creates/updates report/answers; final locks report and completes assignment                                                       | `reviews.submit`; assignment owner and allowed assignment state   | PARTIAL no review-form validation, typed recommendation, anonymous attachment, audit/communications/notification, manuscript completion calculation |
+| HE recommendation     | optional string accepted only inside `CreateDecisionDto` and saved on `EditorialDecision`                                                                 | `decisions.recommend` exists but no route uses it                 | MISSING independent recommendation record/action/state/editor notification                                                                          |
+| Editorial decision    | `POST /decisions` -> `DecisionsService.create`; creates decision, updates manuscript/history, optional `RevisionRequest`, queues author email, audits     | `decisions.approve`; journal/assignment checks                    | PARTIAL Managing Editor denied by matrix; admin editorial power; no round; author redaction hides included comments by default                      |
+| Author revision       | `RevisionRequest` and revision file categories exist                                                                                                      | `revisions.submit` permission exists                              | DISCONNECTED no controller/service/page, no v2 creation, response letter upload, status/history/events                                              |
+| Additional round      | current enum has `REVISION_UNDER_REVIEW`; assignments link versions                                                                                       | no action path                                                    | MISSING round entity, round sequencing, reviewer reuse/new selection, second-round reports/recommendations/decisions                                |
+| Acceptance/production | decision can set `ACCEPTED`; `PUT /production/manuscript/:id` upserts `ProductionRecord`                                                                  | decision and production permissions                               | PARTIAL production record does not change manuscript state, create history/audit/events, or manage files                                            |
+| Proof                 | file category `PROOF`, status `PROOFS_SENT`, date fields exist                                                                                            | generic production update/status patch                            | DISCONNECTED no proof upload/send/author approve/correct action                                                                                     |
+| Publication           | `Volume`, `Issue`, `PublishedArticle`, DOI strings exist                                                                                                  | `publication.manage` constant                                     | MISSING service/API/UI, public access, HTML/PDF version-of-record, DOI/Crossref/indexing pipeline                                                   |
 
 The path is therefore connected through initial submission only at a basic data level. It breaks operationally at Handling Editor assignment, resumes as isolated invitation/report/decision endpoints, and breaks again at revision, proof, and publication.
 
@@ -382,18 +382,18 @@ The path is therefore connected through initial submission only at a basic data 
 
 ## 12. Versioning and Review-Round Audit
 
-| Capability | Evidence | Assessment |
-| --- | --- | --- |
-| Manuscript versions | `ManuscriptVersion`, unique `(manuscriptId,versionNumber)`, unique `versionId`; current version relation | EXISTING schema |
-| Immutable submitted version | `submitFinal` sets v1 `lockedAt` and draft updates require editable manuscript state | PARTIAL: services do not consistently reject all writes to files/related metadata after lock; draft `submittedAt` is populated before submission |
-| Preserve previous versions | relational design supports many versions | PARTIAL: no API creates v2+, so preservation is not exercised |
-| Review rounds | no `ReviewRound` model/enum/round number | MISSING |
-| Assignments per round | `ReviewerAssignment.versionId` | PARTIAL proxy by version, but one version can require multiple rounds and no round lifecycle exists |
-| Reports per version | `ReviewReport.versionId` and assignment relation | EXISTING relation; no round or unique final-report constraint |
-| Decisions per version/round | `EditorialDecision.versionId` | PARTIAL version only; no round, sequence, supersession, or finalization constraint |
-| Response-to-reviewers files | `AUTHOR_RESPONSE_LETTER` category and scalar ID on `RevisionRequest` | DISCONNECTED; no upload/relation/API/UI |
-| Second/later rounds | `REVISION_UNDER_REVIEW` status and reusable assignment service | MISSING orchestration, version creation, round sequence, state reset, and tests |
-| Return to prior/new reviewers | Reviewer directory and invite service can technically choose any Reviewer | DISCONNECTED; no round-copy/reinvite action or reviewer-history UI |
+| Capability                    | Evidence                                                                                                 | Assessment                                                                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Manuscript versions           | `ManuscriptVersion`, unique `(manuscriptId,versionNumber)`, unique `versionId`; current version relation | EXISTING schema                                                                                                                                  |
+| Immutable submitted version   | `submitFinal` sets v1 `lockedAt` and draft updates require editable manuscript state                     | PARTIAL: services do not consistently reject all writes to files/related metadata after lock; draft `submittedAt` is populated before submission |
+| Preserve previous versions    | relational design supports many versions                                                                 | PARTIAL: no API creates v2+, so preservation is not exercised                                                                                    |
+| Review rounds                 | no `ReviewRound` model/enum/round number                                                                 | MISSING                                                                                                                                          |
+| Assignments per round         | `ReviewerAssignment.versionId`                                                                           | PARTIAL proxy by version, but one version can require multiple rounds and no round lifecycle exists                                              |
+| Reports per version           | `ReviewReport.versionId` and assignment relation                                                         | EXISTING relation; no round or unique final-report constraint                                                                                    |
+| Decisions per version/round   | `EditorialDecision.versionId`                                                                            | PARTIAL version only; no round, sequence, supersession, or finalization constraint                                                               |
+| Response-to-reviewers files   | `AUTHOR_RESPONSE_LETTER` category and scalar ID on `RevisionRequest`                                     | DISCONNECTED; no upload/relation/API/UI                                                                                                          |
+| Second/later rounds           | `REVISION_UNDER_REVIEW` status and reusable assignment service                                           | MISSING orchestration, version creation, round sequence, state reset, and tests                                                                  |
+| Return to prior/new reviewers | Reviewer directory and invite service can technically choose any Reviewer                                | DISCONNECTED; no round-copy/reinvite action or reviewer-history UI                                                                               |
 
 **PROPOSED:** `ReviewRound` owns round number, manuscript version, status, dates, minimum reports, and initiating/closing editor. Assignments, reports, recommendations, and decisions must reference it. Submitted `ManuscriptVersion` rows and their approved files become immutable. A revision submission transaction creates the next version, links the `RevisionRequest`, stores response/clean/marked files, locks the version, and advances to either direct decision or a new round.
 
@@ -415,18 +415,18 @@ The path is therefore connected through initial submission only at a basic data 
 
 ## 14. DOI and Crossref Audit
 
-| Requirement | Current evidence | Assessment |
-| --- | --- | --- |
-| DOI prefix/suffix | only complete optional strings on `Manuscript`, `ProductionRecord`, `PublishedArticle` | MISSING structured prefix/suffix |
-| Complete DOI | three duplicate optional fields | PARTIAL; no canonical owner or uniqueness |
-| DOI target URL | `PublishedArticle.publicUrl` only | PARTIAL; no invariant that it is the landing page |
-| Registration status/date | none | MISSING |
-| Crossref deposit status/response | none | MISSING |
-| Last metadata update | generic `PublishedArticle.updatedAt` only | MISSING DOI/Crossref-specific timestamp |
-| DOI service/resolution | no module/service/controller | MISSING |
-| Crossref XML generation/API | no source reference to Crossref | MISSING |
-| Deposit request/response storage | none | MISSING |
-| Relation updates/corrections/retractions | none | MISSING |
+| Requirement                              | Current evidence                                                                       | Assessment                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| DOI prefix/suffix                        | only complete optional strings on `Manuscript`, `ProductionRecord`, `PublishedArticle` | MISSING structured prefix/suffix                  |
+| Complete DOI                             | three duplicate optional fields                                                        | PARTIAL; no canonical owner or uniqueness         |
+| DOI target URL                           | `PublishedArticle.publicUrl` only                                                      | PARTIAL; no invariant that it is the landing page |
+| Registration status/date                 | none                                                                                   | MISSING                                           |
+| Crossref deposit status/response         | none                                                                                   | MISSING                                           |
+| Last metadata update                     | generic `PublishedArticle.updatedAt` only                                              | MISSING DOI/Crossref-specific timestamp           |
+| DOI service/resolution                   | no module/service/controller                                                           | MISSING                                           |
+| Crossref XML generation/API              | no source reference to Crossref                                                        | MISSING                                           |
+| Deposit request/response storage         | none                                                                                   | MISSING                                           |
+| Relation updates/corrections/retractions | none                                                                                   | MISSING                                           |
 
 No repository evidence supports successful DOI registration, and the UI must not present a DOI as registered based only on a string entered through `ProductionController`.
 
@@ -434,18 +434,18 @@ No repository evidence supports successful DOI registration, and the UI must not
 
 ## 15. Indexing-Readiness Audit
 
-| Area | Evidence | Assessment and proposal |
-| --- | --- | --- |
-| Stable public URLs | `PublishedArticle.publicUrl` only; no router | MISSING; PROPOSED `/journal/{journal}/article/{articleId-or-slug}` canonical route |
-| Sitemap | no `sitemap.ts`, XML route, or generator in `apps/web` | MISSING |
-| Robots | no `robots.ts` or robots file | MISSING |
-| Citation meta tags | root `metadata` only has site title/description | MISSING all `citation_*` article tags |
-| Structured metadata | no JSON-LD/ScholarlyArticle or machine-readable article API | MISSING |
-| English metadata | `Manuscript.language` and journal default/support language fields exist | PARTIAL; no separate translated title/abstract records or publication validation |
-| References | no reference model/parser/public renderer | MISSING |
-| Editorial board | `EditorialBoardMember` model; legacy authenticated dashboard route | DISCONNECTED; no public board page |
-| Policies/guidelines | no public routes for peer review, ethics, OA, copyright/license, frequency, author guidelines, or archiving | MISSING |
-| Accessibility | no public full-text/PDF rendering path to inspect | MISSING validation plan |
+| Area                | Evidence                                                                                                    | Assessment and proposal                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Stable public URLs  | `PublishedArticle.publicUrl` only; no router                                                                | MISSING; PROPOSED `/journal/{journal}/article/{articleId-or-slug}` canonical route |
+| Sitemap             | no `sitemap.ts`, XML route, or generator in `apps/web`                                                      | MISSING                                                                            |
+| Robots              | no `robots.ts` or robots file                                                                               | MISSING                                                                            |
+| Citation meta tags  | root `metadata` only has site title/description                                                             | MISSING all `citation_*` article tags                                              |
+| Structured metadata | no JSON-LD/ScholarlyArticle or machine-readable article API                                                 | MISSING                                                                            |
+| English metadata    | `Manuscript.language` and journal default/support language fields exist                                     | PARTIAL; no separate translated title/abstract records or publication validation   |
+| References          | no reference model/parser/public renderer                                                                   | MISSING                                                                            |
+| Editorial board     | `EditorialBoardMember` model; legacy authenticated dashboard route                                          | DISCONNECTED; no public board page                                                 |
+| Policies/guidelines | no public routes for peer review, ethics, OA, copyright/license, frequency, author guidelines, or archiving | MISSING                                                                            |
+| Accessibility       | no public full-text/PDF rendering path to inspect                                                           | MISSING validation plan                                                            |
 
 **PROPOSED article head metadata:** emit `citation_title`, repeated `citation_author`, repeated `citation_author_institution`, `citation_publication_date`, `citation_journal_title`, `citation_issn`, `citation_volume`, `citation_issue`, `citation_firstpage` or `citation_article_number`, `citation_doi`, `citation_pdf_url`, `citation_abstract_html_url`, and `citation_language`, plus canonical URL, Dublin Core where useful, OpenGraph, and schema.org `ScholarlyArticle`. Values must come from the publication snapshot and match Crossref/PDF metadata.
 
@@ -461,22 +461,22 @@ No repository evidence supports successful DOI registration, and the UI must not
 
 ### Current event coverage
 
-| Event | Notification | Communication/email attempt | Audit | Assessment |
-| --- | --- | --- | --- | --- |
-| Register/login | none | none | register/login audit in Auth service | PARTIAL |
-| Workspace switch/logout-all/password reset | none | none | yes | EXISTING audit only |
-| Draft create/update | none | none | yes | PARTIAL |
-| Final submit | none | communication row only, no `EmailQueue`/BullMQ | yes | DISCONNECTED delivery |
-| Screening outcome | none | none | screening stored as audit row | PARTIAL; no status history |
-| Editor assignment | none | none | none | MISSING operation |
-| Reviewer invitation | none | queued communication/email | yes | PARTIAL, no editor/author event policy |
-| Reviewer accept/decline | none | none | yes | PARTIAL |
-| Reminder | none | queued communication/email | no workflow audit | PARTIAL |
-| Review final submit/reopen | none | none | none | MISSING events |
-| HE recommendation | none | none | none | MISSING operation |
-| Editorial decision | none | queued author communication/email | yes | PARTIAL; no in-app notification |
-| Revision submit | none | none | none | MISSING operation |
-| Production/proof/publication | none | manual communication possible | no automated audit | MISSING event integration |
+| Event                                      | Notification | Communication/email attempt                    | Audit                                | Assessment                             |
+| ------------------------------------------ | ------------ | ---------------------------------------------- | ------------------------------------ | -------------------------------------- |
+| Register/login                             | none         | none                                           | register/login audit in Auth service | PARTIAL                                |
+| Workspace switch/logout-all/password reset | none         | none                                           | yes                                  | EXISTING audit only                    |
+| Draft create/update                        | none         | none                                           | yes                                  | PARTIAL                                |
+| Final submit                               | none         | communication row only, no `EmailQueue`/BullMQ | yes                                  | DISCONNECTED delivery                  |
+| Screening outcome                          | none         | none                                           | screening stored as audit row        | PARTIAL; no status history             |
+| Editor assignment                          | none         | none                                           | none                                 | MISSING operation                      |
+| Reviewer invitation                        | none         | queued communication/email                     | yes                                  | PARTIAL, no editor/author event policy |
+| Reviewer accept/decline                    | none         | none                                           | yes                                  | PARTIAL                                |
+| Reminder                                   | none         | queued communication/email                     | no workflow audit                    | PARTIAL                                |
+| Review final submit/reopen                 | none         | none                                           | none                                 | MISSING events                         |
+| HE recommendation                          | none         | none                                           | none                                 | MISSING operation                      |
+| Editorial decision                         | none         | queued author communication/email              | yes                                  | PARTIAL; no in-app notification        |
+| Revision submit                            | none         | none                                           | none                                 | MISSING operation                      |
+| Production/proof/publication               | none         | manual communication possible                  | no automated audit                   | MISSING event integration              |
 
 ### Audit gaps
 
@@ -607,40 +607,40 @@ Legend used in every cell:
 
 "Currently allowed" reflects both the seeded permission matrix and an implemented route where one exists. "Currently unimplemented" means a permission/model may exist but no complete callable action exists.
 
-| Action | System Admin | Author | Managing Editor | EIC | Handling Editor | Reviewer | Production Editor | Auditor |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| View own workspace dashboard | CA/PA | CA/PA | CA/PA | CA/PA | CA/PA | CA/PA | CA/PA | CA/PA |
-| Switch to an assigned active role | CA/PA | CA/PA | CA/PA | CA/PA | CA/PA | CA/PA | CA/PA | CA/PA |
-| Use permissions from another assigned role without switching to it | CA/PD | CA/PD | CA/PD | CA/PD | CA/PD | CA/PD | CA/PD | CA/PD |
-| Create/manage/deactivate users | CU/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD |
-| Assign/remove roles | CU/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD |
-| Manage technical/journal configuration | CA/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD |
-| View complete audit logs | CA/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CA/PA |
-| Create/save own draft | CA/PD | CA/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD |
-| Submit own manuscript | CA/PD | CA/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD |
-| View own manuscript/Author comments | CA/PD | CA/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CA/PA |
-| Withdraw own eligible manuscript | CU/PD | CU/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CU/PA |
-| Perform initial screening | CA/PD | CD/PD | CA/PA | CA/PA | CD/PD | CD/PD | CD/PD | CD/PD |
-| Return/desk reject/approve for review | CA/PD | CD/PD | CA/PA | CA/PA | CD/PD | CD/PD | CD/PD | CD/PD |
-| Assign/replace Handling Editor | CU/PD | CD/PD | CU/PA | CU/PA | CD/PD | CD/PD | CD/PD | CU/PA |
-| View all journal editorial manuscripts | CA/PD | CD/PD | CA/PA | CA/PA | CD/PD | CD/PD | CD/PD | CA/PA |
-| View assigned manuscript | CA/PD | CD/PD | CA/PA | CA/PA | CA/PA | CA/PA | CD/PD | CA/PA |
-| Search/match Reviewers | CA/PD | CD/PD | CA/PA | CA/PA | CA/PA | CD/PD | CD/PD | CU/PA |
-| Invite/replace/cancel Reviewers | CA/PD | CD/PD | CA/PA | CA/PA | CA/PA | CD/PD | CD/PD | CD/PD |
-| Accept/decline own invitation | CA/PD | CD/PD | CD/PD | CD/PD | CD/PD | CA/PA | CD/PD | CU/PA |
-| Access accepted anonymized files | CA/PD | CD/PD | CA/PA | CA/PA | CA/PA | CA/PA | CD/PD | CU/PA |
-| Save/submit own structured review | CA/PD | CD/PD | CD/PD | CD/PD | CD/PD | CA/PA | CD/PD | CU/PA |
-| View confidential Reviewer comments | CA/PD | CD/PD | CA/PA | CA/PA | CA/PA | CD/PD | CD/PD | CU/PA |
-| Reopen submitted review | CA/PD | CD/PD | CA/PA | CA/PA | CD/PD | CD/PD | CD/PD | CD/PD |
-| Submit Handling Editor recommendation | CU/PD | CD/PD | CD/PD | CD/PD | CU/PA | CD/PD | CD/PD | CU/PA |
-| Issue/send editorial decision | CA/PD | CD/PD | CD/PA | CA/PA | CD/PD | CD/PD | CD/PD | CU/PA |
-| Submit revised version/response | CU/PD | CU/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CU/PA |
-| Start/close another review round | CU/PD | CD/PD | CU/PA | CU/PA | CU/PA | CD/PD | CD/PD | CU/PA |
-| Manage accepted manuscript production | CA/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CA/PA | CU/PA |
-| Approve/request proof correction | CU/PD | CU/PA | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CU/PA |
-| Enter DOI/publication metadata | CU/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CU/PA | CU/PA |
-| Publish version of record | CU/PD | CD/PD | CD/PD | CD/PD | CD/PD | CD/PD | CU/PA | CU/PA |
-| Modify editorial or production records | CA/PD | CD/PD | CA/PA | CA/PA | CA/PA | CA/PA (own review only) | CA/PA | CD/PD |
+| Action                                                             | System Admin | Author | Managing Editor | EIC   | Handling Editor | Reviewer                | Production Editor | Auditor |
+| ------------------------------------------------------------------ | ------------ | ------ | --------------- | ----- | --------------- | ----------------------- | ----------------- | ------- |
+| View own workspace dashboard                                       | CA/PA        | CA/PA  | CA/PA           | CA/PA | CA/PA           | CA/PA                   | CA/PA             | CA/PA   |
+| Switch to an assigned active role                                  | CA/PA        | CA/PA  | CA/PA           | CA/PA | CA/PA           | CA/PA                   | CA/PA             | CA/PA   |
+| Use permissions from another assigned role without switching to it | CA/PD        | CA/PD  | CA/PD           | CA/PD | CA/PD           | CA/PD                   | CA/PD             | CA/PD   |
+| Create/manage/deactivate users                                     | CU/PA        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CD/PD   |
+| Assign/remove roles                                                | CU/PA        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CD/PD   |
+| Manage technical/journal configuration                             | CA/PA        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CD/PD   |
+| View complete audit logs                                           | CA/PA        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CA/PA   |
+| Create/save own draft                                              | CA/PD        | CA/PA  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CD/PD   |
+| Submit own manuscript                                              | CA/PD        | CA/PA  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CD/PD   |
+| View own manuscript/Author comments                                | CA/PD        | CA/PA  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CA/PA   |
+| Withdraw own eligible manuscript                                   | CU/PD        | CU/PA  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CU/PA   |
+| Perform initial screening                                          | CA/PD        | CD/PD  | CA/PA           | CA/PA | CD/PD           | CD/PD                   | CD/PD             | CD/PD   |
+| Return/desk reject/approve for review                              | CA/PD        | CD/PD  | CA/PA           | CA/PA | CD/PD           | CD/PD                   | CD/PD             | CD/PD   |
+| Assign/replace Handling Editor                                     | CU/PD        | CD/PD  | CU/PA           | CU/PA | CD/PD           | CD/PD                   | CD/PD             | CU/PA   |
+| View all journal editorial manuscripts                             | CA/PD        | CD/PD  | CA/PA           | CA/PA | CD/PD           | CD/PD                   | CD/PD             | CA/PA   |
+| View assigned manuscript                                           | CA/PD        | CD/PD  | CA/PA           | CA/PA | CA/PA           | CA/PA                   | CD/PD             | CA/PA   |
+| Search/match Reviewers                                             | CA/PD        | CD/PD  | CA/PA           | CA/PA | CA/PA           | CD/PD                   | CD/PD             | CU/PA   |
+| Invite/replace/cancel Reviewers                                    | CA/PD        | CD/PD  | CA/PA           | CA/PA | CA/PA           | CD/PD                   | CD/PD             | CD/PD   |
+| Accept/decline own invitation                                      | CA/PD        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CA/PA                   | CD/PD             | CU/PA   |
+| Access accepted anonymized files                                   | CA/PD        | CD/PD  | CA/PA           | CA/PA | CA/PA           | CA/PA                   | CD/PD             | CU/PA   |
+| Save/submit own structured review                                  | CA/PD        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CA/PA                   | CD/PD             | CU/PA   |
+| View confidential Reviewer comments                                | CA/PD        | CD/PD  | CA/PA           | CA/PA | CA/PA           | CD/PD                   | CD/PD             | CU/PA   |
+| Reopen submitted review                                            | CA/PD        | CD/PD  | CA/PA           | CA/PA | CD/PD           | CD/PD                   | CD/PD             | CD/PD   |
+| Submit Handling Editor recommendation                              | CU/PD        | CD/PD  | CD/PD           | CD/PD | CU/PA           | CD/PD                   | CD/PD             | CU/PA   |
+| Issue/send editorial decision                                      | CA/PD        | CD/PD  | CD/PA           | CA/PA | CD/PD           | CD/PD                   | CD/PD             | CU/PA   |
+| Submit revised version/response                                    | CU/PD        | CU/PA  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CU/PA   |
+| Start/close another review round                                   | CU/PD        | CD/PD  | CU/PA           | CU/PA | CU/PA           | CD/PD                   | CD/PD             | CU/PA   |
+| Manage accepted manuscript production                              | CA/PD        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CA/PA             | CU/PA   |
+| Approve/request proof correction                                   | CU/PD        | CU/PA  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CD/PD             | CU/PA   |
+| Enter DOI/publication metadata                                     | CU/PD        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CU/PA             | CU/PA   |
+| Publish version of record                                          | CU/PD        | CD/PD  | CD/PD           | CD/PD | CD/PD           | CD/PD                   | CU/PA             | CU/PA   |
+| Modify editorial or production records                             | CA/PD        | CD/PD  | CA/PA           | CA/PA | CA/PA           | CA/PA (own review only) | CA/PA             | CD/PD   |
 
 Notes:
 
@@ -696,38 +696,38 @@ Terminal handling:
 
 Each row creates an in-app `Notification`, a durable `CommunicationLog`, an `EmailQueue` attempt when that recipient/event is email-enabled, and the named append-only audit event. Internal system actions still create a communication record even if email is configured as `SKIPPED`.
 
-| Action | Notification recipients | Communication created | Audit event |
-| --- | --- | --- | --- |
-| `SUBMIT_MANUSCRIPT` | corresponding Author, Managing Editor/EIC inbox | submission receipt and new-submission alert | `manuscript.submitted` |
-| `START_SCREENING` | assigned/screening editor | screening task opened | `screening.started` |
-| `RETURN_FOR_CORRECTION` | corresponding Author/coauthors per policy | technical-correction letter | `screening.returned_for_correction` |
-| `DESK_REJECT` | corresponding Author/coauthors per policy | desk-rejection decision letter | `decision.desk_rejected` |
-| `APPROVE_FOR_REVIEW` | editorial office | screening passed/HE assignment required | `screening.approved_for_review` |
-| `ASSIGN_HANDLING_EDITOR` | new HE, previous HE if replacement, editorial office | HE assignment/replacement notice | `editor_assignment.assigned` or `.replaced` |
-| `BEGIN_REVIEWER_SELECTION` | assigned HE | Reviewer-selection task | `review_round.created` |
-| `SEND_INVITATIONS` | each invited Reviewer, HE | one invitation per Reviewer plus round summary | `reviewer_assignment.invited` per assignment |
-| `REPLACE_DECLINED_OR_EXPIRED` | replacement Reviewer, HE | replacement invitation and closure notice | `reviewer_assignment.replaced` |
-| `MINIMUM_REVIEWERS_ACCEPTED` | HE | round entered review | `review_round.started` |
-| `SUBMIT_REVIEW` | HE, submitting Reviewer | report-received alert and acknowledgment | `review_report.submitted` |
-| `REQUIRED_REVIEWS_COMPLETE` | HE | required reports complete | `review_round.reviews_completed` |
-| `REQUEST_HE_RECOMMENDATION` | HE | recommendation task | `recommendation.requested` |
-| `SUBMIT_HE_RECOMMENDATION` | Managing Editor/EIC, HE | recommendation submitted/acknowledged | `recommendation.submitted` |
-| `ISSUE_MINOR_REVISION` | corresponding Author/coauthors per policy, HE | minor-revision decision letter | `decision.minor_revision` |
-| `ISSUE_MAJOR_REVISION` | corresponding Author/coauthors per policy, HE | major-revision decision letter | `decision.major_revision` |
-| `REJECT` | corresponding Author/coauthors per policy, HE | rejection decision letter | `decision.rejected` |
-| `ACCEPT` | corresponding Author/coauthors, HE, production inbox | acceptance letter and production handoff | `decision.accepted` |
-| `SUBMIT_REVISION` | corresponding Author, assigned HE/editor | revision receipt and editorial alert | `revision.submitted` |
-| `SEND_TO_DECISION_WITHOUT_REREVIEW` | decision editor, HE | direct-decision task/rationale record | `revision.sent_to_decision` |
-| `START_ADDITIONAL_ROUND` | selected Reviewers, HE, corresponding Author status feed | round invitations and rereview status | `review_round.started_additional` |
-| `START_PRODUCTION` | Production Editor, corresponding Author | production started | `production.started` |
-| `SEND_PROOF` | corresponding Author, Production Editor | proof notification with secure action link | `proof.sent` |
-| `REQUEST_PROOF_CORRECTIONS` | Production Editor, corresponding Author | correction request/receipt | `proof.corrections_requested` |
-| `SEND_CORRECTED_PROOF` | corresponding Author, Production Editor | corrected proof notification | `proof.corrected_sent` |
-| `APPROVE_PROOF` | Production Editor, corresponding Author | proof approval confirmation | `proof.approved` |
-| `COMPLETE_PUBLICATION_METADATA` | Production Editor/editorial office | publication-readiness validation result | `publication.ready` |
-| `PUBLISH` | Authors, editorial/production office, public cache/index workers | publication announcement/release record | `publication.published` |
-| `WITHDRAW` | editorial office, requesting Author | withdrawal request/confirmation | `manuscript.withdrawn` |
-| `APPROVE_WITHDRAWAL` | Authors, HE/editorial office, assigned Reviewers if applicable | approved withdrawal and assignment closures | `manuscript.withdrawal_approved` |
+| Action                              | Notification recipients                                          | Communication created                          | Audit event                                  |
+| ----------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
+| `SUBMIT_MANUSCRIPT`                 | corresponding Author, Managing Editor/EIC inbox                  | submission receipt and new-submission alert    | `manuscript.submitted`                       |
+| `START_SCREENING`                   | assigned/screening editor                                        | screening task opened                          | `screening.started`                          |
+| `RETURN_FOR_CORRECTION`             | corresponding Author/coauthors per policy                        | technical-correction letter                    | `screening.returned_for_correction`          |
+| `DESK_REJECT`                       | corresponding Author/coauthors per policy                        | desk-rejection decision letter                 | `decision.desk_rejected`                     |
+| `APPROVE_FOR_REVIEW`                | editorial office                                                 | screening passed/HE assignment required        | `screening.approved_for_review`              |
+| `ASSIGN_HANDLING_EDITOR`            | new HE, previous HE if replacement, editorial office             | HE assignment/replacement notice               | `editor_assignment.assigned` or `.replaced`  |
+| `BEGIN_REVIEWER_SELECTION`          | assigned HE                                                      | Reviewer-selection task                        | `review_round.created`                       |
+| `SEND_INVITATIONS`                  | each invited Reviewer, HE                                        | one invitation per Reviewer plus round summary | `reviewer_assignment.invited` per assignment |
+| `REPLACE_DECLINED_OR_EXPIRED`       | replacement Reviewer, HE                                         | replacement invitation and closure notice      | `reviewer_assignment.replaced`               |
+| `MINIMUM_REVIEWERS_ACCEPTED`        | HE                                                               | round entered review                           | `review_round.started`                       |
+| `SUBMIT_REVIEW`                     | HE, submitting Reviewer                                          | report-received alert and acknowledgment       | `review_report.submitted`                    |
+| `REQUIRED_REVIEWS_COMPLETE`         | HE                                                               | required reports complete                      | `review_round.reviews_completed`             |
+| `REQUEST_HE_RECOMMENDATION`         | HE                                                               | recommendation task                            | `recommendation.requested`                   |
+| `SUBMIT_HE_RECOMMENDATION`          | Managing Editor/EIC, HE                                          | recommendation submitted/acknowledged          | `recommendation.submitted`                   |
+| `ISSUE_MINOR_REVISION`              | corresponding Author/coauthors per policy, HE                    | minor-revision decision letter                 | `decision.minor_revision`                    |
+| `ISSUE_MAJOR_REVISION`              | corresponding Author/coauthors per policy, HE                    | major-revision decision letter                 | `decision.major_revision`                    |
+| `REJECT`                            | corresponding Author/coauthors per policy, HE                    | rejection decision letter                      | `decision.rejected`                          |
+| `ACCEPT`                            | corresponding Author/coauthors, HE, production inbox             | acceptance letter and production handoff       | `decision.accepted`                          |
+| `SUBMIT_REVISION`                   | corresponding Author, assigned HE/editor                         | revision receipt and editorial alert           | `revision.submitted`                         |
+| `SEND_TO_DECISION_WITHOUT_REREVIEW` | decision editor, HE                                              | direct-decision task/rationale record          | `revision.sent_to_decision`                  |
+| `START_ADDITIONAL_ROUND`            | selected Reviewers, HE, corresponding Author status feed         | round invitations and rereview status          | `review_round.started_additional`            |
+| `START_PRODUCTION`                  | Production Editor, corresponding Author                          | production started                             | `production.started`                         |
+| `SEND_PROOF`                        | corresponding Author, Production Editor                          | proof notification with secure action link     | `proof.sent`                                 |
+| `REQUEST_PROOF_CORRECTIONS`         | Production Editor, corresponding Author                          | correction request/receipt                     | `proof.corrections_requested`                |
+| `SEND_CORRECTED_PROOF`              | corresponding Author, Production Editor                          | corrected proof notification                   | `proof.corrected_sent`                       |
+| `APPROVE_PROOF`                     | Production Editor, corresponding Author                          | proof approval confirmation                    | `proof.approved`                             |
+| `COMPLETE_PUBLICATION_METADATA`     | Production Editor/editorial office                               | publication-readiness validation result        | `publication.ready`                          |
+| `PUBLISH`                           | Authors, editorial/production office, public cache/index workers | publication announcement/release record        | `publication.published`                      |
+| `WITHDRAW`                          | editorial office, requesting Author                              | withdrawal request/confirmation                | `manuscript.withdrawn`                       |
+| `APPROVE_WITHDRAWAL`                | Authors, HE/editorial office, assigned Reviewers if applicable   | approved withdrawal and assignment closures    | `manuscript.withdrawal_approved`             |
 
 ## 23. Database Gap Plan
 
@@ -749,24 +749,24 @@ No migration is created in Phase 1. The following is the **PROPOSED** design to 
 
 ### New models
 
-| Model | Proposed fields/relations | Constraints/indexes |
-| --- | --- | --- |
-| `EditorialScreening` | manuscript/version, screener, checklist JSON or child items, scope/anonymity/ethics/conflict/plagiarism outcomes, decision, reason, completedAt | index manuscript/time; one active/final screening per submitted version as policy requires |
-| `ReviewRound` | manuscript/version, roundNumber, status, started/closed dates, requiredReportCount, created/closed by | unique `(manuscriptId,roundNumber)`; unique or indexed `(versionId,roundNumber)`; status/deadline indexes |
-| `HandlingEditorRecommendation` | round/manuscript/version/editor, typed recommendation, rationale, submitted/locked timestamps, immutable snapshot | unique final recommendation per round; index editor/time |
-| `ManuscriptDeclaration` or typed fields | funding, conflict, ethics, data availability, originality, not-elsewhere confirmation with actor/time/version | unique declaration type per version; do not leave authoritative values in generic notes |
-| `AuthorAffiliation` | Author/manuscript-author, institution, department, city/country, ROR ID, sequence | unique ordered affiliation per manuscript author |
-| `FileUpload`/expanded `ManuscriptFile` | upload token/object version, processing status, detected MIME, scanner result, metadata report, sanitized object, display name, anonymity approval/by/time, content hash | unique bucket/key/object version; indexes processing/anonymity state; immutable hash after approval |
-| `ProofCycle` | manuscript/accepted version, sequence, proof file, sent by/date/deadline, status | unique `(manuscriptId,sequence)`; index status/deadline |
-| `ProofResponse` | proof cycle, corresponding Author, type, notes, attachment, respondedAt, proof hash | one final response per cycle; immutable after submit |
-| `Publication` | manuscript/final version/issue, status, canonical URL/slug, title/abstract/language snapshot, received/revised/accepted/published dates, pages/article number, license/copyright/funding/conflict, final HTML/PDF file IDs | unique manuscript release; unique canonical URL; unique DOI relation; status/date indexes |
-| `PublicationAuthor`/`PublicationAffiliation` | immutable public name/order/corresponding/ORCID/affiliation snapshot | unique publication/order; indexes normalized author/ORCID |
-| `ArticleFullText` | publication, sanitized HTML/content format/version/hash | unique publication/version; full-text search index consideration |
-| `ArticleReference` | publication, order, raw/formatted citation, DOI/URL/structured JSON | unique publication/order; DOI index |
-| `DoiRegistration` | publication, prefix/suffix/full DOI/target, status, registered/updated timestamps | unique normalized DOI, prefix/suffix, target URL |
-| `CrossrefDeposit` | DOI/publication, sequence, request XML/hash, response, provider IDs/status/attempt/schedule/timestamps | unique request hash/idempotency key; status/schedule index |
-| `PublicationRelation` | source publication/DOI, target DOI, relation type, notice publication | unique source-target-type |
-| `WorkflowEvent`/outbox | event type, aggregate IDs, payload, correlation/request/session/active-role IDs, status/attempts/timestamps | unique idempotency key; status/schedule and aggregate/time indexes |
+| Model                                        | Proposed fields/relations                                                                                                                                                                                                  | Constraints/indexes                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `EditorialScreening`                         | manuscript/version, screener, checklist JSON or child items, scope/anonymity/ethics/conflict/plagiarism outcomes, decision, reason, completedAt                                                                            | index manuscript/time; one active/final screening per submitted version as policy requires                |
+| `ReviewRound`                                | manuscript/version, roundNumber, status, started/closed dates, requiredReportCount, created/closed by                                                                                                                      | unique `(manuscriptId,roundNumber)`; unique or indexed `(versionId,roundNumber)`; status/deadline indexes |
+| `HandlingEditorRecommendation`               | round/manuscript/version/editor, typed recommendation, rationale, submitted/locked timestamps, immutable snapshot                                                                                                          | unique final recommendation per round; index editor/time                                                  |
+| `ManuscriptDeclaration` or typed fields      | funding, conflict, ethics, data availability, originality, not-elsewhere confirmation with actor/time/version                                                                                                              | unique declaration type per version; do not leave authoritative values in generic notes                   |
+| `AuthorAffiliation`                          | Author/manuscript-author, institution, department, city/country, ROR ID, sequence                                                                                                                                          | unique ordered affiliation per manuscript author                                                          |
+| `FileUpload`/expanded `ManuscriptFile`       | upload token/object version, processing status, detected MIME, scanner result, metadata report, sanitized object, display name, anonymity approval/by/time, content hash                                                   | unique bucket/key/object version; indexes processing/anonymity state; immutable hash after approval       |
+| `ProofCycle`                                 | manuscript/accepted version, sequence, proof file, sent by/date/deadline, status                                                                                                                                           | unique `(manuscriptId,sequence)`; index status/deadline                                                   |
+| `ProofResponse`                              | proof cycle, corresponding Author, type, notes, attachment, respondedAt, proof hash                                                                                                                                        | one final response per cycle; immutable after submit                                                      |
+| `Publication`                                | manuscript/final version/issue, status, canonical URL/slug, title/abstract/language snapshot, received/revised/accepted/published dates, pages/article number, license/copyright/funding/conflict, final HTML/PDF file IDs | unique manuscript release; unique canonical URL; unique DOI relation; status/date indexes                 |
+| `PublicationAuthor`/`PublicationAffiliation` | immutable public name/order/corresponding/ORCID/affiliation snapshot                                                                                                                                                       | unique publication/order; indexes normalized author/ORCID                                                 |
+| `ArticleFullText`                            | publication, sanitized HTML/content format/version/hash                                                                                                                                                                    | unique publication/version; full-text search index consideration                                          |
+| `ArticleReference`                           | publication, order, raw/formatted citation, DOI/URL/structured JSON                                                                                                                                                        | unique publication/order; DOI index                                                                       |
+| `DoiRegistration`                            | publication, prefix/suffix/full DOI/target, status, registered/updated timestamps                                                                                                                                          | unique normalized DOI, prefix/suffix, target URL                                                          |
+| `CrossrefDeposit`                            | DOI/publication, sequence, request XML/hash, response, provider IDs/status/attempt/schedule/timestamps                                                                                                                     | unique request hash/idempotency key; status/schedule index                                                |
+| `PublicationRelation`                        | source publication/DOI, target DOI, relation type, notice publication                                                                                                                                                      | unique source-target-type                                                                                 |
+| `WorkflowEvent`/outbox                       | event type, aggregate IDs, payload, correlation/request/session/active-role IDs, status/attempts/timestamps                                                                                                                | unique idempotency key; status/schedule and aggregate/time indexes                                        |
 
 ### Changes to existing models
 
@@ -816,20 +816,20 @@ No migration is created in Phase 1. The following is the **PROPOSED** design to 
 
 ### Modules/services/controllers to add
 
-| Proposed module/path | Main responsibilities and routes/methods |
-| --- | --- |
-| `modules/workflow` | `ManuscriptTransitionService.execute(action, context)`, transition registry, precondition policies, transactional history/audit/outbox; no generic public status setter |
-| `modules/editorial-screening` | `GET/PUT/POST complete` screening records and actions; checklist validation |
-| `modules/editor-assignments` | assign/replace/end Handling Editor; eligible editor/workload queries; resource policy |
-| `modules/files` | initiate/finalize upload, scan callbacks, anonymity review, list/download/public download; central `FileAccessPolicy` |
-| `modules/review-rounds` | create/start/close round, completion evaluator, return-to-reviewers/new-reviewers actions |
-| `modules/review-reports` | form retrieval, draft save, submit, authorized reopen/read projections |
-| `modules/recommendations` | assigned HE draft/submit/read immutable recommendation |
-| `modules/revisions` | revision requirements, Author v2+ draft/upload/submit, response letter, direct-decision/rereview handoff |
-| `modules/notifications` | list/unread/read/dismiss endpoints and event consumer |
-| `modules/production` | accepted intake, copyediting, proof cycles, Author proof response, metadata validation |
-| `modules/publication` | release validator/transaction, authenticated management and `@Public` journal/volume/issue/article/search/citation endpoints |
-| `modules/doi` | DOI canonicalization/reservation/status and Crossref payload/deposit/retry/status services |
+| Proposed module/path          | Main responsibilities and routes/methods                                                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modules/workflow`            | `ManuscriptTransitionService.execute(action, context)`, transition registry, precondition policies, transactional history/audit/outbox; no generic public status setter |
+| `modules/editorial-screening` | `GET/PUT/POST complete` screening records and actions; checklist validation                                                                                             |
+| `modules/editor-assignments`  | assign/replace/end Handling Editor; eligible editor/workload queries; resource policy                                                                                   |
+| `modules/files`               | initiate/finalize upload, scan callbacks, anonymity review, list/download/public download; central `FileAccessPolicy`                                                   |
+| `modules/review-rounds`       | create/start/close round, completion evaluator, return-to-reviewers/new-reviewers actions                                                                               |
+| `modules/review-reports`      | form retrieval, draft save, submit, authorized reopen/read projections                                                                                                  |
+| `modules/recommendations`     | assigned HE draft/submit/read immutable recommendation                                                                                                                  |
+| `modules/revisions`           | revision requirements, Author v2+ draft/upload/submit, response letter, direct-decision/rereview handoff                                                                |
+| `modules/notifications`       | list/unread/read/dismiss endpoints and event consumer                                                                                                                   |
+| `modules/production`          | accepted intake, copyediting, proof cycles, Author proof response, metadata validation                                                                                  |
+| `modules/publication`         | release validator/transaction, authenticated management and `@Public` journal/volume/issue/article/search/citation endpoints                                            |
+| `modules/doi`                 | DOI canonicalization/reservation/status and Crossref payload/deposit/retry/status services                                                                              |
 
 ### Guards and policies
 
@@ -861,15 +861,15 @@ No migration is created in Phase 1. The following is the **PROPOSED** design to 
 
 ### Routes/pages/components to add
 
-| Workspace | Proposed routes and components |
-| --- | --- |
-| Author | `/author/manuscripts/[id]`, `/author/manuscripts/[id]/edit`, `/author/manuscripts/[id]/revision`, `/author/manuscripts/[id]/proof`; timeline, decisions/comments, structured Author/coauthor editor, categorized upload manager |
+| Workspace           | Proposed routes and components                                                                                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Author              | `/author/manuscripts/[id]`, `/author/manuscripts/[id]/edit`, `/author/manuscripts/[id]/revision`, `/author/manuscripts/[id]/proof`; timeline, decisions/comments, structured Author/coauthor editor, categorized upload manager                             |
 | Managing Editor/EIC | `/editor/submissions`, `/editor/manuscripts/[id]/screening`, `/editor/manuscripts/[id]/assignment`, `/editor/manuscripts/[id]/reviews`, `/editor/manuscripts/[id]/decision`; checklist, HE selector, round monitor, confidential reports, decision composer |
-| Handling Editor | `/handling-editor/manuscripts/[id]`, reviewer search/invite/replace, round monitor, report comparison, recommendation form |
-| Reviewer | `/reviewer/invitations/[id]`, `/reviewer/assignments/[id]`, `/reviewer/assignments/[id]/report`; accept/decline/conflict, approved files, autosaved structured report, anonymous attachment |
-| Production | `/production/manuscripts/[id]`, copyediting/files, proof cycle/send, metadata/DOI validation, publication preview/release |
-| Auditor | read-only manuscript timeline/detail pages for assignment/report/decision/communication/audit projections |
-| Public | `/journal/[journal]`, `/journal/[journal]/years/[year]`, `/volume/[volume]`, `/issue/[issue]`, `/article/[article]`, `/search`, citation download and public supplement/PDF handlers |
+| Handling Editor     | `/handling-editor/manuscripts/[id]`, reviewer search/invite/replace, round monitor, report comparison, recommendation form                                                                                                                                  |
+| Reviewer            | `/reviewer/invitations/[id]`, `/reviewer/assignments/[id]`, `/reviewer/assignments/[id]/report`; accept/decline/conflict, approved files, autosaved structured report, anonymous attachment                                                                 |
+| Production          | `/production/manuscripts/[id]`, copyediting/files, proof cycle/send, metadata/DOI validation, publication preview/release                                                                                                                                   |
+| Auditor             | read-only manuscript timeline/detail pages for assignment/report/decision/communication/audit projections                                                                                                                                                   |
+| Public              | `/journal/[journal]`, `/journal/[journal]/years/[year]`, `/volume/[volume]`, `/issue/[issue]`, `/article/[article]`, `/search`, citation download and public supplement/PDF handlers                                                                        |
 
 ### API client work
 
@@ -940,41 +940,41 @@ Completion evidence must include command output and counts for unit, integration
 
 The later implementation must execute this single integrated scenario against real API/database services. Each row states the primary expected evidence; the universal assertions below apply at every step.
 
-| Step | Actor/action | Primary expected evidence |
-| --- | --- | --- |
-| 1 | Author logs in | active role `AUTHOR`, `/author/dashboard`, active-role-only permissions, session row |
-| 2 | Author creates a draft | owned `Manuscript(DRAFT)` and draft v1; history/audit |
-| 3 | Author adds metadata | title/abstract/keywords/JEL/type/declarations persisted; draft remains editable |
-| 4 | Author adds co-authors | ordered authors, affiliations, corresponding Author, ORCID snapshots; no duplicate order/email |
-| 5 | Author uploads anonymized manuscript | object scanned/sanitized/hashed; `ANONYMOUS_MANUSCRIPT`; not public |
-| 6 | Author uploads separate title page | `TITLE_PAGE`, editor-only; Reviewer policy denies it |
-| 7 | Author submits | v1/files locked; `SUBMITTED`; receipt + editor notification/communication/audit |
-| 8 | Managing Editor sees submission | journal-scoped inbox; Reviewer/other Author cannot see it |
-| 9 | Managing Editor screens | formal checklist; transition through `INITIAL_SCREENING`; history/events |
-| 10 | Managing Editor assigns Handling Editor | active `EditorAssignment`; `HANDLING_EDITOR_ASSIGNED`; HE notified |
-| 11 | Handling Editor invites two Reviewers | round 1, two eligible assignments/deadlines, invitation attempts; `REVIEWERS_INVITED` |
-| 12 | Reviewer 1 accepts | confidentiality/conflict stored; approved round files become accessible to Reviewer 1 |
-| 13 | Reviewer 2 declines | reason stored; no manuscript file access; HE notified |
-| 14 | Handling Editor invites Reviewer 3 | replacement linkage; second invitation; no duplicate active Reviewer |
-| 15 | Reviewer 3 accepts | round reaches required accepted count; `UNDER_REVIEW` |
-| 16 | Reviewer 1 submits report | typed recommendation/form answers; report locked; separate confidential/Author comments |
-| 17 | Reviewer 3 submits report | second locked report; completion evaluator sets `REVIEWS_COMPLETED` |
-| 18 | Handling Editor submits recommendation | immutable round 1 recommendation; `EDITORIAL_DECISION_PENDING`; editor notified |
-| 19 | Editor issues Major Revision | immutable decision/revision request; `MAJOR_REVISION`; selected comments delivered to Author |
-| 20 | Author receives permitted comments | no Reviewer identity/confidential comments; notification/communication/email state visible |
-| 21 | Author uploads revised manuscript | new safe clean/marked files associated with v2 draft, v1 unchanged |
-| 22 | Author uploads response-to-reviewers file | private response file linked to revision request/v2 |
-| 23 | Editor starts Review Round 2 | v2 locked/submitted; round 2 unique; `RE_REVIEW`; prior round preserved |
-| 24 | Reviewers submit round 2 reports | assignments/reports reference v2 and round 2; round 1 immutable |
-| 25 | Handling Editor submits another recommendation | recommendation references round 2 and v2; editor task/event |
-| 26 | Editor accepts | accepted decision references v2/round 2; `ACCEPTED`; production notified |
-| 27 | Manuscript enters production | `ProductionRecord`; `IN_PRODUCTION`; accepted v2 is production source |
-| 28 | Production Editor uploads proof | proof cycle/file/hash; `PROOF_SENT_TO_AUTHOR`; Author notified |
-| 29 | Author approves proof | corresponding Author's immutable approval for exact proof hash; `PROOF_APPROVED` |
-| 30 | Production Editor enters DOI/publication metadata | canonical DOI target, issue/pages or article number, license/copyright/dates; validation passes |
-| 31 | Article is published as open-access HTML | immutable publication snapshot/release; `PUBLISHED`; public canonical route without login |
-| 32 | Final PDF is downloadable | released public PDF tied to same v2/proof-approved release; secure headers/hash |
-| 33 | Public metadata is indexing-ready | citation tags, JSON-LD, sitemap entry, DOI/Crossref state, authors/ORCID/affiliations/references/license match release |
+| Step | Actor/action                                      | Primary expected evidence                                                                                              |
+| ---- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1    | Author logs in                                    | active role `AUTHOR`, `/author/dashboard`, active-role-only permissions, session row                                   |
+| 2    | Author creates a draft                            | owned `Manuscript(DRAFT)` and draft v1; history/audit                                                                  |
+| 3    | Author adds metadata                              | title/abstract/keywords/JEL/type/declarations persisted; draft remains editable                                        |
+| 4    | Author adds co-authors                            | ordered authors, affiliations, corresponding Author, ORCID snapshots; no duplicate order/email                         |
+| 5    | Author uploads anonymized manuscript              | object scanned/sanitized/hashed; `ANONYMOUS_MANUSCRIPT`; not public                                                    |
+| 6    | Author uploads separate title page                | `TITLE_PAGE`, editor-only; Reviewer policy denies it                                                                   |
+| 7    | Author submits                                    | v1/files locked; `SUBMITTED`; receipt + editor notification/communication/audit                                        |
+| 8    | Managing Editor sees submission                   | journal-scoped inbox; Reviewer/other Author cannot see it                                                              |
+| 9    | Managing Editor screens                           | formal checklist; transition through `INITIAL_SCREENING`; history/events                                               |
+| 10   | Managing Editor assigns Handling Editor           | active `EditorAssignment`; `HANDLING_EDITOR_ASSIGNED`; HE notified                                                     |
+| 11   | Handling Editor invites two Reviewers             | round 1, two eligible assignments/deadlines, invitation attempts; `REVIEWERS_INVITED`                                  |
+| 12   | Reviewer 1 accepts                                | confidentiality/conflict stored; approved round files become accessible to Reviewer 1                                  |
+| 13   | Reviewer 2 declines                               | reason stored; no manuscript file access; HE notified                                                                  |
+| 14   | Handling Editor invites Reviewer 3                | replacement linkage; second invitation; no duplicate active Reviewer                                                   |
+| 15   | Reviewer 3 accepts                                | round reaches required accepted count; `UNDER_REVIEW`                                                                  |
+| 16   | Reviewer 1 submits report                         | typed recommendation/form answers; report locked; separate confidential/Author comments                                |
+| 17   | Reviewer 3 submits report                         | second locked report; completion evaluator sets `REVIEWS_COMPLETED`                                                    |
+| 18   | Handling Editor submits recommendation            | immutable round 1 recommendation; `EDITORIAL_DECISION_PENDING`; editor notified                                        |
+| 19   | Editor issues Major Revision                      | immutable decision/revision request; `MAJOR_REVISION`; selected comments delivered to Author                           |
+| 20   | Author receives permitted comments                | no Reviewer identity/confidential comments; notification/communication/email state visible                             |
+| 21   | Author uploads revised manuscript                 | new safe clean/marked files associated with v2 draft, v1 unchanged                                                     |
+| 22   | Author uploads response-to-reviewers file         | private response file linked to revision request/v2                                                                    |
+| 23   | Editor starts Review Round 2                      | v2 locked/submitted; round 2 unique; `RE_REVIEW`; prior round preserved                                                |
+| 24   | Reviewers submit round 2 reports                  | assignments/reports reference v2 and round 2; round 1 immutable                                                        |
+| 25   | Handling Editor submits another recommendation    | recommendation references round 2 and v2; editor task/event                                                            |
+| 26   | Editor accepts                                    | accepted decision references v2/round 2; `ACCEPTED`; production notified                                               |
+| 27   | Manuscript enters production                      | `ProductionRecord`; `IN_PRODUCTION`; accepted v2 is production source                                                  |
+| 28   | Production Editor uploads proof                   | proof cycle/file/hash; `PROOF_SENT_TO_AUTHOR`; Author notified                                                         |
+| 29   | Author approves proof                             | corresponding Author's immutable approval for exact proof hash; `PROOF_APPROVED`                                       |
+| 30   | Production Editor enters DOI/publication metadata | canonical DOI target, issue/pages or article number, license/copyright/dates; validation passes                        |
+| 31   | Article is published as open-access HTML          | immutable publication snapshot/release; `PUBLISHED`; public canonical route without login                              |
+| 32   | Final PDF is downloadable                         | released public PDF tied to same v2/proof-approved release; secure headers/hash                                        |
+| 33   | Public metadata is indexing-ready                 | citation tags, JSON-LD, sitemap entry, DOI/Crossref state, authors/ORCID/affiliations/references/license match release |
 
 At every step, the test must assert:
 
