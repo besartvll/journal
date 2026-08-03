@@ -102,6 +102,9 @@ enum FileCategory {
   TITLE_PAGE
   COVER_LETTER
   SUPPLEMENTARY_MATERIAL
+  ANONYMOUS_SUPPLEMENTARY
+  IDENTIFYING_SUPPLEMENTARY
+  OTHER_EDITORIAL_FILE
   ETHICAL_APPROVAL
   DATA_FILE
   SIMILARITY_REPORT
@@ -113,6 +116,36 @@ enum FileCategory {
   PROOF
   COPYRIGHT_FORM
   PUBLISHED_ARTICLE
+}
+
+enum FileProcessingStatus {
+  PENDING_UPLOAD
+  UPLOADED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum ScreeningOutcome {
+  RETURN_FOR_CORRECTION
+  DESK_REJECT
+  PROCEED_TO_REVIEW
+}
+
+enum ReviewRoundStatus {
+  REVIEWER_SELECTION
+  INVITING
+  UNDER_REVIEW
+  REVIEWS_COMPLETED
+  CANCELLED
+}
+
+enum ReviewerRecommendation {
+  ACCEPT
+  MINOR_REVISION
+  MAJOR_REVISION
+  REJECT
+  RESUBMIT_FOR_REVIEW
 }
 
 enum ProductionStatus {
@@ -343,53 +376,61 @@ model Keyword {
 }
 
 model Manuscript {
-  id                    String                    @id @default(uuid()) @db.Uuid
-  journalId             String                    @db.Uuid
-  manuscriptId          String?
-  submissionDate        DateTime?
-  title                 String
-  shortTitle            String?
-  abstract              String
-  articleTypeId         String                    @db.Uuid
-  researchArea          String?
-  language              String                    @default("en")
-  correspondingAuthorId String?                   @db.Uuid
-  currentVersionId      String?                   @unique @db.Uuid
-  status                ManuscriptStatus          @default(DRAFT)
-  handlingEditorId      String?                   @db.Uuid
-  sectionEditorId       String?                   @db.Uuid
-  latestDecisionId      String?                   @unique @db.Uuid
-  decisionDate          DateTime?
-  doi                   String?
-  volume                String?
-  issue                 String?
-  pageRange             String?
-  publicationDate       DateTime?
-  coverLetter           String?
-  notes                 String?
-  internalNotes         String?
-  createdById           String?                   @db.Uuid
-  updatedById           String?                   @db.Uuid
-  createdAt             DateTime                  @default(now())
-  updatedAt             DateTime                  @updatedAt
-  deletedAt             DateTime?
-  journal               Journal                   @relation(fields: [journalId], references: [id])
-  articleType           ArticleType               @relation(fields: [articleTypeId], references: [id])
-  authors               ManuscriptAuthor[]
-  versions              ManuscriptVersion[]       @relation("ManuscriptVersions")
-  currentVersion        ManuscriptVersion?        @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
-  files                 ManuscriptFile[]
-  editorAssignments     EditorAssignment[]
-  reviewerAssignments   ReviewerAssignment[]
-  decisions             EditorialDecision[]       @relation("ManuscriptDecisions")
-  latestDecision        EditorialDecision?        @relation("LatestDecision", fields: [latestDecisionId], references: [id], onDelete: SetNull)
-  communications        CommunicationLog[]
-  revisionRequests      RevisionRequest[]
-  statusHistory         ManuscriptStatusHistory[]
-  productionRecord      ProductionRecord?
-  publishedArticle      PublishedArticle?
-  keywords              ManuscriptKeyword[]
-  jelCodes              ManuscriptJelCode[]
+  id                      String                    @id @default(uuid()) @db.Uuid
+  journalId               String                    @db.Uuid
+  manuscriptId            String?
+  submissionDate          DateTime?
+  title                   String
+  shortTitle              String?
+  abstract                String
+  articleTypeId           String                    @db.Uuid
+  researchArea            String?
+  language                String                    @default("en")
+  correspondingAuthorId   String?                   @db.Uuid
+  currentVersionId        String?                   @unique @db.Uuid
+  status                  ManuscriptStatus          @default(DRAFT)
+  handlingEditorId        String?                   @db.Uuid
+  sectionEditorId         String?                   @db.Uuid
+  latestDecisionId        String?                   @unique @db.Uuid
+  decisionDate            DateTime?
+  doi                     String?
+  volume                  String?
+  issue                   String?
+  pageRange               String?
+  publicationDate         DateTime?
+  coverLetter             String?
+  fundingInformation      String?
+  conflictOfInterest      String?
+  ethicalDeclarations     String?
+  dataAvailability        String?
+  originalityConfirmed    Boolean                   @default(false)
+  notUnderReviewElsewhere Boolean                   @default(false)
+  notes                   String?
+  internalNotes           String?
+  createdById             String?                   @db.Uuid
+  updatedById             String?                   @db.Uuid
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  deletedAt               DateTime?
+  journal                 Journal                   @relation(fields: [journalId], references: [id])
+  articleType             ArticleType               @relation(fields: [articleTypeId], references: [id])
+  authors                 ManuscriptAuthor[]
+  versions                ManuscriptVersion[]       @relation("ManuscriptVersions")
+  currentVersion          ManuscriptVersion?        @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  files                   ManuscriptFile[]
+  editorAssignments       EditorAssignment[]
+  reviewerAssignments     ReviewerAssignment[]
+  decisions               EditorialDecision[]       @relation("ManuscriptDecisions")
+  latestDecision          EditorialDecision?        @relation("LatestDecision", fields: [latestDecisionId], references: [id], onDelete: SetNull)
+  communications          CommunicationLog[]
+  revisionRequests        RevisionRequest[]
+  statusHistory           ManuscriptStatusHistory[]
+  screenings              EditorialScreening[]
+  reviewRounds            ReviewRound[]
+  productionRecord        ProductionRecord?
+  publishedArticle        PublishedArticle?
+  keywords                ManuscriptKeyword[]
+  jelCodes                ManuscriptJelCode[]
 
   @@unique([journalId, manuscriptId])
   @@index([journalId, status])
@@ -441,6 +482,8 @@ model ManuscriptVersion {
   communications      CommunicationLog[]
   revisionRequests    RevisionRequest[]
   statusHistory       ManuscriptStatusHistory[]
+  screenings          EditorialScreening[]
+  reviewRounds        ReviewRound[]
 
   @@unique([manuscriptId, versionNumber])
   @@index([manuscriptId, submittedAt])
@@ -448,27 +491,80 @@ model ManuscriptVersion {
 }
 
 model ManuscriptFile {
-  id                       String             @id @default(uuid()) @db.Uuid
-  manuscriptId             String             @db.Uuid
-  versionId                String?            @db.Uuid
+  id                       String               @id @default(uuid()) @db.Uuid
+  manuscriptId             String               @db.Uuid
+  versionId                String?              @db.Uuid
   originalFilename         String
   generatedStorageFilename String
   mimeType                 String
   sizeBytes                BigInt
   checksum                 String
-  uploadedById             String?            @db.Uuid
-  uploadedAt               DateTime           @default(now())
+  uploadedById             String?              @db.Uuid
+  uploadedAt               DateTime             @default(now())
   category                 FileCategory
   visibility               FileVisibility
   storagePath              String
-  active                   Boolean            @default(true)
+  active                   Boolean              @default(true)
+  processingStatus         FileProcessingStatus @default(PENDING_UPLOAD)
+  reviewerApprovedAt       DateTime?
+  reviewerApprovedById     String?              @db.Uuid
+  metadataSanitizedAt      DateTime?
+  metadataSanitizationNote String?
   metadata                 Json?
   deletedAt                DateTime?
-  manuscript               Manuscript         @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
-  version                  ManuscriptVersion? @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  manuscript               Manuscript           @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  version                  ManuscriptVersion?   @relation(fields: [versionId], references: [id], onDelete: Cascade)
 
   @@index([manuscriptId, versionId, category])
   @@map("manuscript_files")
+}
+
+model EditorialScreening {
+  id                  String            @id @default(uuid()) @db.Uuid
+  manuscriptId        String            @db.Uuid
+  versionId           String            @db.Uuid
+  screenedById        String            @db.Uuid
+  completenessPassed  Boolean
+  scopePassed         Boolean
+  anonymizationPassed Boolean
+  ethicsPassed        Boolean
+  conflictPassed      Boolean
+  plagiarismPassed    Boolean
+  filesPassed         Boolean
+  formattingPassed    Boolean
+  plagiarismNotes     String?
+  outcome             ScreeningOutcome
+  message             String
+  completedAt         DateTime          @default(now())
+  createdAt           DateTime          @default(now())
+  manuscript          Manuscript        @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  version             ManuscriptVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@index([manuscriptId, completedAt])
+  @@index([versionId, outcome])
+  @@map("editorial_screenings")
+}
+
+model ReviewRound {
+  id                  String               @id @default(uuid()) @db.Uuid
+  manuscriptId        String               @db.Uuid
+  versionId           String               @db.Uuid
+  roundNumber         Int
+  status              ReviewRoundStatus    @default(REVIEWER_SELECTION)
+  requiredReviewCount Int                  @default(2)
+  createdById         String               @db.Uuid
+  startedAt           DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  manuscript          Manuscript           @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  version             ManuscriptVersion    @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  assignments         ReviewerAssignment[]
+  reports             ReviewReport[]
+
+  @@unique([manuscriptId, roundNumber])
+  @@index([versionId, status])
+  @@map("review_rounds")
 }
 
 model EditorialBoardMember {
@@ -564,6 +660,7 @@ model ReviewerAssignment {
   assignmentId                     String              @unique
   manuscriptId                     String              @db.Uuid
   versionId                        String              @db.Uuid
+  reviewRoundId                    String?             @db.Uuid
   reviewerId                       String              @db.Uuid
   reviewerName                     String
   handlingEditorId                 String?             @db.Uuid
@@ -580,6 +677,9 @@ model ReviewerAssignment {
   reviewAcknowledgmentSent         Boolean             @default(false)
   certificateId                    String?
   notes                            String?
+  declineReason                    String?
+  replacementForId                 String?             @db.Uuid
+  invitationTokenHash              String?
   conflictOfInterestDeclaration    String?
   confidentialityAgreementAccepted Boolean             @default(false)
   active                           Boolean             @default(true)
@@ -588,12 +688,14 @@ model ReviewerAssignment {
   cancelledAt                      DateTime?
   manuscript                       Manuscript          @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
   version                          ManuscriptVersion   @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  reviewRound                      ReviewRound?        @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
   reviewer                         Reviewer            @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
   reviewReports                    ReviewReport[]
   communications                   CommunicationLog[]
   reminderExecutions               ReminderExecution[]
 
   @@index([versionId, status])
+  @@index([reviewRoundId, status])
   @@index([reviewerId, active])
   @@map("reviewer_assignments")
 }
@@ -629,25 +731,37 @@ model ReviewFormQuestion {
 }
 
 model ReviewReport {
-  id                            String             @id @default(uuid()) @db.Uuid
-  assignmentId                  String             @db.Uuid
-  versionId                     String             @db.Uuid
-  recommendation                String
-  confidentialCommentsToEditor  String?
-  commentsToAuthors             String
-  conflictOfInterestDeclaration String?
-  draft                         Boolean            @default(true)
-  submittedAt                   DateTime?
-  lockedAt                      DateTime?
-  reopenedAt                    DateTime?
-  reopenedById                  String?            @db.Uuid
-  createdAt                     DateTime           @default(now())
-  updatedAt                     DateTime           @updatedAt
-  assignment                    ReviewerAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  version                       ManuscriptVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  answers                       ReviewAnswer[]
+  id                             String                  @id @default(uuid()) @db.Uuid
+  assignmentId                   String                  @db.Uuid
+  versionId                      String                  @db.Uuid
+  reviewRoundId                  String?                 @db.Uuid
+  recommendation                 String
+  recommendationCode             ReviewerRecommendation?
+  overallAssessment              String?
+  originalityAssessment          String?
+  methodologyAssessment          String?
+  literatureReviewAssessment     String?
+  clarityStructureAssessment     String?
+  academicContributionAssessment String?
+  ethicsConcerns                 String?
+  annotatedFileId                String?                 @db.Uuid
+  confidentialCommentsToEditor   String?
+  commentsToAuthors              String
+  conflictOfInterestDeclaration  String?
+  draft                          Boolean                 @default(true)
+  submittedAt                    DateTime?
+  lockedAt                       DateTime?
+  reopenedAt                     DateTime?
+  reopenedById                   String?                 @db.Uuid
+  createdAt                      DateTime                @default(now())
+  updatedAt                      DateTime                @updatedAt
+  assignment                     ReviewerAssignment      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  version                        ManuscriptVersion       @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  reviewRound                    ReviewRound?            @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
+  answers                        ReviewAnswer[]
 
   @@index([assignmentId])
+  @@index([reviewRoundId, submittedAt])
   @@map("review_reports")
 }
 
@@ -962,11 +1076,18 @@ model AuditLog {
   ipAddress      String?
   userAgent      String?
   requestId      String?
+  sessionId      String?  @db.Uuid
+  activeRoleKey  String?
+  manuscriptId   String?  @db.Uuid
+  versionId      String?  @db.Uuid
+  reviewRoundId  String?  @db.Uuid
+  metadata       Json?
   createdAt      DateTime @default(now())
   user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([entityType, entityId])
   @@index([createdAt])
+  @@index([manuscriptId, createdAt])
   @@map("audit_logs")
 }
 

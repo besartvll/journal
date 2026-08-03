@@ -54,15 +54,39 @@ export class CommunicationsService {
         plainTextBody: input.notes ?? input.subject,
       },
     });
-    await this.emailQueue.add(
-      "send",
-      { idempotencyKey, communicationLogId: log.id },
-      {
-        jobId: idempotencyKey,
-        attempts: 5,
-        backoff: { type: "exponential", delay: 10_000 },
-      },
-    );
+    await this.enqueueRecordedEmail(idempotencyKey, log.id);
     return log;
+  }
+
+  async enqueueRecordedEmail(
+    idempotencyKey: string,
+    communicationLogId: string,
+  ) {
+    try {
+      await this.emailQueue.add(
+        "send",
+        { idempotencyKey, communicationLogId },
+        {
+          jobId: idempotencyKey,
+          attempts: 5,
+          backoff: { type: "exponential", delay: 10_000 },
+        },
+      );
+      return true;
+    } catch (error) {
+      const failureReason =
+        error instanceof Error ? error.message : "Email queue unavailable";
+      await this.prisma.$transaction([
+        this.prisma.emailQueue.update({
+          where: { idempotencyKey },
+          data: { status: "FAILED", failureReason },
+        }),
+        this.prisma.communicationLog.update({
+          where: { id: communicationLogId },
+          data: { deliveryStatus: "FAILED", notes: failureReason },
+        }),
+      ]);
+      return false;
+    }
   }
 }

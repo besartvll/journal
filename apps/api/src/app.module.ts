@@ -23,6 +23,8 @@ import { AuditModule } from "./modules/audit/audit.module";
 import { OperationsModule } from "./modules/operations/operations.module";
 import { RolesModule } from "./modules/roles/roles.module";
 import { RbacGuard } from "./common/rbac.guard";
+import { WorkflowModule } from "./modules/workflow/workflow.module";
+import { NotificationsModule } from "./modules/notifications/notifications.module";
 
 @Module({
   imports: [
@@ -43,6 +45,8 @@ import { RbacGuard } from "./common/rbac.guard";
     JwtModule.register({ global: true }),
     PrismaModule,
     AuditModule,
+    WorkflowModule,
+    NotificationsModule,
     AuthModule,
     UsersModule,
     JournalsModule,

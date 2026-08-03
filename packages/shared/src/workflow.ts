@@ -1,3 +1,5 @@
+import { ROLE_KEYS, type RoleKey } from "./permissions";
+
 export const MANUSCRIPT_STATUSES = [
   "Draft",
   "Submitted",
@@ -127,6 +129,84 @@ export const MANUSCRIPT_TRANSITIONS: Record<
 export function canTransition(from: ManuscriptStatus, to: ManuscriptStatus) {
   return MANUSCRIPT_TRANSITIONS[from]?.includes(to) ?? false;
 }
+
+export const PHASE_2_WORKFLOW_ACTIONS = {
+  submitManuscript: "SUBMIT_MANUSCRIPT",
+  startScreening: "START_SCREENING",
+  returnForCorrection: "RETURN_FOR_CORRECTION",
+  deskReject: "DESK_REJECT",
+  proceedToHandlingEditor: "PROCEED_TO_HANDLING_EDITOR",
+  assignHandlingEditor: "ASSIGN_HANDLING_EDITOR",
+  beginReviewerSelection: "BEGIN_REVIEWER_SELECTION",
+  sendReviewerInvitations: "SEND_REVIEWER_INVITATIONS",
+  startReview: "START_REVIEW",
+  completeReviews: "COMPLETE_REVIEWS",
+} as const;
+
+export type Phase2WorkflowAction =
+  (typeof PHASE_2_WORKFLOW_ACTIONS)[keyof typeof PHASE_2_WORKFLOW_ACTIONS];
+
+export type Phase2TransitionDefinition = {
+  from: readonly string[];
+  to: string;
+  roles: readonly RoleKey[];
+};
+
+export const PHASE_2_TRANSITIONS: Record<
+  Phase2WorkflowAction,
+  Phase2TransitionDefinition
+> = {
+  SUBMIT_MANUSCRIPT: {
+    from: ["DRAFT", "RETURNED_FOR_TECHNICAL_CORRECTIONS"],
+    to: "SUBMITTED",
+    roles: [ROLE_KEYS.author],
+  },
+  START_SCREENING: {
+    from: ["SUBMITTED"],
+    to: "ADMINISTRATIVE_CHECK",
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
+  },
+  RETURN_FOR_CORRECTION: {
+    from: ["ADMINISTRATIVE_CHECK"],
+    to: "RETURNED_FOR_TECHNICAL_CORRECTIONS",
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
+  },
+  DESK_REJECT: {
+    from: ["ADMINISTRATIVE_CHECK"],
+    to: "DESK_REJECTED",
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
+  },
+  PROCEED_TO_HANDLING_EDITOR: {
+    from: ["ADMINISTRATIVE_CHECK"],
+    to: "AWAITING_EDITOR_ASSIGNMENT",
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
+  },
+  ASSIGN_HANDLING_EDITOR: {
+    from: ["AWAITING_EDITOR_ASSIGNMENT"],
+    to: "EDITOR_ASSIGNED",
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
+  },
+  BEGIN_REVIEWER_SELECTION: {
+    from: ["EDITOR_ASSIGNED"],
+    to: "REVIEWER_SELECTION",
+    roles: [ROLE_KEYS.handlingEditor],
+  },
+  SEND_REVIEWER_INVITATIONS: {
+    from: ["REVIEWER_SELECTION"],
+    to: "REVIEWERS_INVITED",
+    roles: [ROLE_KEYS.handlingEditor],
+  },
+  START_REVIEW: {
+    from: ["REVIEWERS_INVITED"],
+    to: "UNDER_REVIEW",
+    roles: [ROLE_KEYS.reviewer],
+  },
+  COMPLETE_REVIEWS: {
+    from: ["UNDER_REVIEW"],
+    to: "REVIEWS_COMPLETED",
+    roles: [ROLE_KEYS.reviewer],
+  },
+};
 
 export function formatManuscriptId(
   year: number,
