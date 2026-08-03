@@ -79,7 +79,7 @@ unset.
 ## Expected Startup Signals
 
 The API must report `Found 0 errors` in watch mode and
-`Nest application successfully started`. `/api/health` must report PostgreSQL
+`Nest application successfully started`. `/health` must report PostgreSQL
 and Redis readiness. The web app must load the role routes without console or
 runtime errors.
 
