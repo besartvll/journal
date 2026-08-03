@@ -67,6 +67,33 @@ const workspaces = [
   },
 ] as const;
 
+const phaseTwoPages = [
+  {
+    role: "Managing Editor",
+    email: "managing.editor@example.org",
+    route: "/editor/submissions",
+    heading: "Submission queue",
+  },
+  {
+    role: "Handling Editor",
+    email: "handling.editor@example.org",
+    route: "/handling-editor/manuscripts",
+    heading: "Assigned manuscripts",
+  },
+  {
+    role: "Reviewer",
+    email: "reviewer@example.org",
+    route: "/reviewer/assignments",
+    heading: "Reviewer assignments",
+  },
+  {
+    role: "Author",
+    email: "author@example.org",
+    route: "/manuscripts/new",
+    heading: "New manuscript submission",
+  },
+] as const;
+
 for (const workspace of workspaces) {
   test(`${workspace.role} redirects, renders its menu, and restores`, async ({
     page,
@@ -90,6 +117,19 @@ for (const workspace of workspaces) {
     await expect(page).toHaveURL(new RegExp(`${workspace.route}$`));
     await expect(
       page.getByRole("heading", { name: workspace.heading }),
+    ).toBeVisible();
+  });
+}
+
+for (const phaseTwoPage of phaseTwoPages) {
+  test(`${phaseTwoPage.role} can load the Phase 2 ${phaseTwoPage.heading}`, async ({
+    page,
+  }) => {
+    await login(page, phaseTwoPage.email);
+    await page.goto(phaseTwoPage.route);
+    await expect(page).toHaveURL(new RegExp(`${phaseTwoPage.route}$`));
+    await expect(
+      page.getByRole("heading", { name: phaseTwoPage.heading }),
     ).toBeVisible();
   });
 }

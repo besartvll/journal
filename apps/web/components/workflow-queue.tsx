@@ -27,12 +27,13 @@ export function WorkflowQueue({
   requiredPermission: string | readonly string[];
   statuses?: string[];
 }) {
-  const { authFetch } = useAuth();
+  const { accessToken, authFetch } = useAuth();
   const [rows, setRows] = useState<QueueRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!accessToken) return;
     authFetch("/manuscripts?page=1&pageSize=100")
       .then(parseResponse<{ items: QueueRow[] }>)
       .then((payload) => setRows(payload.items))
@@ -42,7 +43,7 @@ export function WorkflowQueue({
         ),
       )
       .finally(() => setLoading(false));
-  }, [authFetch]);
+  }, [accessToken, authFetch]);
 
   const visible = statuses?.length
     ? rows.filter((row) => statuses.includes(row.status))

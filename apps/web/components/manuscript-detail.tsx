@@ -77,12 +77,13 @@ type ReviewerCandidate = {
 };
 
 export function ManuscriptDetail({ manuscriptId }: { manuscriptId: string }) {
-  const { activeRole, authFetch } = useAuth();
+  const { accessToken, activeRole, authFetch } = useAuth();
   const [manuscript, setManuscript] = useState<Manuscript | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!accessToken) return;
     setLoading(true);
     setError(null);
     try {
@@ -98,7 +99,7 @@ export function ManuscriptDetail({ manuscriptId }: { manuscriptId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [authFetch, manuscriptId]);
+  }, [accessToken, authFetch, manuscriptId]);
 
   useEffect(() => {
     void load();

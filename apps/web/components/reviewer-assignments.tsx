@@ -60,12 +60,13 @@ type ReviewReport = {
 };
 
 export function ReviewerAssignmentList() {
-  const { authFetch } = useAuth();
+  const { accessToken, authFetch } = useAuth();
   const [assignments, setAssignments] = useState<ReviewerAssignment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!accessToken) return;
     authFetch("/reviewer-assignments")
       .then(parseResponse<ReviewerAssignment[]>)
       .then(setAssignments)
@@ -77,7 +78,7 @@ export function ReviewerAssignmentList() {
         ),
       )
       .finally(() => setLoading(false));
-  }, [authFetch]);
+  }, [accessToken, authFetch]);
 
   return (
     <AppShell
@@ -151,12 +152,13 @@ export function ReviewerAssignmentDetail({
 }: {
   assignmentId: string;
 }) {
-  const { authFetch } = useAuth();
+  const { accessToken, authFetch } = useAuth();
   const [assignment, setAssignment] = useState<ReviewerAssignment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    if (!accessToken) return;
     setLoading(true);
     setError(null);
     try {
@@ -173,7 +175,7 @@ export function ReviewerAssignmentDetail({
     } finally {
       setLoading(false);
     }
-  }, [assignmentId, authFetch]);
+  }, [accessToken, assignmentId, authFetch]);
 
   useEffect(() => {
     void load();
