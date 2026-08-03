@@ -113,7 +113,8 @@ only while the manuscript remains `UNDER_REVIEW`.
 | `POST`      | `/api/editorial-screening`                           | Complete screening                         |
 | `GET`       | `/api/editor-assignments/eligible`                   | List eligible Handling Editors             |
 | `GET/POST`  | `/api/editor-assignments/manuscript/:id`             | Read history or assign an editor           |
-| `GET/POST`  | `/api/review-rounds/manuscript/:id`                  | Read or start a round                      |
+| `GET`       | `/api/review-rounds/manuscript/:id`                  | Read review rounds                         |
+| `POST`      | `/api/review-rounds/manuscript/:id/start`            | Start a review round                       |
 | `GET`       | `/api/reviewers`                                     | Search safe Reviewer profiles and workload |
 | `POST`      | `/api/reviewer-assignments/invite`                   | Invite one Reviewer                        |
 | `POST`      | `/api/reviewer-assignments/invite-batch`             | Invite multiple Reviewers                  |
@@ -123,7 +124,8 @@ only while the manuscript remains `UNDER_REVIEW`.
 | `GET`       | `/api/review-reports/assignment/:id`                 | Read a scoped report                       |
 | `POST`      | `/api/review-reports`                                | Save draft or submit final report          |
 | `PATCH`     | `/api/review-reports/:id/reopen`                     | Explicitly reopen a final report           |
-| `GET/PATCH` | `/api/notifications`                                 | List and mark notifications read           |
+| `GET`       | `/api/notifications`                                 | List notifications                         |
+| `PATCH`     | `/api/notifications/:id/read`                        | Mark a notification read                   |
 
 ## Frontend Routes
 
