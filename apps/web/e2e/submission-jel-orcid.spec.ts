@@ -125,6 +125,10 @@ test("JEL and ORCID values survive a draft reload and API errors stay inline", a
       await route.fulfill({ json: draft });
       return;
     }
+    if (path === `/files/manuscript/${draftId}` && request.method() === "GET") {
+      await route.fulfill({ json: [] });
+      return;
+    }
 
     await route.fulfill({ status: 404, json: { message: "Not mocked" } });
   });
@@ -158,7 +162,7 @@ test("JEL and ORCID values survive a draft reload and API errors stay inline", a
 
   await page.getByRole("button", { name: "Submit manuscript" }).click();
   await expect(
-    page.getByText("Select at least two JEL codes before final submission."),
+    page.getByText("Select at least 2 JEL codes.").first(),
   ).toBeVisible();
 
   await selectJelCode(page, "F30");
@@ -172,7 +176,123 @@ test("JEL and ORCID values survive a draft reload and API errors stay inline", a
 
   await page.getByRole("button", { name: "3. Authors" }).click();
   await page.getByLabel("ORCID").fill("0000-0002-1825-0098");
-  await expect(page.getByText("ORCID checksum is invalid.")).toBeVisible();
+  await expect(page.locator("#corresponding-orcid-error")).toHaveText(
+    "ORCID checksum is invalid.",
+  );
+  expect(pageErrors).toEqual([]);
+});
+
+test("final validation marks steps, lists every issue, and focuses the first invalid field", async ({
+  page,
+}) => {
+  const pageErrors: Error[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error));
+  await page.context().addCookies([
+    {
+      name: "jms_refresh",
+      value: "mock-refresh-token",
+      url: process.env.E2E_BASE_URL ?? "http://localhost:3000",
+    },
+  ]);
+
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.slice(url.pathname.indexOf("/api/") + 4);
+
+    if (path === "/auth/refresh" && request.method() === "POST") {
+      await route.fulfill({ json: sessionFixture() });
+      return;
+    }
+    if (path === "/notifications" && request.method() === "GET") {
+      await route.fulfill({ json: { items: [], unread: 0 } });
+      return;
+    }
+    if (path === "/journals" && request.method() === "GET") {
+      await route.fulfill({
+        json: [
+          {
+            id: journalId,
+            name: "Journal of Economy and its Applications",
+            articleTypes: [{ id: articleTypeId, name: "Research Article" }],
+          },
+        ],
+      });
+      return;
+    }
+    if (path === "/jel-codes" && request.method() === "GET") {
+      await route.fulfill({ json: jelCodes });
+      return;
+    }
+    await route.fulfill({ status: 404, json: { message: "Not mocked" } });
+  });
+
+  await page.goto("/manuscripts/new");
+  await expect(page.getByLabel("Journal").locator("option")).toHaveCount(2);
+  await page.getByLabel("Journal").selectOption(journalId);
+  await page.getByLabel("Article type").selectOption(articleTypeId);
+  await page.getByRole("button", { name: "6. Review" }).click();
+  await page.getByRole("button", { name: "Submit manuscript" }).click();
+
+  const metadataTab = page.getByRole("button", { name: /^2\. Metadata/ });
+  await expect(metadataTab).toHaveAttribute("aria-current", "step");
+  await expect(metadataTab).toHaveAttribute("data-has-errors", "true");
+  await expect(
+    page.getByRole("button", { name: /^3\. Authors/ }),
+  ).toHaveAttribute("data-has-errors", "true");
+  await expect(
+    page.getByRole("button", { name: /^4\. Files/ }),
+  ).toHaveAttribute("data-has-errors", "true");
+  await expect(
+    page.getByRole("button", { name: /^5\. Declarations/ }),
+  ).toHaveAttribute("data-has-errors", "true");
+
+  const title = page.getByLabel("Manuscript title");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Title is required.").last()).toBeVisible();
+  await expect(page.getByText("Abstract is required.").last()).toBeVisible();
+  await expect(
+    page.getByText("Select at least 2 JEL codes.").last(),
+  ).toBeVisible();
+
+  const summary = page.getByRole("alert", {
+    name: "Submission validation summary",
+  });
+  await expect(
+    summary.getByText("Anonymous manuscript file is required."),
+  ).toBeVisible();
+  await expect(
+    summary.getByText("Ethical declarations are required."),
+  ).toBeVisible();
+
+  await title.fill("A complete manuscript title");
+  await expect(summary.getByText("Title is required.")).toHaveCount(0);
+  await expect(title).toHaveAttribute("aria-invalid", "false");
+
+  await page.getByRole("button", { name: /^4\. Files/ }).click();
+  await expect(
+    page
+      .locator('[data-validation-field="anonymousManuscript"]')
+      .getByText("Anonymous manuscript file is required."),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: /^5\. Declarations/ }).click();
+  await expect(
+    page
+      .locator('[data-validation-field="ethicalDeclarations"]')
+      .getByText("Ethical declarations are required."),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-validation-field="originalityConfirmed"]'),
+  ).toHaveAttribute("aria-invalid", "true");
+
+  await page.getByRole("button", { name: /^6\. Review/ }).click();
+  await expect(summary).toContainText("Abstract is required.");
+  await expect(summary).toContainText("Select at least 2 JEL codes.");
+  await expect(summary).toContainText(
+    "Confirm that the manuscript is not under review elsewhere.",
+  );
   expect(pageErrors).toEqual([]);
 });
 

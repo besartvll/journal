@@ -89,6 +89,11 @@ export function JelCodeMultiselect({
       <div className="relative">
         <input
           id={inputId}
+          className={
+            error
+              ? "border-red-500 focus:border-red-600 focus:ring-red-600/20"
+              : undefined
+          }
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={open}
