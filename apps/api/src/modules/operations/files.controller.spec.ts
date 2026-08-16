@@ -1,3 +1,8 @@
+jest.mock("@aws-sdk/s3-request-presigner", () => ({
+  getSignedUrl: jest.fn(),
+}));
+
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { FilesController } from "./files.controller";
 
@@ -12,6 +17,49 @@ const reviewer = {
 };
 
 describe("FilesController resource authorization", () => {
+  it("signs the native SHA-256 checksum required for upload", async () => {
+    const checksum = "ab".repeat(32);
+    const checksumBase64 = Buffer.from(checksum, "hex").toString("base64");
+    (getSignedUrl as jest.Mock).mockResolvedValue("https://storage/upload");
+    const prisma = {
+      manuscript: {
+        findFirst: jest.fn().mockResolvedValue({ id: "manuscript-1" }),
+      },
+      manuscriptFile: {
+        create: jest.fn().mockResolvedValue({
+          id: "file-1",
+          sizeBytes: 100n,
+          storagePath: "expected/object.pdf",
+        }),
+      },
+    };
+    const controller = new FilesController(
+      prisma as never,
+      { log: jest.fn() } as never,
+      {} as never,
+    );
+
+    const initiated = await controller.initiateUpload(
+      "manuscript-1",
+      {
+        versionId: "version-1",
+        filename: "manuscript.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 100,
+        category: "ANONYMOUS_MANUSCRIPT",
+        checksum,
+      },
+      { ...reviewer, sub: "author-1", activeRoleKey: "AUTHOR" },
+    );
+
+    const command = (getSignedUrl as jest.Mock).mock.calls[0][1];
+    const options = (getSignedUrl as jest.Mock).mock.calls[0][2];
+    expect(command.input.ChecksumSHA256).toBe(checksumBase64);
+    expect(options.signableHeaders).toContain("x-amz-checksum-sha256");
+    expect(options.unhoistableHeaders).toContain("x-amz-checksum-sha256");
+    expect(initiated.headers["x-amz-checksum-sha256"]).toBe(checksumBase64);
+  });
+
   it("hides files for an unassigned manuscript", async () => {
     const prisma = {
       manuscript: { findFirst: jest.fn().mockResolvedValue(null) },

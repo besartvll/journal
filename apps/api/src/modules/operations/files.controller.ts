@@ -158,6 +158,7 @@ export class FilesController {
         Key: storagePath,
         ContentType: dto.mimeType,
         Metadata: { sha256: dto.checksum.toLowerCase() },
+        ChecksumSHA256: checksumHeader(dto.checksum),
       }),
       uploadSigningOptions(),
     );
@@ -178,6 +179,7 @@ export class FilesController {
       headers: {
         "Content-Type": dto.mimeType,
         "x-amz-meta-sha256": dto.checksum.toLowerCase(),
+        "x-amz-checksum-sha256": checksumHeader(dto.checksum),
       },
     };
   }
@@ -223,6 +225,7 @@ export class FilesController {
         Key: storagePath,
         ContentType: dto.mimeType,
         Metadata: { sha256: dto.checksum.toLowerCase() },
+        ChecksumSHA256: checksumHeader(dto.checksum),
       }),
       uploadSigningOptions(),
     );
@@ -243,6 +246,7 @@ export class FilesController {
       headers: {
         "Content-Type": dto.mimeType,
         "x-amz-meta-sha256": dto.checksum.toLowerCase(),
+        "x-amz-checksum-sha256": checksumHeader(dto.checksum),
       },
       manuscript: { id: manuscript.id },
     };
@@ -633,9 +637,17 @@ function sanitizeDownloadName(filename: string) {
 function uploadSigningOptions() {
   return {
     expiresIn: 900,
-    signableHeaders: new Set(["content-type", "x-amz-meta-sha256"]),
-    unhoistableHeaders: new Set(["x-amz-meta-sha256"]),
+    signableHeaders: new Set([
+      "content-type",
+      "x-amz-checksum-sha256",
+      "x-amz-meta-sha256",
+    ]),
+    unhoistableHeaders: new Set(["x-amz-checksum-sha256", "x-amz-meta-sha256"]),
   };
+}
+
+function checksumHeader(checksum: string) {
+  return Buffer.from(checksum, "hex").toString("base64");
 }
 
 function serializeFile<T extends { sizeBytes: bigint }>(file: T) {
