@@ -1,11 +1,15 @@
 "use client";
 
-import { Filter, Plus } from "lucide-react";
+import { ArrowRight, Filter, Plus } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { Button, StatusBadge } from "@jms/ui";
-import { PERMISSIONS } from "@jms/shared";
+import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
 import { AppShell, DataTable } from "../../components/app-shell";
+import {
+  formatSubmissionStatus,
+  statusTone,
+} from "../../components/workflow-queue";
 import { useAuth } from "../../lib/auth";
 
 type ManuscriptRow = {
@@ -15,10 +19,11 @@ type ManuscriptRow = {
   status: string;
   submissionDate: string | null;
   articleType: { name: string };
+  currentVersion: { versionNumber: number } | null;
 };
 
 export default function ManuscriptsPage() {
-  const { authFetch, hasPermission } = useAuth();
+  const { activeRole, authFetch, hasPermission } = useAuth();
   const [rows, setRows] = useState<ManuscriptRow[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -60,6 +65,9 @@ export default function ManuscriptsPage() {
   const canSubmit =
     hasPermission(PERMISSIONS.manuscriptsCreate) ||
     hasPermission(PERMISSIONS.manuscriptsSubmit);
+  const isEditorialWorkspace =
+    activeRole === ROLE_KEYS.managingEditor ||
+    activeRole === ROLE_KEYS.editorInChief;
 
   return (
     <AppShell
@@ -106,44 +114,67 @@ export default function ManuscriptsPage() {
               <th className="px-4 py-3">Article type</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Submitted</th>
+              <th className="px-4 py-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td className="px-4 py-6 text-stone-600" colSpan={5}>
+                <td className="px-4 py-6 text-stone-600" colSpan={6}>
                   Loading manuscripts...
                 </td>
               </tr>
             ) : rows.length ? (
-              rows.map((row) => (
-                <tr key={row.id} className="border-t border-stone-100">
-                  <td className="px-4 py-3 font-semibold text-moss">
-                    <Link href={`/manuscripts/${row.id}`}>
-                      {row.manuscriptId ?? "Draft"}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link href={`/manuscripts/${row.id}`}>{row.title}</Link>
-                  </td>
-                  <td className="px-4 py-3 text-stone-600">
-                    {row.articleType.name}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge tone={statusTone(row.status)}>
-                      {formatStatus(row.status)}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-4 py-3 text-stone-600">
-                    {row.submissionDate
-                      ? new Date(row.submissionDate).toLocaleDateString()
-                      : "Draft"}
-                  </td>
-                </tr>
-              ))
+              rows.map((row) => {
+                const href = isEditorialWorkspace
+                  ? `/editor/submissions/${row.id}`
+                  : `/manuscripts/${row.id}`;
+                return (
+                  <tr
+                    key={row.id}
+                    className="border-t border-stone-100 hover:bg-stone-50"
+                  >
+                    <td className="px-4 py-3 font-semibold text-moss">
+                      <Link className="hover:underline" href={href}>
+                        {row.manuscriptId ?? "Draft"}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link className="hover:underline" href={href}>
+                        {row.title}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-stone-600">
+                      {row.articleType.name}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge tone={statusTone(row.status)}>
+                        {formatSubmissionStatus(
+                          row.status,
+                          row.currentVersion?.versionNumber,
+                        )}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-4 py-3 text-stone-600">
+                      {row.submissionDate
+                        ? new Date(row.submissionDate).toLocaleDateString()
+                        : "Draft"}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={href}
+                        className="inline-flex items-center gap-1 text-sm font-medium text-moss hover:underline"
+                      >
+                        {isEditorialWorkspace ? "Open screening" : "Open"}
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })
             ) : (
               <tr>
-                <td className="px-4 py-6 text-stone-600" colSpan={5}>
+                <td className="px-4 py-6 text-stone-600" colSpan={6}>
                   No manuscripts match your current access scope.
                 </td>
               </tr>
@@ -153,20 +184,4 @@ export default function ManuscriptsPage() {
       </DataTable>
     </AppShell>
   );
-}
-
-function formatStatus(status: string) {
-  return status
-    .toLowerCase()
-    .split("_")
-    .map((part) => part[0].toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-function statusTone(status: string) {
-  if (status.includes("ACCEPTED") || status.includes("PUBLISHED"))
-    return "green";
-  if (status.includes("REJECTED") || status.includes("WITHDRAWN")) return "red";
-  if (status.includes("REVIEW") || status.includes("REVISION")) return "blue";
-  return "neutral";
 }

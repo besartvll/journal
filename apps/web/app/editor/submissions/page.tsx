@@ -10,8 +10,12 @@ export default function EditorialSubmissionsPage() {
       statuses={[
         "SUBMITTED",
         "ADMINISTRATIVE_CHECK",
+        "RETURNED_FOR_TECHNICAL_CORRECTIONS",
         "AWAITING_EDITOR_ASSIGNMENT",
         "EDITOR_ASSIGNED",
+        "REVIEWER_SELECTION",
+        "REVIEWERS_INVITED",
+        "UNDER_REVIEW",
       ]}
     />
   );

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StatusBadge } from "@jms/ui";
 import { AppShell, DataTable } from "./app-shell";
+import { ROLE_KEYS } from "@jms/shared";
+import { ArrowRight } from "lucide-react";
 import { useAuth } from "../lib/auth";
 
 type QueueRow = {
@@ -14,6 +16,7 @@ type QueueRow = {
   submissionDate: string | null;
   updatedAt: string;
   articleType: { name: string };
+  currentVersion: { versionNumber: number } | null;
 };
 
 export function WorkflowQueue({
@@ -27,7 +30,7 @@ export function WorkflowQueue({
   requiredPermission: string | readonly string[];
   statuses?: string[];
 }) {
-  const { accessToken, authFetch } = useAuth();
+  const { accessToken, activeRole, authFetch } = useAuth();
   const [rows, setRows] = useState<QueueRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +51,9 @@ export function WorkflowQueue({
   const visible = statuses?.length
     ? rows.filter((row) => statuses.includes(row.status))
     : rows;
+  const isEditorialWorkspace =
+    activeRole === ROLE_KEYS.managingEditor ||
+    activeRole === ROLE_KEYS.editorInChief;
 
   return (
     <AppShell
@@ -65,47 +71,63 @@ export function WorkflowQueue({
               <th className="px-4 py-3">Article type</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Updated</th>
+              <th className="px-4 py-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td className="px-4 py-6 text-stone-600" colSpan={5}>
+                <td className="px-4 py-6 text-stone-600" colSpan={6}>
                   Loading workflow queue...
                 </td>
               </tr>
             ) : visible.length ? (
-              visible.map((row) => (
-                <tr key={row.id} className="border-t border-stone-100">
-                  <td className="px-4 py-3 font-semibold text-moss">
-                    <Link href={`/manuscripts/${row.id}`}>
-                      {row.manuscriptId ?? "Draft"}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link
-                      className="hover:underline"
-                      href={`/manuscripts/${row.id}`}
-                    >
-                      {row.title}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-stone-600">
-                    {row.articleType.name}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge tone={statusTone(row.status)}>
-                      {formatStatus(row.status)}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-4 py-3 text-stone-600">
-                    {new Date(row.updatedAt).toLocaleDateString()}
-                  </td>
-                </tr>
-              ))
+              visible.map((row) => {
+                const href = isEditorialWorkspace
+                  ? `/editor/submissions/${row.id}`
+                  : `/manuscripts/${row.id}`;
+                return (
+                  <tr
+                    key={row.id}
+                    className="border-t border-stone-100 hover:bg-stone-50"
+                  >
+                    <td className="px-4 py-3 font-semibold text-moss">
+                      <Link href={href}>{row.manuscriptId ?? "Draft"}</Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link className="hover:underline" href={href}>
+                        {row.title}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-stone-600">
+                      {row.articleType.name}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge tone={statusTone(row.status)}>
+                        {formatSubmissionStatus(
+                          row.status,
+                          row.currentVersion?.versionNumber,
+                        )}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-4 py-3 text-stone-600">
+                      {new Date(row.updatedAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={href}
+                        className="inline-flex items-center gap-1 font-medium text-moss hover:underline"
+                      >
+                        {isEditorialWorkspace ? "Open screening" : "Open"}
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })
             ) : (
               <tr>
-                <td className="px-4 py-6 text-stone-600" colSpan={5}>
+                <td className="px-4 py-6 text-stone-600" colSpan={6}>
                   No manuscripts are waiting in this queue.
                 </td>
               </tr>
@@ -138,6 +160,13 @@ export async function parseResponse<T>(response: Response) {
 }
 
 export function formatStatus(status: string) {
+  const workflowLabels: Record<string, string> = {
+    ADMINISTRATIVE_CHECK: "Screening in progress",
+    RETURNED_FOR_TECHNICAL_CORRECTIONS: "Returned for correction",
+    AWAITING_EDITOR_ASSIGNMENT: "Screening passed",
+    EDITOR_ASSIGNED: "Handling Editor assigned",
+  };
+  if (workflowLabels[status]) return workflowLabels[status];
   return status
     .toLowerCase()
     .split("_")
@@ -145,7 +174,19 @@ export function formatStatus(status: string) {
     .join(" ");
 }
 
+export function formatSubmissionStatus(
+  status: string,
+  currentVersionNumber?: number,
+) {
+  if (status === "SUBMITTED" && (currentVersionNumber ?? 0) > 1) {
+    return "Resubmitted";
+  }
+  return formatStatus(status);
+}
+
 export function statusTone(status: string) {
+  if (status === "AWAITING_EDITOR_ASSIGNMENT") return "green";
+  if (status === "RETURNED_FOR_TECHNICAL_CORRECTIONS") return "yellow";
   if (status.includes("COMPLETED") || status.includes("ACCEPTED"))
     return "green";
   if (status.includes("REJECTED") || status.includes("DECLINED")) return "red";
