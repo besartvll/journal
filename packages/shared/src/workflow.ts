@@ -141,6 +141,7 @@ export const PHASE_2_WORKFLOW_ACTIONS = {
   sendReviewerInvitations: "SEND_REVIEWER_INVITATIONS",
   startReview: "START_REVIEW",
   completeReviews: "COMPLETE_REVIEWS",
+  reopenReview: "REOPEN_REVIEW",
 } as const;
 
 export type Phase2WorkflowAction =
@@ -205,6 +206,15 @@ export const PHASE_2_TRANSITIONS: Record<
     from: ["UNDER_REVIEW"],
     to: "REVIEWS_COMPLETED",
     roles: [ROLE_KEYS.reviewer],
+  },
+  REOPEN_REVIEW: {
+    from: ["REVIEWS_COMPLETED"],
+    to: "UNDER_REVIEW",
+    roles: [
+      ROLE_KEYS.handlingEditor,
+      ROLE_KEYS.managingEditor,
+      ROLE_KEYS.editorInChief,
+    ],
   },
 };
 

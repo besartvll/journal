@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { PrismaService } from "../../prisma/prisma.service";
+import { emailJobId } from "./email-job-id";
 
 @Injectable()
 export class CommunicationsService {
@@ -22,6 +23,7 @@ export class CommunicationsService {
     relatedReviewerAssignmentId?: string;
     relatedEditorialDecisionId?: string;
     relatedRevisionId?: string;
+    idempotencyKey?: string;
   }) {
     const log = await this.prisma.communicationLog.create({
       data: {
@@ -41,7 +43,8 @@ export class CommunicationsService {
       },
     });
 
-    const idempotencyKey = `${input.communicationType}:${input.toEmail}:${input.manuscriptId ?? "none"}:${input.versionId ?? "none"}`;
+    const idempotencyKey =
+      input.idempotencyKey ?? `${input.communicationType}:${log.id}`;
     await this.prisma.emailQueue.upsert({
       where: { idempotencyKey },
       update: {},
@@ -50,7 +53,7 @@ export class CommunicationsService {
         toEmail: input.toEmail,
         ccEmails: input.ccEmails ?? [],
         subject: input.subject,
-        htmlBody: `<p>${input.notes ?? input.subject}</p>`,
+        htmlBody: `<p>${escapeHtml(input.notes ?? input.subject)}</p>`,
         plainTextBody: input.notes ?? input.subject,
       },
     });
@@ -67,7 +70,7 @@ export class CommunicationsService {
         "send",
         { idempotencyKey, communicationLogId },
         {
-          jobId: idempotencyKey,
+          jobId: emailJobId(idempotencyKey),
           attempts: 5,
           backoff: { type: "exponential", delay: 10_000 },
         },
@@ -79,7 +82,11 @@ export class CommunicationsService {
       await this.prisma.$transaction([
         this.prisma.emailQueue.update({
           where: { idempotencyKey },
-          data: { status: "FAILED", failureReason },
+          data: {
+            status: "FAILED",
+            failureReason,
+            attempts: { increment: 1 },
+          },
         }),
         this.prisma.communicationLog.update({
           where: { id: communicationLogId },
@@ -89,4 +96,17 @@ export class CommunicationsService {
       return false;
     }
   }
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => {
+    const replacements: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return replacements[character];
+  });
 }

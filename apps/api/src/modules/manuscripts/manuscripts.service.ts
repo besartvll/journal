@@ -24,7 +24,6 @@ import { ManuscriptTransitionService } from "../workflow/manuscript-transition.s
 import { WorkflowEventsService } from "../workflow/workflow-events.service";
 import {
   CreateDraftManuscriptDto,
-  DraftManuscriptFileDto,
   ManuscriptAuthorDto,
   StatusChangeDto,
   SubmitManuscriptDto,
@@ -123,6 +122,12 @@ export class ManuscriptsService {
               authorRole: "Corresponding Author",
               affiliation: submittingAuthor.institution,
               isCorresponding: true,
+              firstNameSnapshot: submittingAuthor.firstName,
+              lastNameSnapshot: submittingAuthor.lastName,
+              emailSnapshot: submittingAuthor.email,
+              orcidSnapshot: submittingAuthor.orcid,
+              institutionSnapshot: submittingAuthor.institution,
+              countrySnapshot: submittingAuthor.country,
             },
           },
         },
@@ -171,6 +176,7 @@ export class ManuscriptsService {
           action: "manuscript.draft_create",
           entityType: "Manuscript",
           entityId: manuscript.id,
+          journalId: journal.id,
           newValues: { manuscriptId, versionId },
         },
       });
@@ -259,15 +265,6 @@ export class ManuscriptsService {
           normalizeJelCodeArray(submittedJelCodes),
         );
       if (dto.authors) await this.replaceAuthors(tx, id, dto.authors, false);
-      if (dto.files?.length && manuscript.currentVersionId) {
-        await this.linkFileMetadata(
-          tx,
-          id,
-          manuscript.currentVersionId,
-          dto.files,
-          user.sub,
-        );
-      }
       if (manuscript.currentVersionId) {
         const metadataSnapshot: Record<string, unknown> = {
           ...asRecord(manuscript.currentVersion?.metadataSnapshot),
@@ -292,6 +289,7 @@ export class ManuscriptsService {
           action: "manuscript.draft_update",
           entityType: "Manuscript",
           entityId: id,
+          journalId: manuscript.journalId,
           newValues: dto as Prisma.InputJsonObject,
         },
       });
@@ -594,23 +592,21 @@ export class ManuscriptsService {
     let correspondingAuthorId: string | undefined;
     for (const entry of authors) {
       const orcid = normalizeOptionalOrcid(entry.orcid);
+      const firstName = normalizeText(entry.firstName);
+      const lastName = normalizeText(entry.lastName);
+      const email = entry.email.trim().toLowerCase();
+      const institution = normalizeText(entry.institution);
+      const country = normalizeText(entry.country);
       const author = await tx.author.upsert({
-        where: { email: entry.email.trim().toLowerCase() },
-        update: {
-          firstName: normalizeText(entry.firstName),
-          lastName: normalizeText(entry.lastName),
-          fullName: `${normalizeText(entry.firstName)} ${normalizeText(entry.lastName)}`,
-          institution: normalizeText(entry.institution),
-          country: normalizeText(entry.country),
-          orcid,
-        },
+        where: { email },
+        update: {},
         create: {
-          firstName: normalizeText(entry.firstName),
-          lastName: normalizeText(entry.lastName),
-          fullName: `${normalizeText(entry.firstName)} ${normalizeText(entry.lastName)}`,
-          email: entry.email.trim().toLowerCase(),
-          institution: normalizeText(entry.institution),
-          country: normalizeText(entry.country),
+          firstName,
+          lastName,
+          fullName: `${firstName} ${lastName}`,
+          email,
+          institution,
+          country,
           orcid,
         },
       });
@@ -625,6 +621,12 @@ export class ManuscriptsService {
           contributionStatement: normalizeOptionalText(
             entry.contributionStatement,
           ),
+          firstNameSnapshot: firstName,
+          lastNameSnapshot: lastName,
+          emailSnapshot: email,
+          orcidSnapshot: orcid,
+          institutionSnapshot: institution,
+          countrySnapshot: country,
         },
       });
       if (entry.isCorresponding) correspondingAuthorId = author.id;
@@ -633,49 +635,6 @@ export class ManuscriptsService {
       where: { id: manuscriptId },
       data: { correspondingAuthorId },
     });
-  }
-
-  private async linkFileMetadata(
-    tx: Prisma.TransactionClient,
-    manuscriptId: string,
-    versionId: string,
-    files: DraftManuscriptFileDto[],
-    userId: string,
-  ) {
-    for (const file of files) {
-      if (!allowedManuscriptMimeTypes.has(file.mimeType)) {
-        throw new BadRequestException(
-          `Unsupported file type: ${file.mimeType}`,
-        );
-      }
-      const safeName = sanitizeFilename(file.originalFilename);
-      const checksum = file.checksum ?? `${safeName}:${file.sizeBytes}`;
-      const duplicate = await tx.manuscriptFile.findFirst({
-        where: {
-          manuscriptId,
-          versionId,
-          checksum,
-          category: file.category as never,
-          active: true,
-        },
-      });
-      if (duplicate) continue;
-      await tx.manuscriptFile.create({
-        data: {
-          manuscriptId,
-          versionId,
-          originalFilename: safeName,
-          generatedStorageFilename: `${Date.now()}-${safeName}`,
-          mimeType: file.mimeType,
-          sizeBytes: BigInt(file.sizeBytes),
-          checksum,
-          uploadedById: userId,
-          category: file.category as never,
-          visibility: "EDITOR_ONLY",
-          storagePath: `local-metadata/${manuscriptId}/${safeName}`,
-        },
-      });
-    }
   }
 
   private validateFinalSubmission(manuscript: {
@@ -690,6 +649,7 @@ export class ManuscriptsService {
     authors: Array<{
       authorOrder: number;
       isCorresponding: boolean;
+      emailSnapshot: string | null;
       author: { email: string };
     }>;
     jelCodes: Array<{ jelCode: { code: string; level: number } }>;
@@ -720,7 +680,7 @@ export class ManuscriptsService {
     try {
       validateAuthorOrdering(
         manuscript.authors.map((entry) => ({
-          email: entry.author.email,
+          email: entry.emailSnapshot ?? entry.author.email,
           authorOrder: entry.authorOrder,
           isCorresponding: entry.isCorresponding,
         })),
@@ -806,14 +766,7 @@ export class ManuscriptsService {
         const orcid = normalizeOptionalOrcid(entry.orcid);
         const author = await tx.author.upsert({
           where: { email: entry.email.toLowerCase() },
-          update: {
-            firstName: entry.firstName,
-            lastName: entry.lastName,
-            fullName: `${entry.firstName} ${entry.lastName}`,
-            institution: entry.institution,
-            country: entry.country,
-            orcid,
-          },
+          update: {},
           create: {
             firstName: entry.firstName,
             lastName: entry.lastName,
@@ -834,6 +787,12 @@ export class ManuscriptsService {
               affiliation: entry.institution,
               isCorresponding: entry.isCorresponding,
               contributionStatement: entry.contributionStatement,
+              firstNameSnapshot: entry.firstName,
+              lastNameSnapshot: entry.lastName,
+              emailSnapshot: entry.email.toLowerCase(),
+              orcidSnapshot: orcid,
+              institutionSnapshot: entry.institution,
+              countrySnapshot: entry.country,
             },
             include: { author: true },
           }),
@@ -1193,13 +1152,6 @@ function statusAction(status: string): Phase2WorkflowAction | undefined {
   return actions[normalized];
 }
 
-const allowedManuscriptMimeTypes = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "text/plain",
-]);
-
 function normalizeText(value: string) {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -1268,15 +1220,4 @@ function asRecord(value: Prisma.JsonValue | null | undefined) {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
-}
-
-function sanitizeFilename(filename: string) {
-  const safe = filename
-    .trim()
-    .replace(/[<>:"/\\|?*]/g, "-")
-    .replace(/\s+/g, " ");
-  if (!safe || safe === "." || safe === "..") {
-    throw new BadRequestException("Invalid filename");
-  }
-  return safe.slice(0, 180);
 }

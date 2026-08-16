@@ -83,4 +83,42 @@ describe("ScreeningService", () => {
     expect(tx.editorialScreening.create).not.toHaveBeenCalled();
     expect(tx.manuscriptFile.updateMany).not.toHaveBeenCalled();
   });
+
+  it("creates a correction draft without cloning previously submitted files", async () => {
+    const tx = {
+      manuscriptVersion: {
+        findFirst: jest.fn().mockResolvedValue({ versionNumber: 1 }),
+        create: jest.fn().mockResolvedValue({ id: "version-2" }),
+      },
+      manuscript: { update: jest.fn() },
+      manuscriptFile: { createMany: jest.fn() },
+    };
+    const service = new ScreeningService({} as never, {} as never, {} as never);
+    const createCorrection = (
+      service as unknown as {
+        createCorrectionVersion: (...args: unknown[]) => Promise<string>;
+      }
+    ).createCorrectionVersion.bind(service);
+
+    await createCorrection(
+      tx,
+      {
+        id: "manuscript-1",
+        manuscriptId: "26-JEA-0001",
+        title: "Correctable manuscript",
+        abstract: "Abstract",
+      },
+      {
+        metadataSnapshot: { returned: true },
+        files: [{ processingStatus: "APPROVED" }],
+      },
+      editor,
+    );
+
+    expect(tx.manuscriptFile.createMany).not.toHaveBeenCalled();
+    expect(tx.manuscript.update).toHaveBeenCalledWith({
+      where: { id: "manuscript-1" },
+      data: { currentVersionId: "version-2", updatedById: "editor-1" },
+    });
+  });
 });

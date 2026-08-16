@@ -188,6 +188,89 @@ test("a multi-role workspace switch persists across refresh", async ({
   await expect(page).toHaveURL(/\/author\/dashboard$/);
 });
 
+test("the root redirects to login when no refresh cookie exists", async ({
+  page,
+}) => {
+  await page.context().clearCookies();
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login\?redirect=%2F$/);
+});
+
+test("a stale refresh cookie is cleared and never leaves the root loading", async ({
+  page,
+}) => {
+  await page.context().addCookies([
+    {
+      name: "jms_refresh",
+      value: "stale-token",
+      url: "http://localhost:3000",
+    },
+  ]);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText("Opening your workspace...")).not.toBeVisible();
+  expect(
+    (await page.context().cookies()).find(
+      (cookie) => cookie.name === "jms_refresh",
+    ),
+  ).toBeUndefined();
+});
+
+test("a revoked refresh session is cleared and redirected to login", async ({
+  page,
+}) => {
+  const accessToken = await login(page, "author@example.org");
+  const refresh = (await page.context().cookies()).find(
+    (cookie) => cookie.name === "jms_refresh",
+  );
+  expect(refresh).toBeDefined();
+  await page.request.post(`${apiBase}/auth/logout`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: {},
+  });
+  await page.context().addCookies([
+    {
+      name: "jms_refresh",
+      value: refresh!.value,
+      url: "http://localhost:3000",
+    },
+  ]);
+
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("a protected request refreshes and retries exactly once after 401", async ({
+  page,
+}) => {
+  await login(page, "author@example.org");
+  let dashboardCalls = 0;
+  await page.route(`${apiBase}/dashboard/author`, async (route) => {
+    dashboardCalls += 1;
+    if (dashboardCalls === 1) {
+      await route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: "{}",
+      });
+    } else {
+      await route.continue();
+    }
+  });
+
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Author dashboard" }),
+  ).toBeVisible();
+  await expect.poll(() => dashboardCalls).toBe(2);
+});
+
+test("obsolete workspace routes are not available", async ({ page }) => {
+  await login(page, "author@example.org");
+  await page.goto("/section-editor/dashboard");
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
+});
+
 async function login(page: import("@playwright/test").Page, email: string) {
   const startupRefresh = page.waitForResponse(
     (response) =>
@@ -206,6 +289,10 @@ async function login(page: import("@playwright/test").Page, email: string) {
   await page.getByRole("button", { name: "Login", exact: true }).click();
   const response = await loginResponse;
   expect(response.ok()).toBe(true);
-  const session = (await response.json()) as { accessToken: string };
+  const session = (await response.json()) as {
+    accessToken: string;
+    redirectTo: string;
+  };
+  await page.waitForURL((url) => url.pathname === session.redirectTo);
   return session.accessToken;
 }

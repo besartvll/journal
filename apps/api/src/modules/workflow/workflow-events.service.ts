@@ -22,6 +22,7 @@ export type WorkflowEventInput = {
   manuscriptId?: string;
   versionId?: string | null;
   reviewRoundId?: string | null;
+  journalId?: string | null;
   previousValues?: unknown;
   newValues?: unknown;
   metadata?: unknown;
@@ -38,6 +39,16 @@ export class WorkflowEventsService {
     tx: Prisma.TransactionClient,
     input: WorkflowEventInput,
   ): Promise<RecordedEmail[]> {
+    const journalId =
+      input.journalId ??
+      (input.manuscriptId
+        ? (
+            await tx.manuscript?.findUnique({
+              where: { id: input.manuscriptId },
+              select: { journalId: true },
+            })
+          )?.journalId
+        : undefined);
     const audit = await tx.auditLog.create({
       data: {
         userId: input.actor.sub,
@@ -51,6 +62,7 @@ export class WorkflowEventsService {
         manuscriptId: input.manuscriptId,
         versionId: input.versionId,
         reviewRoundId: input.reviewRoundId,
+        journalId,
         metadata: input.metadata as Prisma.InputJsonValue,
       },
     });
@@ -64,6 +76,7 @@ export class WorkflowEventsService {
       await tx.notification.createMany({
         data: notificationRecipients.map((recipient) => ({
           userId: recipient.userId,
+          journalId,
           category: input.action,
           title: input.title,
           body: input.body,

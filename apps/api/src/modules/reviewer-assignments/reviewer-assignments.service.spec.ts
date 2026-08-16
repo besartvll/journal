@@ -1,4 +1,8 @@
-import { BadRequestException, ForbiddenException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from "@nestjs/common";
 import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
 import { ReviewerAssignmentsService } from "./reviewer-assignments.service";
 
@@ -110,15 +114,19 @@ describe("ReviewerAssignmentsService authorization", () => {
 
   it("starts review when the required acceptance threshold is reached", async () => {
     const tx = {
+      $executeRaw: jest.fn(),
       reviewerAssignment: {
         findFirst: jest.fn().mockResolvedValue({
           id: "assignment-2",
           manuscriptId: "manuscript-1",
           versionId: "version-1",
           reviewerId: "reviewer-2",
+          reviewer: {
+            id: "reviewer-2",
+            maximumActiveReviews: 3,
+          },
           status: "INVITATION_SENT",
           invitationResponseDueAt: new Date(Date.now() + 86_400_000),
-          reviewer: { id: "reviewer-2" },
           reviewRound: {
             id: "round-1",
             roundNumber: 1,
@@ -131,11 +139,10 @@ describe("ReviewerAssignmentsService authorization", () => {
             handlingEditorId: "editor-1",
           },
         }),
-        update: jest.fn().mockResolvedValue({ id: "assignment-2" }),
-        updateMany: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         count: jest.fn().mockResolvedValue(2),
       },
-      reviewer: { update: jest.fn() },
+      reviewer: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       user: {
         findUnique: jest.fn().mockResolvedValue({
           id: "editor-1",
@@ -187,5 +194,55 @@ describe("ReviewerAssignmentsService authorization", () => {
       },
       data: { status: "REVIEW_IN_PROGRESS" },
     });
+  });
+
+  it("does not increment workload for a concurrently answered invitation", async () => {
+    const assignment = {
+      id: "assignment-2",
+      manuscriptId: "manuscript-1",
+      versionId: "version-1",
+      reviewerId: "reviewer-2",
+      status: "INVITATION_SENT",
+      invitationResponse: "NO_RESPONSE",
+      invitationResponseDueAt: new Date(Date.now() + 86_400_000),
+      reviewer: { id: "reviewer-2", maximumActiveReviews: 3 },
+      reviewRound: { id: "round-1", roundNumber: 1, requiredReviewCount: 2 },
+      manuscript: {
+        id: "manuscript-1",
+        manuscriptId: "26-JEA-0001",
+        status: "REVIEWERS_INVITED",
+        handlingEditorId: "editor-1",
+      },
+    };
+    const tx = {
+      $executeRaw: jest.fn(),
+      reviewerAssignment: {
+        findFirst: jest.fn().mockResolvedValue(assignment),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      reviewer: { updateMany: jest.fn() },
+    };
+    const service = new ReviewerAssignmentsService(
+      { $transaction: jest.fn((callback) => callback(tx)) } as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(
+      service.respond(
+        "assignment-2",
+        {
+          response: "ACCEPTED",
+          confidentialityAgreementAccepted: true,
+          conflictOfInterestDeclaration: "No conflict.",
+        },
+        {
+          ...handlingEditor,
+          sub: "reviewer-user",
+          activeRoleKey: ROLE_KEYS.reviewer,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.reviewer.updateMany).not.toHaveBeenCalled();
   });
 });

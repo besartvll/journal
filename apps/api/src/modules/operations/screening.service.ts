@@ -241,32 +241,6 @@ export class ScreeningService {
           sourceVersion.metadataSnapshot as Prisma.InputJsonValue,
       },
     });
-    const reusableFiles = sourceVersion.files.filter((file) =>
-      ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
-        file.processingStatus,
-      ),
-    );
-    if (reusableFiles.length) {
-      await tx.manuscriptFile.createMany({
-        data: reusableFiles.map((file) => ({
-          manuscriptId: manuscript.id,
-          versionId: version.id,
-          originalFilename: file.originalFilename,
-          generatedStorageFilename: file.generatedStorageFilename,
-          mimeType: file.mimeType,
-          sizeBytes: file.sizeBytes,
-          checksum: file.checksum,
-          uploadedById: file.uploadedById,
-          category: file.category,
-          visibility: "AUTHOR_VISIBLE" as const,
-          storagePath: file.storagePath,
-          processingStatus: "UPLOADED" as const,
-          metadata: (file.metadata ?? undefined) as Prisma.InputJsonValue,
-          metadataSanitizationNote:
-            "Copied from the immutable submitted version for author correction.",
-        })),
-      });
-    }
     await tx.manuscript.update({
       where: { id: manuscript.id },
       data: { currentVersionId: version.id, updatedById: user.sub },

@@ -183,6 +183,63 @@ describe("ManuscriptsService authorization", () => {
     expect(result.reviewerAssignments).toEqual([]);
     expect(result.createdById).toBeNull();
   });
+
+  it("stores manuscript snapshots without overwriting an existing Author profile", async () => {
+    const tx = {
+      manuscriptAuthor: {
+        deleteMany: jest.fn(),
+        create: jest.fn(),
+      },
+      author: {
+        upsert: jest.fn().mockResolvedValue({ id: "author-2" }),
+      },
+      manuscript: { update: jest.fn() },
+    };
+    const manuscripts = service({});
+    const replaceAuthors = (
+      manuscripts as unknown as {
+        replaceAuthors: (
+          tx: unknown,
+          manuscriptId: string,
+          authors: unknown[],
+          final: boolean,
+        ) => Promise<void>;
+      }
+    ).replaceAuthors.bind(manuscripts);
+
+    await replaceAuthors(
+      tx,
+      "manuscript-1",
+      [
+        {
+          firstName: "Submitted",
+          lastName: "Snapshot",
+          email: "existing@example.org",
+          institution: "Submission University",
+          country: "Kosovo",
+          authorOrder: 1,
+          role: "Corresponding Author",
+          isCorresponding: true,
+        },
+      ],
+      true,
+    );
+
+    expect(tx.author.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { email: "existing@example.org" },
+        update: {},
+      }),
+    );
+    expect(tx.manuscriptAuthor.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        firstNameSnapshot: "Submitted",
+        lastNameSnapshot: "Snapshot",
+        emailSnapshot: "existing@example.org",
+        institutionSnapshot: "Submission University",
+      }),
+    });
+  });
 });
 
 describe("ManuscriptsService JEL validation", () => {
@@ -343,6 +400,71 @@ describe("ManuscriptsService JEL validation", () => {
         expect.objectContaining({
           errors: expect.objectContaining({
             jelCodes: ["Select at least two JEL codes."],
+          }),
+        }),
+      );
+    }
+  });
+
+  it("does not count incomplete upload metadata as a submitted file", () => {
+    const manuscripts = new ManuscriptsService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const validate = (
+      manuscripts as unknown as {
+        validateFinalSubmission: (manuscript: unknown) => void;
+      }
+    ).validateFinalSubmission.bind(manuscripts);
+    const manuscript = {
+      title: "A sufficiently complete manuscript title",
+      abstract: "A".repeat(120),
+      currentVersionId: "version-1",
+      ethicalDeclarations: "Declared",
+      conflictOfInterest: "None",
+      dataAvailability: "Available",
+      originalityConfirmed: true,
+      notUnderReviewElsewhere: true,
+      authors: [
+        {
+          authorOrder: 1,
+          isCorresponding: true,
+          emailSnapshot: "author@example.org",
+          author: { email: "author@example.org" },
+        },
+      ],
+      jelCodes: [
+        { jelCode: { code: "A10", level: 3 } },
+        { jelCode: { code: "B21", level: 3 } },
+      ],
+      files: [
+        {
+          category: "ANONYMOUS_MANUSCRIPT",
+          active: true,
+          versionId: "version-1",
+          processingStatus: "PENDING_UPLOAD",
+        },
+        {
+          category: "TITLE_PAGE",
+          active: true,
+          versionId: "version-1",
+          processingStatus: "PENDING_UPLOAD",
+        },
+      ],
+    };
+
+    expect(() => validate(manuscript)).toThrow(BadRequestException);
+    try {
+      validate(manuscript);
+    } catch (error) {
+      expect((error as BadRequestException).getResponse()).toEqual(
+        expect.objectContaining({
+          errors: expect.objectContaining({
+            anonymousManuscript: expect.any(Array),
+            titlePage: expect.any(Array),
           }),
         }),
       );

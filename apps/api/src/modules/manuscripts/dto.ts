@@ -3,17 +3,16 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
-  IsIn,
   IsArray,
   IsBoolean,
   IsEmail,
   IsOptional,
   IsString,
   IsUUID,
-  MinLength,
-  ValidateNested,
   IsInt,
   Min,
+  MinLength,
+  ValidateNested,
   ValidateIf,
 } from "class-validator";
 
@@ -113,36 +112,6 @@ export class SubmitManuscriptDto {
   authors!: ManuscriptAuthorDto[];
 }
 
-export class DraftManuscriptFileDto {
-  @IsString()
-  originalFilename!: string;
-
-  @IsString()
-  mimeType!: string;
-
-  @IsInt()
-  @Min(1)
-  sizeBytes!: number;
-
-  @IsOptional()
-  @IsString()
-  checksum?: string;
-
-  @IsString()
-  @IsIn([
-    "ORIGINAL_MANUSCRIPT",
-    "REVISED_MANUSCRIPT",
-    "ANONYMOUS_MANUSCRIPT",
-    "TITLE_PAGE",
-    "COVER_LETTER",
-    "SUPPLEMENTARY_MATERIAL",
-    "ANONYMOUS_SUPPLEMENTARY",
-    "IDENTIFYING_SUPPLEMENTARY",
-    "OTHER_EDITORIAL_FILE",
-  ])
-  category!: string;
-}
-
 export class CreateDraftManuscriptDto {
   @IsUUID()
   journalId!: string;
@@ -215,11 +184,6 @@ export class UpdateManuscriptDto {
   @ValidateNested({ each: true })
   @Type(() => ManuscriptAuthorDto)
   authors?: ManuscriptAuthorDto[];
-
-  @IsOptional()
-  @ValidateNested({ each: true })
-  @Type(() => DraftManuscriptFileDto)
-  files?: DraftManuscriptFileDto[];
 
   @IsOptional()
   @IsString()

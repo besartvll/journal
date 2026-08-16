@@ -40,6 +40,11 @@ type Manuscript = {
   authors: Array<{
     authorOrder: number;
     affiliation: string | null;
+    firstNameSnapshot: string | null;
+    lastNameSnapshot: string | null;
+    emailSnapshot: string | null;
+    orcidSnapshot: string | null;
+    institutionSnapshot: string | null;
     author: { fullName: string; email: string; orcid: string | null };
   }>;
   statusHistory: Array<{
@@ -167,11 +172,6 @@ export function ManuscriptDetail({ manuscriptId }: { manuscriptId: string }) {
             <HandlingEditorActions manuscript={manuscript} reload={load} />
           ) : null}
 
-          {activeRole === ROLE_KEYS.author &&
-          manuscript.status === "RETURNED_FOR_TECHNICAL_CORRECTIONS" ? (
-            <AuthorCorrection manuscript={manuscript} reload={load} />
-          ) : null}
-
           {activeRole !== ROLE_KEYS.reviewer ? (
             <Timeline manuscript={manuscript} />
           ) : null}
@@ -188,15 +188,22 @@ function AuthorList({ manuscript }: { manuscript: Manuscript }) {
       <dl className="mt-3 grid gap-2 md:grid-cols-2">
         {manuscript.authors.map((entry) => (
           <div
-            key={`${entry.authorOrder}-${entry.author.email}`}
+            key={`${entry.authorOrder}-${entry.emailSnapshot ?? entry.author.email}`}
             className="border-b border-stone-200 pb-3 text-sm"
           >
             <dt className="font-medium text-stone-900">
-              {entry.authorOrder}. {entry.author.fullName}
+              {entry.authorOrder}.{" "}
+              {entry.firstNameSnapshot && entry.lastNameSnapshot
+                ? `${entry.firstNameSnapshot} ${entry.lastNameSnapshot}`
+                : entry.author.fullName}
             </dt>
             <dd className="text-stone-600">
-              {entry.affiliation ?? "No affiliation"}
-              {entry.author.orcid ? ` · ORCID ${entry.author.orcid}` : ""}
+              {entry.institutionSnapshot ??
+                entry.affiliation ??
+                "No affiliation"}
+              {(entry.orcidSnapshot ?? entry.author.orcid)
+                ? ` · ORCID ${entry.orcidSnapshot ?? entry.author.orcid}`
+                : ""}
             </dd>
           </div>
         ))}
@@ -713,83 +720,6 @@ function HandlingEditorActions({
         </div>
       ) : null}
     </section>
-  );
-}
-
-function AuthorCorrection({
-  manuscript,
-  reload,
-}: {
-  manuscript: Manuscript;
-  reload: () => Promise<void>;
-}) {
-  const { authFetch } = useAuth();
-  const [title, setTitle] = useState(manuscript.title);
-  const [abstract, setAbstract] = useState(manuscript.abstract);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function saveAndSubmit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await parseResponse(
-        await authFetch(`/manuscripts/${manuscript.id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ title, abstract }),
-        }),
-      );
-      await parseResponse(
-        await authFetch(`/manuscripts/${manuscript.id}/submit`, {
-          method: "POST",
-          body: "{}",
-        }),
-      );
-      await reload();
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Resubmission failed.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form
-      className="border-y border-stone-200 bg-white py-5"
-      onSubmit={saveAndSubmit}
-    >
-      <h3 className="text-base font-semibold text-stone-950">
-        Technical correction
-      </h3>
-      {error ? (
-        <div className="mt-3">
-          <ErrorNotice message={error} />
-        </div>
-      ) : null}
-      <label className="mt-4 block text-sm font-medium text-stone-700">
-        Title
-        <input
-          className="mt-1"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </label>
-      <label className="mt-4 block text-sm font-medium text-stone-700">
-        Abstract
-        <textarea
-          className="mt-1"
-          rows={6}
-          value={abstract}
-          onChange={(event) => setAbstract(event.target.value)}
-        />
-      </label>
-      <Button className="mt-4" disabled={busy}>
-        <Send size={16} /> {busy ? "Submitting" : "Save and resubmit"}
-      </Button>
-    </form>
   );
 }
 

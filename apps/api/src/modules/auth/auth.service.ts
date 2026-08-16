@@ -5,13 +5,14 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { JwtService } from "@nestjs/jwt";
 import { getDefaultWorkspaceRoute, isRoleKey, ROLE_KEYS } from "@jms/shared";
 import * as argon2 from "argon2";
 import { RequestUser } from "../../common/current-user.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
+import { CommunicationsService } from "../communications/communications.service";
 import { RegisterDto, ResetPasswordDto } from "./dto";
 
 const ACTIVE_ROLE_INCLUDE = {
@@ -31,6 +32,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
+    private readonly communications: CommunicationsService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -179,7 +181,10 @@ export class AuthService {
 
   async logout(refreshToken?: string) {
     if (!refreshToken) return { ok: true };
-    const payload = await this.verifyRefreshToken(refreshToken);
+    const payload = await this.verifyRefreshToken(refreshToken).catch(
+      () => undefined,
+    );
+    if (!payload) return { ok: true };
     await this.prisma.userSession.updateMany({
       where: { id: payload.sessionId, userId: payload.sub, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -247,6 +252,35 @@ export class AuthService {
       where: { email: email.toLowerCase() },
     });
     if (user) {
+      const token = randomBytes(32).toString("hex");
+      const tokenHash = hashResetToken(token);
+      const reset = await this.prisma.$transaction(async (tx) => {
+        await tx.passwordResetToken.updateMany({
+          where: {
+            userId: user.id,
+            purpose: "PASSWORD_RESET",
+            usedAt: null,
+          },
+          data: { usedAt: new Date() },
+        });
+        return tx.passwordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash,
+            purpose: "PASSWORD_RESET",
+            expiresAt: new Date(Date.now() + this.passwordResetTtlMs()),
+          },
+        });
+      });
+      const resetUrl = `${process.env.WEB_APP_URL ?? process.env.FRONTEND_URL ?? "http://localhost:3000"}/reset-password?token=${encodeURIComponent(token)}`;
+      await this.communications.logSystemEmail({
+        toEmail: user.email,
+        recipientType: "User",
+        communicationType: "Password Reset",
+        subject: "Reset your journal account password",
+        notes: `Use this link within 30 minutes to reset your password: ${resetUrl}`,
+        idempotencyKey: `password-reset:${reset.id}`,
+      });
       await this.audit.log({
         userId: user.id,
         action: "auth.password_reset_requested",
@@ -258,26 +292,51 @@ export class AuthService {
   }
 
   async resetPassword(dto: ResetPasswordDto) {
-    const payload = await this.jwt.verifyAsync<{ sub: string }>(dto.token, {
-      secret: process.env.JWT_ACCESS_SECRET,
-    });
-    await this.prisma.user.update({
-      where: { id: payload.sub },
-      data: {
-        passwordHash: await this.hashPassword(dto.password),
-        sessions: {
-          updateMany: {
-            where: { revokedAt: null },
-            data: { revokedAt: new Date() },
-          },
+    const tokenHash = hashResetToken(dto.token);
+    const passwordHash = await this.hashPassword(dto.password);
+    const userId = await this.prisma.$transaction(async (tx) => {
+      const token = await tx.passwordResetToken.findUnique({
+        where: { tokenHash },
+      });
+      if (
+        !token ||
+        token.purpose !== "PASSWORD_RESET" ||
+        token.usedAt ||
+        token.expiresAt <= new Date()
+      ) {
+        throw new UnauthorizedException(
+          "Password reset token is invalid or expired",
+        );
+      }
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: {
+          id: token.id,
+          purpose: "PASSWORD_RESET",
+          usedAt: null,
+          expiresAt: { gt: new Date() },
         },
-      },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count !== 1) {
+        throw new UnauthorizedException(
+          "Password reset token is invalid or expired",
+        );
+      }
+      await tx.user.update({
+        where: { id: token.userId },
+        data: { passwordHash },
+      });
+      await tx.userSession.updateMany({
+        where: { userId: token.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return token.userId;
     });
     await this.audit.log({
-      userId: payload.sub,
+      userId,
       action: "auth.password_reset",
       entityType: "User",
-      entityId: payload.sub,
+      entityId: userId,
     });
     return { ok: true };
   }
@@ -420,6 +479,12 @@ export class AuthService {
     return durationMs(this.refreshTokenTtl()) ?? 7 * 24 * 60 * 60 * 1000;
   }
 
+  private passwordResetTtlMs() {
+    return (
+      durationMs(process.env.PASSWORD_RESET_TTL ?? "30m") ?? 30 * 60 * 1000
+    );
+  }
+
   private async verifyRefreshToken(refreshToken: string) {
     try {
       return await this.jwt.verifyAsync<{
@@ -454,6 +519,10 @@ export class AuthService {
     }
     throw error;
   }
+}
+
+function hashResetToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
 }
 
 function durationMs(value: string) {

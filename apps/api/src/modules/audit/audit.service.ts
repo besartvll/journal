@@ -5,7 +5,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  log(input: {
+  async log(input: {
     userId?: string;
     action: string;
     entityType: string;
@@ -20,8 +20,20 @@ export class AuditService {
     manuscriptId?: string;
     versionId?: string | null;
     reviewRoundId?: string | null;
+    journalId?: string | null;
     metadata?: unknown;
   }) {
+    const journalId =
+      input.journalId ??
+      (input.entityType === "Journal" ? input.entityId : undefined) ??
+      (input.manuscriptId
+        ? (
+            await this.prisma.manuscript?.findUnique({
+              where: { id: input.manuscriptId },
+              select: { journalId: true },
+            })
+          )?.journalId
+        : undefined);
     return this.prisma.auditLog.create({
       data: {
         userId: input.userId,
@@ -38,6 +50,7 @@ export class AuditService {
         manuscriptId: input.manuscriptId,
         versionId: input.versionId,
         reviewRoundId: input.reviewRoundId,
+        journalId,
         metadata: input.metadata as object,
       },
     });

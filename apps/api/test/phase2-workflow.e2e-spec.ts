@@ -116,7 +116,7 @@ describe("Phase 2 editorial workflow", () => {
       .expect(201);
     const createdManuscriptId = created.body.id as string;
     manuscriptId = createdManuscriptId;
-    const versionId = created.body.currentVersion.id as string;
+    let versionId = created.body.currentVersion.id as string;
 
     const oneCodeDraft = await api(author.token)
       .patch(`/api/manuscripts/${manuscriptId}`)
@@ -211,7 +211,7 @@ describe("Phase 2 editorial workflow", () => {
       })
       .expect(200);
     expect(updated.body.jelCodes).toHaveLength(2);
-    expect(updated.body.authors[0].author.orcid).toBe("0000-0002-1825-0097");
+    expect(updated.body.authors[0].orcidSnapshot).toBe("0000-0002-1825-0097");
 
     const fileBase = {
       manuscriptId: createdManuscriptId,
@@ -223,7 +223,7 @@ describe("Phase 2 editorial workflow", () => {
       visibility: "AUTHOR_VISIBLE" as const,
       active: true,
     };
-    const anonymousFile = await prisma.manuscriptFile.create({
+    await prisma.manuscriptFile.create({
       data: {
         ...fileBase,
         originalFilename: "anonymous-manuscript.pdf",
@@ -233,7 +233,7 @@ describe("Phase 2 editorial workflow", () => {
         storagePath: `e2e/${createdManuscriptId}/anonymous.pdf`,
       },
     });
-    const titlePage = await prisma.manuscriptFile.create({
+    await prisma.manuscriptFile.create({
       data: {
         ...fileBase,
         originalFilename: "title-page.pdf",
@@ -259,6 +259,61 @@ describe("Phase 2 editorial workflow", () => {
       .send({})
       .expect(201);
     expect(submitted.body.status).toBe("SUBMITTED");
+
+    const returned = await api(manager.token)
+      .post("/api/editorial-screening")
+      .send({
+        manuscriptId,
+        completenessPassed: true,
+        scopePassed: true,
+        anonymizationPassed: false,
+        ethicsPassed: true,
+        conflictPassed: true,
+        plagiarismPassed: true,
+        filesPassed: false,
+        formattingPassed: false,
+        outcome: "RETURN_FOR_CORRECTION",
+        message: "Replace the anonymous manuscript and title page.",
+      })
+      .expect(201);
+    versionId = returned.body.correctionVersionId;
+    expect(versionId).toEqual(expect.any(String));
+
+    await api(author.token)
+      .patch(`/api/manuscripts/${manuscriptId}`)
+      .send({ title: "Corrected empirical effects of regional trade policy" })
+      .expect(200);
+    await api(author.token)
+      .post(`/api/manuscripts/${manuscriptId}/submit`)
+      .send({})
+      .expect(400);
+
+    const correctedAnonymousFile = await prisma.manuscriptFile.create({
+      data: {
+        ...fileBase,
+        versionId,
+        originalFilename: "corrected-anonymous-manuscript.pdf",
+        generatedStorageFilename: "phase2-corrected-anonymous.pdf",
+        checksum: "phase2-corrected-anonymous-checksum",
+        category: "ANONYMOUS_MANUSCRIPT",
+        storagePath: `e2e/${createdManuscriptId}/corrected-anonymous.pdf`,
+      },
+    });
+    const correctedTitlePage = await prisma.manuscriptFile.create({
+      data: {
+        ...fileBase,
+        versionId,
+        originalFilename: "corrected-title-page.pdf",
+        generatedStorageFilename: "phase2-corrected-title-page.pdf",
+        checksum: "phase2-corrected-title-checksum",
+        category: "TITLE_PAGE",
+        storagePath: `e2e/${createdManuscriptId}/corrected-title-page.pdf`,
+      },
+    });
+    await api(author.token)
+      .post(`/api/manuscripts/${manuscriptId}/submit`)
+      .send({})
+      .expect(201);
 
     await api(manager.token)
       .post("/api/editorial-screening")
@@ -356,10 +411,22 @@ describe("Phase 2 editorial workflow", () => {
       .get(`/api/files/manuscript/${manuscriptId}`)
       .expect(200);
     expect(reviewerFiles.body.map((file: { id: string }) => file.id)).toEqual([
-      anonymousFile.id,
+      correctedAnonymousFile.id,
     ]);
+    expect(reviewerFiles.body[0]).toEqual(
+      expect.objectContaining({ downloadName: "manuscript.pdf" }),
+    );
+    for (const hidden of [
+      "originalFilename",
+      "uploadedById",
+      "storagePath",
+      "checksum",
+      "metadata",
+    ]) {
+      expect(reviewerFiles.body[0]).not.toHaveProperty(hidden);
+    }
     await api(reviewerSessions[0].token)
-      .get(`/api/files/${titlePage.id}/signed-url`)
+      .get(`/api/files/${correctedTitlePage.id}/signed-url`)
       .expect(404);
     await api(reviewerSessions[0].token)
       .get(`/api/files/${identifyingSupplement.id}/signed-url`)

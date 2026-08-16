@@ -36,7 +36,7 @@ type ReviewerAssignment = {
 
 type ManuscriptFile = {
   id: string;
-  originalFilename: string;
+  downloadName: string;
   category: string;
   sizeBytes: number;
 };
@@ -368,9 +368,7 @@ function AnonymousFiles({ assignment }: { assignment: ReviewerAssignment }) {
             className="flex items-center justify-between gap-3 py-3 text-sm"
           >
             <div>
-              <p className="font-medium text-stone-900">
-                {file.originalFilename}
-              </p>
+              <p className="font-medium text-stone-900">{file.downloadName}</p>
               <p className="text-stone-500">
                 {formatStatus(file.category)} ·{" "}
                 {Math.ceil(file.sizeBytes / 1024)} KB
@@ -478,6 +476,7 @@ function ReviewForm({
     setBusy(true);
     setError(null);
     try {
+      const checksum = await sha256(file);
       const initiated = await parseResponse<{
         file: { id: string };
         uploadUrl: string;
@@ -491,6 +490,7 @@ function ReviewForm({
               filename: file.name,
               mimeType: file.type || "application/octet-stream",
               sizeBytes: file.size,
+              checksum,
             }),
           },
         ),
@@ -505,7 +505,7 @@ function ReviewForm({
         await authFetch(`/files/${initiated.file.id}/finalize-upload`, {
           method: "POST",
           body: JSON.stringify({
-            checksum: await sha256(file),
+            checksum,
             metadataSanitizationConfirmed: true,
           }),
         }),

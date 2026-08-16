@@ -187,6 +187,7 @@ model Journal {
   emailTemplates                EmailTemplate[]
   reminderRules                 ReminderRule[]
   volumes                       Volume[]
+  auditLogs                     AuditLog[]
 
   @@unique([shortName])
   @@map("journals")
@@ -235,6 +236,7 @@ model User {
   deletedAt          DateTime?
   roles              UserRole[]
   sessions           UserSession[]
+  passwordResetTokens PasswordResetToken[]
   auditLogs          AuditLog[]
   reviewer           Reviewer?
   author             Author?
@@ -259,6 +261,20 @@ model UserSession {
 
   @@index([userId, revokedAt])
   @@map("user_sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  purpose   String    @default("PASSWORD_RESET")
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, usedAt, expiresAt])
+  @@map("password_reset_tokens")
 }
 
 model Role {
@@ -453,6 +469,12 @@ model ManuscriptAuthor {
   affiliation           String?
   isCorresponding       Boolean    @default(false)
   contributionStatement String?
+  firstNameSnapshot     String?
+  lastNameSnapshot      String?
+  emailSnapshot         String?
+  orcidSnapshot         String?
+  institutionSnapshot   String?
+  countrySnapshot       String?
   notes                 String?
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
@@ -1086,13 +1108,16 @@ model AuditLog {
   manuscriptId   String?  @db.Uuid
   versionId      String?  @db.Uuid
   reviewRoundId  String?  @db.Uuid
+  journalId      String?  @db.Uuid
   metadata       Json?
   createdAt      DateTime @default(now())
   user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  journal        Journal? @relation(fields: [journalId], references: [id], onDelete: SetNull)
 
   @@index([entityType, entityId])
   @@index([createdAt])
   @@index([manuscriptId, createdAt])
+  @@index([journalId, createdAt])
   @@map("audit_logs")
 }
 

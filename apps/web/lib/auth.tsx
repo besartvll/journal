@@ -76,10 +76,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [activeRole, setActiveRoleState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const accessTokenRef = useRef<string | null>(null);
   const sessionGeneration = useRef(0);
+  const refreshInFlight = useRef<Promise<AuthResponse | null> | null>(null);
 
   const establishSession = useCallback((session: AuthResponse) => {
     sessionGeneration.current += 1;
+    accessTokenRef.current = session.accessToken;
     setAccessToken(session.accessToken);
     setUser(session.user);
     setActiveRoleState(
@@ -94,36 +97,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const clearSession = useCallback(() => {
     sessionGeneration.current += 1;
+    accessTokenRef.current = null;
     setUser(null);
     setAccessToken(null);
     setActiveRoleState(null);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+  const refreshSession = useCallback(() => {
+    if (refreshInFlight.current) return refreshInFlight.current;
     const generation = sessionGeneration.current;
-    apiJson<AuthResponse>("/auth/refresh", {
+    const request = apiJson<AuthResponse>("/auth/refresh", {
       method: "POST",
       body: "{}",
     })
       .then((session) => {
-        if (!cancelled && generation === sessionGeneration.current) {
-          establishSession(session);
-        }
+        if (generation !== sessionGeneration.current) return null;
+        return establishSession(session);
       })
       .catch(() => {
-        if (!cancelled && generation === sessionGeneration.current) {
-          clearSession();
-        }
+        if (generation === sessionGeneration.current) clearSession();
+        return null;
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (refreshInFlight.current === request) {
+          refreshInFlight.current = null;
+        }
       });
+    refreshInFlight.current = request;
+    return request;
+  }, [clearSession, establishSession]);
+
+  useEffect(() => {
+    let cancelled = false;
+    refreshSession().finally(() => {
+      if (!cancelled) setLoading(false);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [clearSession, establishSession]);
+  }, [refreshSession]);
 
   const login = useCallback(
     async (input: {
@@ -173,21 +186,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const authFetch = useCallback(
     async (path: string, init: RequestInit = {}) => {
-      const response = await fetch(`${apiBase}${path}`, {
-        ...init,
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          ...init.headers,
-        },
-      });
+      const send = (token: string | null) =>
+        fetch(`${apiBase}${path}`, {
+          ...init,
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...init.headers,
+          },
+        });
+      const currentToken = accessTokenRef.current;
+      let response = await send(currentToken);
       if (response.status === 401) {
-        clearSession();
-      } else if (response.status === 403 && accessToken) {
+        const refreshed = await refreshSession();
+        if (refreshed) response = await send(refreshed.accessToken);
+        if (response.status === 401) clearSession();
+      } else if (response.status === 403 && currentToken) {
         const current = await fetch(`${apiBase}/auth/me`, {
           credentials: "include",
-          headers: { Authorization: `Bearer ${accessToken}` },
+          headers: { Authorization: `Bearer ${currentToken}` },
         }).catch(() => null);
         if (current?.ok) {
           const nextUser = (await current.json()) as SessionUser;
@@ -199,7 +217,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return response;
     },
-    [accessToken, clearSession],
+    [clearSession, refreshSession],
   );
 
   const hasPermission = useCallback(

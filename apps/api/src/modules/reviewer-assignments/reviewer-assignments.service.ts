@@ -152,7 +152,7 @@ export class ReviewerAssignmentsService {
       const previous = await tx.reviewerAssignment.findFirst({
         where: {
           id,
-          active: true,
+          OR: [{ active: true }, { status: "DECLINED" }],
           handlingEditorId: user.sub,
           manuscript: {
             journalId: user.journalIds.length
@@ -313,7 +313,29 @@ export class ReviewerAssignmentsService {
       throw new ForbiddenException("The active Reviewer workspace is required");
     }
     const result = await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.reviewerAssignment.findFirst({
+      let existing = await tx.reviewerAssignment.findFirst({
+        where: {
+          id,
+          active: true,
+          reviewer: { userId: user.sub, active: true },
+        },
+        include: {
+          reviewer: true,
+          reviewRound: true,
+          manuscript: {
+            select: {
+              id: true,
+              manuscriptId: true,
+              status: true,
+              handlingEditorId: true,
+            },
+          },
+        },
+      });
+      if (!existing?.reviewRound)
+        throw new NotFoundException("Assignment not found");
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`review-round:${existing.reviewRound.id}`}))`;
+      existing = await tx.reviewerAssignment.findFirst({
         where: {
           id,
           active: true,
@@ -359,8 +381,13 @@ export class ReviewerAssignmentsService {
       if (dto.response === "DECLINED" && !dto.declineReason?.trim()) {
         throw new BadRequestException("A decline reason is required");
       }
-      const assignment = await tx.reviewerAssignment.update({
-        where: { id },
+      const responseUpdate = await tx.reviewerAssignment.updateMany({
+        where: {
+          id,
+          active: true,
+          status: { in: ["INVITATION_PENDING", "INVITATION_SENT"] },
+          invitationResponse: "NO_RESPONSE",
+        },
         data: {
           invitationResponse: dto.response,
           invitationResponseAt: new Date(),
@@ -371,13 +398,33 @@ export class ReviewerAssignmentsService {
           declineReason:
             dto.response === "DECLINED" ? dto.declineReason?.trim() : null,
           status: dto.response === "ACCEPTED" ? "ACCEPTED" : "DECLINED",
+          active: dto.response === "ACCEPTED",
         },
       });
+      if (responseUpdate.count !== 1) {
+        throw new ConflictException("Invitation has already been answered");
+      }
+      const assignment = {
+        ...existing,
+        invitationResponse: dto.response,
+        status: dto.response === "ACCEPTED" ? "ACCEPTED" : "DECLINED",
+        active: dto.response === "ACCEPTED",
+      };
       if (dto.response === "ACCEPTED") {
-        await tx.reviewer.update({
-          where: { id: existing.reviewerId },
+        const workload = await tx.reviewer.updateMany({
+          where: {
+            id: existing.reviewerId,
+            currentActiveReviews: {
+              lt: existing.reviewer.maximumActiveReviews,
+            },
+          },
           data: { currentActiveReviews: { increment: 1 } },
         });
+        if (workload.count !== 1) {
+          throw new ConflictException(
+            "Reviewer workload limit has been reached",
+          );
+        }
       }
       const editor = existing.manuscript.handlingEditorId
         ? await tx.user.findUnique({

@@ -307,6 +307,11 @@ export class ManuscriptTransitionService {
         where: { id: reviewRoundId },
         data: { status: "REVIEWS_COMPLETED", completedAt: new Date() },
       });
+    } else if (action === "REOPEN_REVIEW") {
+      await tx.reviewRound.update({
+        where: { id: reviewRoundId },
+        data: { status: "UNDER_REVIEW", completedAt: null },
+      });
     }
   }
 }

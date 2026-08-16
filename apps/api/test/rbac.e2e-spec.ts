@@ -306,6 +306,20 @@ describe("RBAC API integration", () => {
       expect(updated.body.title).toBe(
         "Updated global author integration draft",
       );
+      await request(app.getHttpServer())
+        .patch(`/api/manuscripts/${manuscriptId}`)
+        .set("Authorization", authorization)
+        .send({
+          files: [
+            {
+              originalFilename: "metadata-only.pdf",
+              mimeType: "application/pdf",
+              sizeBytes: 100,
+              category: "ANONYMOUS_MANUSCRIPT",
+            },
+          ],
+        })
+        .expect(400);
     } finally {
       if (manuscriptId) {
         await prisma.manuscript.update({
@@ -329,6 +343,77 @@ describe("RBAC API integration", () => {
         await prisma.author.deleteMany({ where: { userId } });
         await prisma.user.delete({ where: { id: userId } });
       }
+    }
+  });
+
+  it("prevents a journal-scoped Auditor from reading another journal's audit log", async () => {
+    const seedAuditor = await prisma.user.findUniqueOrThrow({
+      where: { email: "auditor@example.org" },
+      select: { passwordHash: true },
+    });
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { key: "READ_ONLY_AUDITOR" },
+    });
+    const journal = await prisma.journal.findFirstOrThrow();
+    const suffix = Date.now();
+    const auditor = await prisma.user.create({
+      data: {
+        email: `scoped-auditor-${suffix}@example.org`,
+        passwordHash: seedAuditor.passwordHash,
+        firstName: "Scoped",
+        lastName: "Auditor",
+        fullName: "Scoped Auditor",
+        emailVerifiedAt: new Date(),
+        roles: {
+          create: {
+            roleId: role.id,
+            journalId: journal.id,
+            active: true,
+            primary: true,
+          },
+        },
+      },
+    });
+    const otherJournal = await prisma.journal.create({
+      data: {
+        name: `Isolation Journal ${suffix}`,
+        shortName: `ISO${String(suffix).slice(-5)}`,
+        contactEmail: "isolation@example.org",
+      },
+    });
+    const ownAudit = await prisma.auditLog.create({
+      data: {
+        userId: auditor.id,
+        action: "audit.scope.own",
+        entityType: "Journal",
+        entityId: journal.id,
+        journalId: journal.id,
+      },
+    });
+    const foreignAudit = await prisma.auditLog.create({
+      data: {
+        userId: auditor.id,
+        action: "audit.scope.foreign",
+        entityType: "Journal",
+        entityId: otherJournal.id,
+        journalId: otherJournal.id,
+      },
+    });
+    try {
+      const session = await login(app, auditor.email);
+      const response = await request(app.getHttpServer())
+        .get("/api/audit-logs?page=1&pageSize=100")
+        .set("Authorization", `Bearer ${session.body.accessToken}`)
+        .expect(200);
+      const ids = response.body.items.map((item: { id: string }) => item.id);
+      expect(ids).toContain(ownAudit.id);
+      expect(ids).not.toContain(foreignAudit.id);
+    } finally {
+      await prisma.auditLog.deleteMany({
+        where: { userId: auditor.id },
+      });
+      await prisma.user.delete({ where: { id: auditor.id } });
+      await prisma.journal.delete({ where: { id: otherJournal.id } });
     }
   });
 });

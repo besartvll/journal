@@ -56,11 +56,17 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const token = dto.refreshToken ?? this.readCookie(req, this.cookieName());
-    const session = await this.auth.refresh(token);
-    this.setRefreshCookie(res, session.refreshToken, session.rememberMe);
-    return this.publicSession(session);
+    try {
+      const session = await this.auth.refresh(token);
+      this.setRefreshCookie(res, session.refreshToken, session.rememberMe);
+      return this.publicSession(session);
+    } catch (error) {
+      this.clearRefreshCookie(res);
+      throw error;
+    }
   }
 
+  @Public()
   @Post("logout")
   async logout(
     @Body() dto: RefreshDto,

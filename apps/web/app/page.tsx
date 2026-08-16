@@ -10,6 +10,7 @@ export default function WorkspaceEntryPage() {
 
   useEffect(() => {
     if (!loading && user) router.replace(user.redirectTo);
+    if (!loading && !user) router.replace("/login");
   }, [loading, router, user]);
 
   return (

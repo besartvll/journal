@@ -12,7 +12,6 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   GetObjectCommand,
-  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -24,16 +23,21 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
-  IsOptional,
   IsString,
   IsUUID,
   Min,
+  Max,
+  Matches,
 } from "class-validator";
 import { randomUUID } from "node:crypto";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
+import { StorageService } from "../../storage/storage.service";
+
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
 
 const authorUploadCategories = [
   "ANONYMOUS_MANUSCRIPT",
@@ -68,21 +72,22 @@ class InitiateUploadDto {
 
   @IsInt()
   @Min(1)
+  @Max(MAX_UPLOAD_BYTES)
   sizeBytes!: number;
 
   @IsString()
   @IsIn(authorUploadCategories)
   category!: (typeof authorUploadCategories)[number];
 
-  @IsOptional()
   @IsString()
-  checksum?: string;
+  @Matches(SHA256_PATTERN)
+  checksum!: string;
 }
 
 class FinalizeUploadDto {
-  @IsOptional()
   @IsString()
-  checksum?: string;
+  @Matches(SHA256_PATTERN)
+  checksum!: string;
 
   @IsBoolean()
   metadataSanitizationConfirmed!: boolean;
@@ -97,7 +102,12 @@ class ReviewerUploadDto {
 
   @IsInt()
   @Min(1)
+  @Max(MAX_UPLOAD_BYTES)
   sizeBytes!: number;
+
+  @IsString()
+  @Matches(SHA256_PATTERN)
+  checksum!: string;
 }
 
 @ApiBearerAuth()
@@ -107,6 +117,7 @@ export class FilesController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly storage: StorageService,
   ) {}
 
   @Post("reviewer-assignment/:assignmentId/initiate-upload")
@@ -131,7 +142,7 @@ export class FilesController {
         generatedStorageFilename: `${objectId}-${safeName}`,
         mimeType: dto.mimeType,
         sizeBytes: BigInt(dto.sizeBytes),
-        checksum: `pending:${objectId}`,
+        checksum: dto.checksum.toLowerCase(),
         uploadedById: user.sub,
         category: "REVIEWER_ATTACHMENT",
         visibility: "EDITOR_ONLY",
@@ -146,8 +157,9 @@ export class FilesController {
         Bucket: process.env.S3_BUCKET,
         Key: storagePath,
         ContentType: dto.mimeType,
+        Metadata: { sha256: dto.checksum.toLowerCase() },
       }),
-      { expiresIn: 900 },
+      uploadSigningOptions(),
     );
     await this.audit.log({
       userId: user.sub,
@@ -163,7 +175,10 @@ export class FilesController {
     return {
       file: serializeFile(file),
       uploadUrl,
-      headers: { "Content-Type": dto.mimeType },
+      headers: {
+        "Content-Type": dto.mimeType,
+        "x-amz-meta-sha256": dto.checksum.toLowerCase(),
+      },
     };
   }
 
@@ -193,7 +208,7 @@ export class FilesController {
         generatedStorageFilename: `${objectId}-${safeName}`,
         mimeType: dto.mimeType,
         sizeBytes: BigInt(dto.sizeBytes),
-        checksum: dto.checksum ?? `pending:${objectId}`,
+        checksum: dto.checksum.toLowerCase(),
         uploadedById: user.sub,
         category: dto.category,
         visibility: "AUTHOR_VISIBLE",
@@ -207,8 +222,9 @@ export class FilesController {
         Bucket: process.env.S3_BUCKET,
         Key: storagePath,
         ContentType: dto.mimeType,
+        Metadata: { sha256: dto.checksum.toLowerCase() },
       }),
-      { expiresIn: 900 },
+      uploadSigningOptions(),
     );
     await this.audit.log({
       userId: user.sub,
@@ -224,7 +240,10 @@ export class FilesController {
     return {
       file: serializeFile(file),
       uploadUrl,
-      headers: { "Content-Type": dto.mimeType },
+      headers: {
+        "Content-Type": dto.mimeType,
+        "x-amz-meta-sha256": dto.checksum.toLowerCase(),
+      },
       manuscript: { id: manuscript.id },
     };
   }
@@ -254,12 +273,7 @@ export class FilesController {
     }
     let object: HeadObjectCommandOutput;
     try {
-      object = await this.s3Client().send(
-        new HeadObjectCommand({
-          Bucket: process.env.S3_BUCKET,
-          Key: file.storagePath,
-        }),
-      );
+      object = await this.storage.headObject(file.storagePath);
     } catch {
       throw new BadRequestException("Uploaded object could not be verified");
     }
@@ -269,10 +283,21 @@ export class FilesController {
     ) {
       throw new BadRequestException("Uploaded file size does not match");
     }
+    if (object.ContentType && object.ContentType !== file.mimeType) {
+      throw new BadRequestException("Uploaded file type does not match");
+    }
+    if (
+      dto.checksum.toLowerCase() !== file.checksum.toLowerCase() ||
+      object.Metadata?.sha256?.toLowerCase() !== file.checksum.toLowerCase()
+    ) {
+      throw new BadRequestException(
+        "Uploaded file checksum could not be verified",
+      );
+    }
     const updated = await this.prisma.manuscriptFile.update({
       where: { id: file.id },
       data: {
-        checksum: dto.checksum ?? file.checksum,
+        checksum: file.checksum.toLowerCase(),
         processingStatus: "UPLOADED",
         metadataSanitizedAt:
           file.category === "REVIEWER_ATTACHMENT" &&
@@ -341,7 +366,11 @@ export class FilesController {
         },
         orderBy: { uploadedAt: "desc" },
       })
-      .then((files) => files.map(serializeFile));
+      .then((files) =>
+        user.activeRoleKey === ROLE_KEYS.reviewer
+          ? files.map(serializeReviewerFile)
+          : files.map(serializeFile),
+      );
   }
 
   @Get(":id/signed-url")
@@ -378,9 +407,10 @@ export class FilesController {
       throw new NotFoundException("File not found");
     }
 
-    const filename = sanitizeDownloadName(
-      downloadName ?? file.originalFilename,
-    );
+    const filename =
+      user.activeRoleKey === ROLE_KEYS.reviewer
+        ? reviewerDownloadName(file)
+        : sanitizeDownloadName(downloadName ?? file.originalFilename);
     const command = new GetObjectCommand({
       Bucket: process.env.S3_BUCKET,
       Key: file.storagePath,
@@ -600,6 +630,53 @@ function sanitizeDownloadName(filename: string) {
   return (safe || "download").slice(0, 180);
 }
 
+function uploadSigningOptions() {
+  return {
+    expiresIn: 900,
+    signableHeaders: new Set(["content-type", "x-amz-meta-sha256"]),
+    unhoistableHeaders: new Set(["x-amz-meta-sha256"]),
+  };
+}
+
 function serializeFile<T extends { sizeBytes: bigint }>(file: T) {
   return { ...file, sizeBytes: Number(file.sizeBytes) };
+}
+
+function serializeReviewerFile(file: {
+  id: string;
+  category: string;
+  mimeType: string;
+  sizeBytes: bigint;
+  uploadedAt: Date;
+}) {
+  return {
+    id: file.id,
+    category: file.category,
+    mimeType: file.mimeType,
+    sizeBytes: Number(file.sizeBytes),
+    uploadedAt: file.uploadedAt,
+    downloadName: reviewerDownloadName(file),
+  };
+}
+
+function reviewerDownloadName(file: {
+  id: string;
+  category: string;
+  mimeType: string;
+}) {
+  const extension = safeExtension(file.mimeType);
+  return file.category === "ANONYMOUS_MANUSCRIPT"
+    ? `manuscript${extension}`
+    : `supplementary-file-${file.id.slice(0, 8)}${extension}`;
+}
+
+function safeExtension(mimeType: string) {
+  const extensions: Record<string, string> = {
+    "application/pdf": ".pdf",
+    "application/msword": ".doc",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+      ".docx",
+    "text/plain": ".txt",
+  };
+  return extensions[mimeType] ?? ".bin";
 }

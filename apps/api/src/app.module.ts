@@ -27,6 +27,7 @@ import { WorkflowModule } from "./modules/workflow/workflow.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { EditorAssignmentsModule } from "./modules/editor-assignments/editor-assignments.module";
 import { JelCodesModule } from "./modules/jel-codes/jel-codes.module";
+import { StorageModule } from "./storage/storage.module";
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { JelCodesModule } from "./modules/jel-codes/jel-codes.module";
     }),
     JwtModule.register({ global: true }),
     PrismaModule,
+    StorageModule,
     AuditModule,
     WorkflowModule,
     NotificationsModule,

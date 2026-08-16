@@ -15,9 +15,14 @@ describe("HealthController", () => {
   });
 
   it("returns ok when the database is reachable", async () => {
-    const controller = new HealthController({
-      $queryRaw: jest.fn().mockResolvedValue([{ "?column?": 1 }]),
-    } as never);
+    const controller = new HealthController(
+      {
+        $queryRaw: jest.fn().mockResolvedValue([{ "?column?": 1 }]),
+      } as never,
+      {
+        checkBucketAccess: jest.fn().mockResolvedValue("not_configured"),
+      } as never,
+    );
 
     await expect(controller.health()).resolves.toMatchObject({
       status: "ok",
@@ -31,9 +36,14 @@ describe("HealthController", () => {
   });
 
   it("returns 503 when the database is unavailable", async () => {
-    const controller = new HealthController({
-      $queryRaw: jest.fn().mockRejectedValue(new Error("database down")),
-    } as never);
+    const controller = new HealthController(
+      {
+        $queryRaw: jest.fn().mockRejectedValue(new Error("database down")),
+      } as never,
+      {
+        checkBucketAccess: jest.fn().mockResolvedValue("not_configured"),
+      } as never,
+    );
 
     await expect(controller.health()).rejects.toBeInstanceOf(
       ServiceUnavailableException,

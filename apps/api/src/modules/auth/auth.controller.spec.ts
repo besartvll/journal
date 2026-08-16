@@ -69,4 +69,38 @@ describe("AuthController", () => {
 
     expect(response.cookie.mock.calls[0][2]).not.toHaveProperty("maxAge");
   });
+
+  it("clears a stale refresh cookie when refresh is rejected", async () => {
+    const auth = { refresh: jest.fn().mockRejectedValue(new Error("stale")) };
+    const controller = new AuthController(auth as never);
+    const response = { clearCookie: jest.fn() };
+
+    await expect(
+      controller.refresh(
+        {},
+        { headers: { cookie: "jms_refresh=stale-token" } } as never,
+        response as never,
+      ),
+    ).rejects.toThrow("stale");
+    expect(response.clearCookie).toHaveBeenCalledWith(
+      "jms_refresh",
+      expect.objectContaining({ httpOnly: true, path: "/" }),
+    );
+  });
+
+  it("clears the cookie on idempotent logout without an access token", async () => {
+    const auth = { logout: jest.fn().mockResolvedValue({ ok: true }) };
+    const controller = new AuthController(auth as never);
+    const response = { clearCookie: jest.fn() };
+
+    await expect(
+      controller.logout(
+        {},
+        { headers: { cookie: "jms_refresh=expired-token" } } as never,
+        response as never,
+      ),
+    ).resolves.toEqual({ ok: true });
+    expect(auth.logout).toHaveBeenCalledWith("expired-token");
+    expect(response.clearCookie).toHaveBeenCalled();
+  });
 });

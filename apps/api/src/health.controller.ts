@@ -3,11 +3,15 @@ import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { Public } from "./common/public.decorator";
 import { PrismaService } from "./prisma/prisma.service";
+import { StorageService } from "./storage/storage.service";
 
 @ApiTags("health")
 @Controller("health")
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get()
   @Public()
@@ -87,19 +91,7 @@ export class HealthController {
   }
 
   private async checkStorage() {
-    if (!process.env.S3_ENDPOINT) return "not_configured";
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 1000);
-      const response = await fetch(process.env.S3_ENDPOINT, {
-        method: "HEAD",
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      return response.status < 500 ? "ok" : "unavailable";
-    } catch {
-      return "unavailable";
-    }
+    return this.storage.checkBucketAccess();
   }
 
   private checkTcp(host: string, port: number) {

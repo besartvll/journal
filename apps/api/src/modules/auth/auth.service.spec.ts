@@ -67,6 +67,7 @@ describe("AuthService login", () => {
       prisma as never,
       jwt as never,
       audit as never,
+      { logSystemEmail: jest.fn() } as never,
     );
 
     const session = await service.login({
@@ -102,6 +103,7 @@ describe("AuthService login", () => {
       prisma as never,
       { signAsync: jest.fn() } as never,
       { log: jest.fn().mockResolvedValue(undefined) } as never,
+      { logSystemEmail: jest.fn() } as never,
     );
 
     await expect(
@@ -119,6 +121,7 @@ describe("AuthService login", () => {
       prisma as never,
       { signAsync: jest.fn() } as never,
       { log: jest.fn() } as never,
+      { logSystemEmail: jest.fn() } as never,
     );
 
     await expect(
@@ -134,6 +137,7 @@ describe("AuthService login", () => {
       prisma as never,
       { signAsync: jest.fn() } as never,
       { log: jest.fn() } as never,
+      { logSystemEmail: jest.fn() } as never,
     );
 
     await expect(
@@ -191,6 +195,7 @@ describe("AuthService login", () => {
       prisma as never,
       { signAsync: jest.fn() } as never,
       { log: jest.fn().mockResolvedValue(undefined) } as never,
+      { logSystemEmail: jest.fn() } as never,
     );
 
     const user = await service.switchWorkspace(
@@ -217,5 +222,130 @@ describe("AuthService login", () => {
     });
     expect(user.activeRoleKey).toBe("REVIEWER");
     expect(user.redirectTo).toBe("/reviewer/dashboard");
+  });
+
+  it("issues a hashed, short-lived reset token through the email queue", async () => {
+    const user = seededUser("hash");
+    const tx = {
+      passwordResetToken: {
+        updateMany: jest.fn(),
+        create: jest.fn().mockResolvedValue({ id: "reset-1" }),
+      },
+    };
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue(user) },
+      $transaction: jest.fn((callback) => callback(tx)),
+    };
+    const communications = { logSystemEmail: jest.fn() };
+    const service = new AuthService(
+      prisma as never,
+      {} as never,
+      { log: jest.fn() } as never,
+      communications as never,
+    );
+
+    await service.forgotPassword(user.email);
+
+    const stored = tx.passwordResetToken.create.mock.calls[0][0].data;
+    expect(stored.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(stored.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect(communications.logSystemEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toEmail: user.email,
+        idempotencyKey: "password-reset:reset-1",
+        notes: expect.stringContaining("/reset-password?token="),
+      }),
+    );
+    expect(communications.logSystemEmail.mock.calls[0][0].notes).not.toContain(
+      stored.tokenHash,
+    );
+  });
+
+  it.each([
+    ["normal access token", null],
+    [
+      "wrong-purpose token",
+      {
+        id: "reset-1",
+        userId: "user-1",
+        purpose: "EMAIL_VERIFICATION",
+        usedAt: null,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    ],
+    [
+      "expired token",
+      {
+        id: "reset-1",
+        userId: "user-1",
+        purpose: "PASSWORD_RESET",
+        usedAt: null,
+        expiresAt: new Date(Date.now() - 60_000),
+      },
+    ],
+    [
+      "used token",
+      {
+        id: "reset-1",
+        userId: "user-1",
+        purpose: "PASSWORD_RESET",
+        usedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    ],
+  ])("rejects a %s reset credential", async (_label, token) => {
+    const tx = {
+      passwordResetToken: { findUnique: jest.fn().mockResolvedValue(token) },
+    };
+    const service = new AuthService(
+      { $transaction: jest.fn((callback) => callback(tx)) } as never,
+      {} as never,
+      { log: jest.fn() } as never,
+      { logSystemEmail: jest.fn() } as never,
+    );
+
+    await expect(
+      service.resetPassword({
+        token: "not-a-reset-token",
+        password: "NewPass1234!",
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it("claims a reset token once and revokes every active session", async () => {
+    const token = {
+      id: "reset-1",
+      userId: "user-1",
+      purpose: "PASSWORD_RESET",
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+    const tx = {
+      passwordResetToken: {
+        findUnique: jest.fn().mockResolvedValue(token),
+        updateMany: jest
+          .fn()
+          .mockResolvedValueOnce({ count: 1 })
+          .mockResolvedValueOnce({ count: 0 }),
+      },
+      user: { update: jest.fn() },
+      userSession: { updateMany: jest.fn() },
+    };
+    const service = new AuthService(
+      { $transaction: jest.fn((callback) => callback(tx)) } as never,
+      {} as never,
+      { log: jest.fn() } as never,
+      { logSystemEmail: jest.fn() } as never,
+    );
+    const dto = { token: "single-use-token", password: "NewPass1234!" };
+
+    await expect(service.resetPassword(dto)).resolves.toEqual({ ok: true });
+    await expect(service.resetPassword(dto)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(tx.userSession.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
   });
 });

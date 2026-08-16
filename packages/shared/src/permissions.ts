@@ -268,6 +268,7 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
     PERMISSIONS.reviewsViewAssigned,
     PERMISSIONS.reviewsViewAuthorComments,
     PERMISSIONS.reviewsViewConfidentialComments,
+    PERMISSIONS.reviewsReopen,
     PERMISSIONS.decisionsRecommend,
     PERMISSIONS.revisionsView,
     PERMISSIONS.communicationsView,

@@ -40,6 +40,12 @@ type SavedManuscript = {
     authorOrder: number;
     isCorresponding: boolean;
     affiliation: string | null;
+    firstNameSnapshot: string | null;
+    lastNameSnapshot: string | null;
+    emailSnapshot: string | null;
+    orcidSnapshot: string | null;
+    institutionSnapshot: string | null;
+    countrySnapshot: string | null;
     author: {
       firstName: string;
       lastName: string;
@@ -327,6 +333,7 @@ export function SubmissionWizard() {
       throw new Error("The draft version is unavailable for file upload.");
     }
     for (const entry of files.filter((item) => !item.uploaded)) {
+      const checksum = await sha256(entry.file);
       const initiated = await parseResponse<{
         file: { id: string };
         uploadUrl: string;
@@ -340,6 +347,7 @@ export function SubmissionWizard() {
             mimeType: entry.file.type || "application/octet-stream",
             sizeBytes: entry.file.size,
             category: entry.category,
+            checksum,
           }),
         }),
       );
@@ -354,7 +362,7 @@ export function SubmissionWizard() {
         await authFetch(`/files/${initiated.file.id}/finalize-upload`, {
           method: "POST",
           body: JSON.stringify({
-            checksum: await sha256(entry.file),
+            checksum,
             metadataSanitizationConfirmed: true,
           }),
         }),
@@ -785,7 +793,7 @@ function formValuesForDraft(manuscript: SavedManuscript): FormData {
     .sort((left, right) => left.authorOrder - right.authorOrder)
     .map(
       (entry) =>
-        `${entry.author.firstName} ${entry.author.lastName} <${entry.author.email}>, ${entry.affiliation ?? entry.author.institution ?? ""}, ${entry.author.country ?? ""}`,
+        `${entry.firstNameSnapshot ?? entry.author.firstName} ${entry.lastNameSnapshot ?? entry.author.lastName} <${entry.emailSnapshot ?? entry.author.email}>, ${entry.institutionSnapshot ?? entry.affiliation ?? entry.author.institution ?? ""}, ${entry.countrySnapshot ?? entry.author.country ?? ""}`,
     )
     .join("; ");
   return {
@@ -798,13 +806,21 @@ function formValuesForDraft(manuscript: SavedManuscript): FormData {
       .map((entry) => entry.keyword.value)
       .join(", "),
     jelCodes: manuscript.jelCodes.map((entry) => entry.jelCode.code),
-    correspondingFirstName: corresponding?.author.firstName ?? "",
-    correspondingLastName: corresponding?.author.lastName ?? "",
-    correspondingEmail: corresponding?.author.email ?? "",
+    correspondingFirstName:
+      corresponding?.firstNameSnapshot ?? corresponding?.author.firstName ?? "",
+    correspondingLastName:
+      corresponding?.lastNameSnapshot ?? corresponding?.author.lastName ?? "",
+    correspondingEmail:
+      corresponding?.emailSnapshot ?? corresponding?.author.email ?? "",
     correspondingInstitution:
-      corresponding?.affiliation ?? corresponding?.author.institution ?? "",
-    correspondingCountry: corresponding?.author.country ?? "",
-    correspondingOrcid: corresponding?.author.orcid ?? "",
+      corresponding?.institutionSnapshot ??
+      corresponding?.affiliation ??
+      corresponding?.author.institution ??
+      "",
+    correspondingCountry:
+      corresponding?.countrySnapshot ?? corresponding?.author.country ?? "",
+    correspondingOrcid:
+      corresponding?.orcidSnapshot ?? corresponding?.author.orcid ?? "",
     coauthors,
     coverLetter: manuscript.coverLetter ?? "",
     ethicalDeclarations: manuscript.ethicalDeclarations ?? "",
