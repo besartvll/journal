@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateOrcid } from "./orcid";
 
 export const emailSchema = z.string().email();
 
@@ -9,6 +10,16 @@ export const manuscriptAuthorInputSchema = z.object({
   email: emailSchema,
   institution: z.string().min(1),
   country: z.string().min(1),
+  orcid: z
+    .string()
+    .optional()
+    .superRefine((value, context) => {
+      if (!value?.trim()) return;
+      const result = validateOrcid(value);
+      if (!result.valid) {
+        context.addIssue({ code: "custom", message: result.message });
+      }
+    }),
   authorOrder: z.number().int().positive(),
   role: z.enum(["Corresponding Author", "Co-author"]),
   isCorresponding: z.boolean(),
@@ -22,7 +33,16 @@ export const manuscriptSubmissionSchema = z.object({
   shortTitle: z.string().optional(),
   abstract: z.string().min(100),
   keywords: z.array(z.string().min(2)).min(1),
-  jelCodes: z.array(z.string()).default([]),
+  jelCodes: z
+    .array(z.string())
+    .min(2, "Select at least two JEL codes.")
+    .max(5, "Select no more than five JEL codes.")
+    .refine(
+      (codes) =>
+        new Set(codes.map((code) => code.trim().toUpperCase())).size ===
+        codes.length,
+      "Duplicate JEL codes are not allowed.",
+    ),
   language: z.string().default("en"),
   coverLetter: z.string().optional(),
   ethicalDeclarations: z.string().min(1),

@@ -10,6 +10,7 @@ import {
   ROLE_KEYS,
   formatManuscriptId,
   formatVersionId,
+  normalizeOrcid,
   type Phase2WorkflowAction,
   validateAuthorOrdering,
 } from "@jms/shared";
@@ -80,7 +81,7 @@ export class ManuscriptsService {
       shortTitle: normalizeOptionalText(dto.shortTitle),
       abstract: normalizeOptionalText(dto.abstract),
       keywords: normalizeStringArray(dto.keywords),
-      jelClassifications: normalizeStringArray(dto.jelClassifications),
+      jelCodes: normalizeJelCodeArray(dto.jelCodes ?? dto.jelClassifications),
     };
 
     const manuscriptId = await this.prisma.$transaction(async (tx) => {
@@ -140,7 +141,7 @@ export class ManuscriptsService {
           metadataSnapshot: {
             draft: true,
             keywords: normalized.keywords,
-            jelClassifications: normalized.jelClassifications,
+            jelCodes: normalized.jelCodes,
           },
         },
       });
@@ -153,11 +154,7 @@ export class ManuscriptsService {
         },
       });
       await this.replaceKeywords(tx, manuscript.id, normalized.keywords);
-      await this.replaceJelCodes(
-        tx,
-        manuscript.id,
-        normalized.jelClassifications,
-      );
+      await this.replaceJelCodes(tx, manuscript.id, normalized.jelCodes);
       await tx.manuscriptStatusHistory.create({
         data: {
           manuscriptId: manuscript.id,
@@ -254,11 +251,12 @@ export class ManuscriptsService {
 
       if (dto.keywords)
         await this.replaceKeywords(tx, id, normalizeStringArray(dto.keywords));
-      if (dto.jelClassifications)
+      const submittedJelCodes = dto.jelCodes ?? dto.jelClassifications;
+      if (submittedJelCodes !== undefined)
         await this.replaceJelCodes(
           tx,
           id,
-          normalizeStringArray(dto.jelClassifications),
+          normalizeJelCodeArray(submittedJelCodes),
         );
       if (dto.authors) await this.replaceAuthors(tx, id, dto.authors, false);
       if (dto.files?.length && manuscript.currentVersionId) {
@@ -277,10 +275,8 @@ export class ManuscriptsService {
         };
         if (dto.keywords)
           metadataSnapshot.keywords = normalizeStringArray(dto.keywords);
-        if (dto.jelClassifications)
-          metadataSnapshot.jelClassifications = normalizeStringArray(
-            dto.jelClassifications,
-          );
+        if (submittedJelCodes !== undefined)
+          metadataSnapshot.jelCodes = normalizeJelCodeArray(submittedJelCodes);
         await tx.manuscriptVersion.update({
           where: { id: manuscript.currentVersionId },
           data: {
@@ -316,6 +312,7 @@ export class ManuscriptsService {
             include: { author: true },
             orderBy: { authorOrder: "asc" },
           },
+          jelCodes: { include: { jelCode: true } },
         },
       });
       if (!manuscript || manuscript.deletedAt)
@@ -542,16 +539,48 @@ export class ManuscriptsService {
     tx: Prisma.TransactionClient,
     manuscriptId: string,
     codes: string[],
+    requireFinalCount = false,
   ) {
+    const normalized = normalizeJelCodeArray(codes);
+    const duplicates = normalized.filter(
+      (code, index) => normalized.indexOf(code) !== index,
+    );
+    if (duplicates.length) {
+      throw jelValidationError("Duplicate JEL codes are not allowed.");
+    }
+    if (normalized.length > 5) {
+      throw jelValidationError("Select no more than five JEL codes.");
+    }
+    const records = await tx.jelCode.findMany({
+      where: { code: { in: normalized } },
+      select: { id: true, code: true, level: true },
+    });
+    const recordsByCode = new Map(
+      records.map((record) => [record.code, record]),
+    );
+    const unknown = normalized.filter((code) => !recordsByCode.has(code));
+    if (unknown.length) {
+      throw jelValidationError(
+        `Unknown or outdated JEL code${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}.`,
+      );
+    }
+    const nonLeaf = records.filter((record) => record.level !== 3);
+    if (nonLeaf.length) {
+      throw jelValidationError(
+        `Only level 3 JEL codes may be selected: ${nonLeaf.map((record) => record.code).join(", ")}.`,
+      );
+    }
+    if (requireFinalCount && normalized.length < 2) {
+      throw jelValidationError("Select at least two JEL codes.");
+    }
     await tx.manuscriptJelCode.deleteMany({ where: { manuscriptId } });
-    for (const code of codes) {
-      const record = await tx.jelCode.findUnique({ where: { code } });
-      if (!record)
-        throw new BadRequestException(`Invalid JEL classification: ${code}`);
+    for (const code of normalized) {
+      const record = recordsByCode.get(code)!;
       await tx.manuscriptJelCode.create({
         data: { manuscriptId, jelCodeId: record.id },
       });
     }
+    return normalized;
   }
 
   private async replaceAuthors(
@@ -564,6 +593,7 @@ export class ManuscriptsService {
     await tx.manuscriptAuthor.deleteMany({ where: { manuscriptId } });
     let correspondingAuthorId: string | undefined;
     for (const entry of authors) {
+      const orcid = normalizeOptionalOrcid(entry.orcid);
       const author = await tx.author.upsert({
         where: { email: entry.email.trim().toLowerCase() },
         update: {
@@ -572,7 +602,7 @@ export class ManuscriptsService {
           fullName: `${normalizeText(entry.firstName)} ${normalizeText(entry.lastName)}`,
           institution: normalizeText(entry.institution),
           country: normalizeText(entry.country),
-          orcid: normalizeOptionalText(entry.orcid),
+          orcid,
         },
         create: {
           firstName: normalizeText(entry.firstName),
@@ -581,7 +611,7 @@ export class ManuscriptsService {
           email: entry.email.trim().toLowerCase(),
           institution: normalizeText(entry.institution),
           country: normalizeText(entry.country),
-          orcid: normalizeOptionalText(entry.orcid),
+          orcid,
         },
       });
       await tx.manuscriptAuthor.create({
@@ -662,6 +692,7 @@ export class ManuscriptsService {
       isCorresponding: boolean;
       author: { email: string };
     }>;
+    jelCodes: Array<{ jelCode: { code: string; level: number } }>;
     files: Array<{
       category: string;
       active: boolean;
@@ -676,6 +707,16 @@ export class ManuscriptsService {
       errors.abstract = ["Abstract must be at least 100 characters."];
     if (!manuscript.currentVersionId)
       errors.version = ["Current version is missing."];
+    const selectedJelCodes = manuscript.jelCodes.map((entry) => entry.jelCode);
+    const uniqueJelCodes = new Set(selectedJelCodes.map((entry) => entry.code));
+    if (selectedJelCodes.length < 2)
+      errors.jelCodes = ["Select at least two JEL codes."];
+    else if (selectedJelCodes.length > 5)
+      errors.jelCodes = ["Select no more than five JEL codes."];
+    else if (uniqueJelCodes.size !== selectedJelCodes.length)
+      errors.jelCodes = ["Duplicate JEL codes are not allowed."];
+    else if (selectedJelCodes.some((entry) => entry.level !== 3))
+      errors.jelCodes = ["Only valid level 3 JEL codes may be selected."];
     try {
       validateAuthorOrdering(
         manuscript.authors.map((entry) => ({
@@ -722,6 +763,7 @@ export class ManuscriptsService {
 
   async submit(dto: SubmitManuscriptDto, user: RequestUser) {
     validateAuthorOrdering(dto.authors);
+    const normalizedJelCodes = normalizeJelCodeArray(dto.jelCodes);
     const journal = await this.prisma.journal.findUniqueOrThrow({
       where: { id: dto.journalId },
     });
@@ -761,6 +803,7 @@ export class ManuscriptsService {
 
       const manuscriptAuthors = [];
       for (const entry of dto.authors) {
+        const orcid = normalizeOptionalOrcid(entry.orcid);
         const author = await tx.author.upsert({
           where: { email: entry.email.toLowerCase() },
           update: {
@@ -769,6 +812,7 @@ export class ManuscriptsService {
             fullName: `${entry.firstName} ${entry.lastName}`,
             institution: entry.institution,
             country: entry.country,
+            orcid,
           },
           create: {
             firstName: entry.firstName,
@@ -777,6 +821,7 @@ export class ManuscriptsService {
             email: entry.email.toLowerCase(),
             institution: entry.institution,
             country: entry.country,
+            orcid,
           },
         });
         manuscriptAuthors.push(
@@ -808,7 +853,7 @@ export class ManuscriptsService {
           lockedAt: new Date(),
           metadataSnapshot: {
             keywords: dto.keywords,
-            jelCodes: dto.jelCodes,
+            jelCodes: normalizedJelCodes,
             authors: manuscriptAuthors.map((row) => ({
               name: row.author.fullName,
               email: row.author.email,
@@ -850,6 +895,7 @@ export class ManuscriptsService {
           data: { manuscriptId: manuscript.id, keywordId: keywordRecord.id },
         });
       }
+      await this.replaceJelCodes(tx, manuscript.id, normalizedJelCodes, true);
 
       await this.audit.log({
         userId: user.sub,
@@ -1000,6 +1046,8 @@ export class ManuscriptsService {
         currentVersion: true,
         versions: { orderBy: { versionNumber: "desc" } },
         authors: { include: { author: true }, orderBy: { authorOrder: "asc" } },
+        keywords: { include: { keyword: true } },
+        jelCodes: { include: { jelCode: true } },
         editorAssignments: {
           where: { active: true },
           select: { editorId: true, active: true },
@@ -1165,6 +1213,32 @@ function normalizeStringArray(values?: string[]) {
   return [
     ...new Set((values ?? []).map((value) => value.trim()).filter(Boolean)),
   ];
+}
+
+function normalizeJelCodeArray(values?: string[]) {
+  return (values ?? [])
+    .map((value) => value.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+function normalizeOptionalOrcid(value?: string | null) {
+  try {
+    return normalizeOrcid(value);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "ORCID is invalid.";
+    throw new BadRequestException({
+      message,
+      errors: { orcid: [message] },
+    });
+  }
+}
+
+function jelValidationError(message: string) {
+  return new BadRequestException({
+    message,
+    errors: { jelCodes: [message] },
+  });
 }
 
 function parseNotes(notes?: string | null): Record<string, unknown> {

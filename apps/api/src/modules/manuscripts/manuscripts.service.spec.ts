@@ -1,4 +1,4 @@
-import { ForbiddenException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
 import {
   ManuscriptsService,
@@ -182,5 +182,170 @@ describe("ManuscriptsService authorization", () => {
     expect(result.authors).toEqual([]);
     expect(result.reviewerAssignments).toEqual([]);
     expect(result.createdById).toBeNull();
+  });
+});
+
+describe("ManuscriptsService JEL validation", () => {
+  const knownLevels = new Map([
+    ["A", 1],
+    ["A1", 2],
+    ["A10", 3],
+    ["B21", 3],
+    ["C38", 3],
+    ["D10", 3],
+    ["E10", 3],
+    ["F30", 3],
+  ]);
+
+  function setup() {
+    const tx = {
+      jelCode: {
+        findMany: jest.fn(
+          async ({ where }: { where: { code: { in: string[] } } }) =>
+            where.code.in.flatMap((code) => {
+              const level = knownLevels.get(code);
+              return level ? [{ id: `id-${code}`, code, level }] : [];
+            }),
+        ),
+      },
+      manuscriptJelCode: {
+        deleteMany: jest.fn(),
+        create: jest.fn(),
+      },
+    };
+    const manuscripts = new ManuscriptsService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const replace = (
+      manuscripts as unknown as {
+        replaceJelCodes: (
+          client: unknown,
+          manuscriptId: string,
+          codes: string[],
+          final?: boolean,
+        ) => Promise<string[]>;
+      }
+    ).replaceJelCodes.bind(manuscripts);
+    return { replace, tx };
+  }
+
+  it.each([{ codes: [] as string[] }, { codes: ["A10"] }])(
+    "allows $codes while saving a draft",
+    async ({ codes }) => {
+      const { replace, tx } = setup();
+      await expect(replace(tx, "manuscript-1", codes)).resolves.toEqual(codes);
+    },
+  );
+
+  it.each([
+    ["A10", "B21"],
+    ["A10", "B21", "C38"],
+    ["A10", "B21", "C38", "D10"],
+    ["A10", "B21", "C38", "D10", "E10"],
+  ])("accepts 2-5 valid leaf codes", async (...codes) => {
+    const { replace, tx } = setup();
+    await expect(replace(tx, "manuscript-1", codes, true)).resolves.toEqual(
+      codes,
+    );
+  });
+
+  it.each([
+    [["A10"], "Select at least two JEL codes"],
+    [
+      ["A10", "B21", "C38", "D10", "E10", "F30"],
+      "Select no more than five JEL codes",
+    ],
+    [["A10", "a10"], "Duplicate JEL codes"],
+    [["A"], "Only level 3 JEL codes"],
+    [["A1"], "Only level 3 JEL codes"],
+    [["Q99"], "Unknown or outdated JEL code"],
+  ])("rejects invalid final selection %j", async (codes, message) => {
+    const { replace, tx } = setup();
+    await expect(replace(tx, "manuscript-1", codes, true)).rejects.toThrow(
+      message,
+    );
+  });
+
+  it("reports final-submission JEL errors in the field error payload", () => {
+    const manuscripts = new ManuscriptsService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const validate = (
+      manuscripts as unknown as {
+        validateFinalSubmission: (manuscript: unknown) => void;
+      }
+    ).validateFinalSubmission.bind(manuscripts);
+
+    expect(() =>
+      validate({
+        title: "A sufficiently complete title",
+        abstract: "A".repeat(120),
+        currentVersionId: "version-1",
+        ethicalDeclarations: "Declared",
+        conflictOfInterest: "None",
+        dataAvailability: "Available",
+        originalityConfirmed: true,
+        notUnderReviewElsewhere: true,
+        authors: [
+          {
+            authorOrder: 1,
+            isCorresponding: true,
+            author: { email: "author@example.org" },
+          },
+        ],
+        jelCodes: [{ jelCode: { code: "A10", level: 3 } }],
+        files: [
+          {
+            category: "ANONYMOUS_MANUSCRIPT",
+            active: true,
+            versionId: "version-1",
+            processingStatus: "UPLOADED",
+          },
+          {
+            category: "TITLE_PAGE",
+            active: true,
+            versionId: "version-1",
+            processingStatus: "UPLOADED",
+          },
+        ],
+      }),
+    ).toThrow(BadRequestException);
+    try {
+      validate({
+        title: "A sufficiently complete title",
+        abstract: "A".repeat(120),
+        currentVersionId: "version-1",
+        ethicalDeclarations: "Declared",
+        conflictOfInterest: "None",
+        dataAvailability: "Available",
+        originalityConfirmed: true,
+        notUnderReviewElsewhere: true,
+        authors: [
+          {
+            authorOrder: 1,
+            isCorresponding: true,
+            author: { email: "author@example.org" },
+          },
+        ],
+        jelCodes: [{ jelCode: { code: "A10", level: 3 } }],
+        files: [],
+      });
+    } catch (error) {
+      expect((error as BadRequestException).getResponse()).toEqual(
+        expect.objectContaining({
+          errors: expect.objectContaining({
+            jelCodes: ["Select at least two JEL codes."],
+          }),
+        }),
+      );
+    }
   });
 });
