@@ -107,8 +107,25 @@ export class ReviewReportsService {
         });
         if (!assignment?.reviewRound)
           throw new NotFoundException("Assignment not found");
-        if (assignment.manuscript.status !== "UNDER_REVIEW") {
-          throw new ConflictException("The manuscript is not under review");
+        const reviewBlockedStatuses = new Set([
+          "DESK_REJECTED",
+          "MAJOR_REVISION_REQUESTED",
+          "MINOR_REVISION_REQUESTED",
+          "ACCEPTED",
+          "REJECTED",
+          "WITHDRAWN",
+          "IN_COPYEDITING",
+          "PROOFS_SENT",
+          "PROOF_CORRECTIONS_RECEIVED",
+          "READY_FOR_PUBLICATION",
+          "PUBLISHED",
+          "ARCHIVED",
+        ]);
+
+        if (reviewBlockedStatuses.has(assignment.manuscript.status)) {
+          throw new ConflictException(
+            "The manuscript is no longer available for reviewer assessment",
+          );
         }
         const existing = assignment.reviewReports[0];
         if (existing?.lockedAt) {
@@ -129,7 +146,10 @@ export class ReviewReportsService {
         const reportData = {
           recommendation:
             dto.recommendation ?? existing?.recommendation ?? "DRAFT",
-          recommendationCode: dto.recommendation,
+          recommendationCode:
+            dto.recommendation && dto.recommendation.trim().length > 0
+              ? dto.recommendation
+              : null,
           overallAssessment: clean(dto.overallAssessment),
           originalityAssessment: clean(dto.originalityAssessment),
           methodologyAssessment: clean(dto.methodologyAssessment),

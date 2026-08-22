@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  ValidateIf,
 } from "class-validator";
 import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
@@ -25,7 +26,12 @@ export class ReviewReportDto {
   @IsUUID()
   assignmentId!: string;
 
-  @IsOptional()
+  @ValidateIf(
+    (dto: ReviewReportDto) =>
+      !dto.draft ||
+      (typeof dto.recommendation === "string" &&
+        dto.recommendation.trim().length > 0),
+  )
   @IsString()
   @IsIn(recommendations)
   recommendation?: (typeof recommendations)[number];

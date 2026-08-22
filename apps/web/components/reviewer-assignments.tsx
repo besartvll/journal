@@ -736,9 +736,16 @@ function ReviewForm({
         await authFetch("/review-reports", {
           method: "POST",
           body: JSON.stringify({
-            ...report,
-            ...structuredAssessments,
             assignmentId: assignment.id,
+            recommendation:
+              typeof report.recommendation === "string" &&
+              report.recommendation.trim().length > 0
+                ? report.recommendation
+                : undefined,
+            overallAssessment: report.overallAssessment ?? undefined,
+            ...structuredAssessments,
+            confidentialCommentsToEditor:
+              report.confidentialCommentsToEditor ?? undefined,
             annotatedFileId,
             commentsToAuthors: combineAuthorComments(
               majorComments,
