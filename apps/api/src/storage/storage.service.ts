@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  DeleteObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
   S3Client,
@@ -34,6 +35,12 @@ export class StorageService {
   headObject(key: string) {
     return this.client.send(
       new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }),
+    );
+  }
+
+  deleteObject(key: string) {
+    return this.client.send(
+      new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }),
     );
   }
 }

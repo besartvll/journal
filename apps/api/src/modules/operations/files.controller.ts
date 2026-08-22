@@ -38,6 +38,7 @@ import { StorageService } from "../../storage/storage.service";
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
+const PENDING_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
 const authorUploadCategories = [
   "ANONYMOUS_MANUSCRIPT",
@@ -134,6 +135,7 @@ export class FilesController {
     @CurrentUser() user: RequestUser,
   ) {
     const assignment = await this.assertReviewerCanUpload(assignmentId, user);
+    await this.cleanupStalePendingUploads(assignment.manuscriptId);
     if (!allowedUploadMimeTypes.has(dto.mimeType)) {
       throw new BadRequestException("Unsupported review attachment type");
     }
@@ -202,6 +204,7 @@ export class FilesController {
       dto.versionId,
       user,
     );
+    await this.cleanupStalePendingUploads(manuscriptId);
     if (!allowedUploadMimeTypes.has(dto.mimeType)) {
       throw new BadRequestException("Unsupported manuscript file type");
     }
@@ -395,6 +398,7 @@ export class FilesController {
     @CurrentUser() user: RequestUser,
   ) {
     await this.assertManuscriptAccess(manuscriptId, user);
+    await this.cleanupStalePendingUploads(manuscriptId);
 
     const manuscript = await this.prisma.manuscript.findUnique({
       where: { id: manuscriptId },
@@ -711,6 +715,38 @@ export class FilesController {
       assignment.versionId !== file.versionId
     ) {
       throw new NotFoundException("Reviewer assignment not found");
+    }
+  }
+
+  private async cleanupStalePendingUploads(manuscriptId: string) {
+    const cutoff = new Date(Date.now() - PENDING_UPLOAD_TTL_MS);
+    const staleFiles = await this.prisma.manuscriptFile.findMany({
+      where: {
+        manuscriptId,
+        processingStatus: "PENDING_UPLOAD",
+        uploadedAt: { lt: cutoff },
+      },
+      select: {
+        id: true,
+        storagePath: true,
+      },
+    });
+
+    for (const staleFile of staleFiles) {
+      try {
+        await this.storage.deleteObject(staleFile.storagePath);
+      } catch {
+        // Keep the database record so cleanup can retry later if storage is unavailable.
+        continue;
+      }
+
+      await this.prisma.manuscriptFile.deleteMany({
+        where: {
+          id: staleFile.id,
+          processingStatus: "PENDING_UPLOAD",
+          uploadedAt: { lt: cutoff },
+        },
+      });
     }
   }
 
