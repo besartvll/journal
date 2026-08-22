@@ -53,6 +53,12 @@ const reviewerCategories = [
   "ANONYMOUS_SUPPLEMENTARY",
 ] as const;
 
+const singletonAuthorCategories = new Set([
+  "ANONYMOUS_MANUSCRIPT",
+  "TITLE_PAGE",
+  "COVER_LETTER",
+]);
+
 const allowedUploadMimeTypes = new Set([
   "application/pdf",
   "application/msword",
@@ -298,25 +304,70 @@ export class FilesController {
         "Uploaded file checksum could not be verified",
       );
     }
-    const updated = await this.prisma.manuscriptFile.update({
-      where: { id: file.id },
-      data: {
-        checksum: file.checksum.toLowerCase(),
-        processingStatus: "UPLOADED",
-        metadataSanitizedAt:
-          file.category === "REVIEWER_ATTACHMENT" &&
-          dto.metadataSanitizationConfirmed
-            ? new Date()
-            : undefined,
-        metadataSanitizationNote:
-          file.category === "REVIEWER_ATTACHMENT"
-            ? dto.metadataSanitizationConfirmed
-              ? "Reviewer confirmed that the attachment contains no identifying metadata."
-              : "Reviewer attachment requires editorial metadata review."
-            : dto.metadataSanitizationConfirmed
-              ? "Author confirmed removal of identifying document metadata; editorial verification remains required."
-              : "Editorial metadata sanitation review required.",
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const finalized = await tx.manuscriptFile.update({
+        where: { id: file.id },
+        data: {
+          checksum: file.checksum.toLowerCase(),
+          processingStatus: "UPLOADED",
+          metadataSanitizedAt:
+            file.category === "REVIEWER_ATTACHMENT" &&
+            dto.metadataSanitizationConfirmed
+              ? new Date()
+              : undefined,
+          metadataSanitizationNote:
+            file.category === "REVIEWER_ATTACHMENT"
+              ? dto.metadataSanitizationConfirmed
+                ? "Reviewer confirmed that the attachment contains no identifying metadata."
+                : "Reviewer attachment requires editorial metadata review."
+              : dto.metadataSanitizationConfirmed
+                ? "Author confirmed removal of identifying document metadata; editorial verification remains required."
+                : "Editorial metadata sanitation review required.",
+        },
+      });
+
+      if (
+        file.category !== "REVIEWER_ATTACHMENT" &&
+        file.versionId
+      ) {
+        if (singletonAuthorCategories.has(file.category)) {
+          const supersededLinks = await tx.manuscriptVersionFile.findMany({
+            where: {
+              manuscriptVersionId: file.versionId,
+              manuscriptFileId: { not: file.id },
+              manuscriptFile: {
+                category: file.category,
+              },
+            },
+            select: { id: true },
+          });
+
+          if (supersededLinks.length > 0) {
+            await tx.manuscriptVersionFile.deleteMany({
+              where: {
+                id: { in: supersededLinks.map((link) => link.id) },
+              },
+            });
+          }
+        }
+
+        await tx.manuscriptVersionFile.upsert({
+          where: {
+            manuscriptVersionId_manuscriptFileId: {
+              manuscriptVersionId: file.versionId,
+              manuscriptFileId: file.id,
+            },
+          },
+          update: { inherited: false },
+          create: {
+            manuscriptVersionId: file.versionId,
+            manuscriptFileId: file.id,
+            inherited: false,
+          },
+        });
+      }
+
+      return finalized;
     });
     await this.audit.log({
       userId: user.sub,
@@ -377,6 +428,16 @@ export class FilesController {
       effectiveVersionId = assignment?.versionId ?? effectiveVersionId;
     }
 
+    const effectiveVersionLinks = effectiveVersionId
+      ? await this.prisma.manuscriptVersionFile.findMany({
+          where: { manuscriptVersionId: effectiveVersionId },
+          select: { manuscriptFileId: true },
+        })
+      : [];
+    const effectiveFileIds = effectiveVersionLinks.map(
+      (link) => link.manuscriptFileId,
+    );
+
     return this.prisma.manuscriptFile
       .findMany({
         where: {
@@ -386,16 +447,9 @@ export class FilesController {
           processingStatus: { not: "PENDING_UPLOAD" },
           visibility: { in: this.allowedVisibilities(user) },
           ...(effectiveVersionId
-            ? {
-                OR: [
-                  { versionId: effectiveVersionId },
-                  {
-                    versionLinks: {
-                      some: { manuscriptVersionId: effectiveVersionId },
-                    },
-                  },
-                ],
-              }
+            ? effectiveFileIds.length > 0
+              ? { id: { in: effectiveFileIds } }
+              : { versionId: effectiveVersionId }
             : {}),
           ...(user.activeRoleKey === ROLE_KEYS.reviewer
             ? {
