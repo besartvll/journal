@@ -359,15 +359,17 @@ export function ManuscriptDetail({
         </p>
       ) : manuscript ? (
         <div className="grid gap-6">
-          {editorialView ? (
+          <nav aria-label="Breadcrumb">
             <Link
               href="/manuscripts"
               className="inline-flex w-fit items-center gap-2 text-sm font-medium text-moss hover:underline"
             >
-              <ArrowLeft size={16} aria-hidden="true" /> Back to manuscript
-              register
+              <ArrowLeft size={16} aria-hidden="true" />
+              {activeRole === ROLE_KEYS.author
+                ? "Back to My manuscripts"
+                : "Back to Manuscript register"}
             </Link>
-          ) : null}
+          </nav>
           <header className="border-b border-stone-200 pb-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="max-w-4xl">

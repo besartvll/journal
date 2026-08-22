@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Save, Send } from "lucide-react";
+import { ArrowLeft, Download, Save, Send } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, StatusBadge } from "@jms/ui";
@@ -229,6 +229,15 @@ export function ReviewerAssignmentDetail({
         <p className="text-sm text-stone-600">Loading assignment...</p>
       ) : assignment ? (
         <div className="grid gap-6">
+          <nav aria-label="Breadcrumb">
+            <Link
+              href="/reviewer/assignments"
+              className="inline-flex w-fit items-center gap-2 text-sm font-medium text-moss hover:underline"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Back to Reviewer assignments
+            </Link>
+          </nav>
           <header className="border-b border-stone-200 pb-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>

@@ -68,11 +68,12 @@ export default function ManuscriptsPage() {
   const isEditorialWorkspace =
     activeRole === ROLE_KEYS.managingEditor ||
     activeRole === ROLE_KEYS.editorInChief;
+  const isAuthorWorkspace = activeRole === ROLE_KEYS.author;
 
   return (
     <AppShell
-      title="Manuscript register"
-      crumb="Editorial"
+      title={isAuthorWorkspace ? "My manuscripts" : "Manuscript register"}
+      crumb={isAuthorWorkspace ? "Author" : "Editorial"}
       requiredPermission={[
         PERMISSIONS.manuscriptsReadOwn,
         PERMISSIONS.manuscriptsReadAssigned,
