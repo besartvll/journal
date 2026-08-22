@@ -223,7 +223,7 @@ describe("Phase 2 editorial workflow", () => {
       visibility: "AUTHOR_VISIBLE" as const,
       active: true,
     };
-    await prisma.manuscriptFile.create({
+    const originalAnonymousFile = await prisma.manuscriptFile.create({
       data: {
         ...fileBase,
         originalFilename: "anonymous-manuscript.pdf",
@@ -233,7 +233,7 @@ describe("Phase 2 editorial workflow", () => {
         storagePath: `e2e/${createdManuscriptId}/anonymous.pdf`,
       },
     });
-    await prisma.manuscriptFile.create({
+    const originalTitlePage = await prisma.manuscriptFile.create({
       data: {
         ...fileBase,
         originalFilename: "title-page.pdf",
@@ -283,33 +283,6 @@ describe("Phase 2 editorial workflow", () => {
       .patch(`/api/manuscripts/${manuscriptId}`)
       .send({ title: "Corrected empirical effects of regional trade policy" })
       .expect(200);
-    await api(author.token)
-      .post(`/api/manuscripts/${manuscriptId}/submit`)
-      .send({})
-      .expect(400);
-
-    const correctedAnonymousFile = await prisma.manuscriptFile.create({
-      data: {
-        ...fileBase,
-        versionId,
-        originalFilename: "corrected-anonymous-manuscript.pdf",
-        generatedStorageFilename: "phase2-corrected-anonymous.pdf",
-        checksum: "phase2-corrected-anonymous-checksum",
-        category: "ANONYMOUS_MANUSCRIPT",
-        storagePath: `e2e/${createdManuscriptId}/corrected-anonymous.pdf`,
-      },
-    });
-    const correctedTitlePage = await prisma.manuscriptFile.create({
-      data: {
-        ...fileBase,
-        versionId,
-        originalFilename: "corrected-title-page.pdf",
-        generatedStorageFilename: "phase2-corrected-title-page.pdf",
-        checksum: "phase2-corrected-title-checksum",
-        category: "TITLE_PAGE",
-        storagePath: `e2e/${createdManuscriptId}/corrected-title-page.pdf`,
-      },
-    });
     await api(author.token)
       .post(`/api/manuscripts/${manuscriptId}/submit`)
       .send({})
@@ -411,7 +384,7 @@ describe("Phase 2 editorial workflow", () => {
       .get(`/api/files/manuscript/${manuscriptId}`)
       .expect(200);
     expect(reviewerFiles.body.map((file: { id: string }) => file.id)).toEqual([
-      correctedAnonymousFile.id,
+      originalAnonymousFile.id,
     ]);
     expect(reviewerFiles.body[0]).toEqual(
       expect.objectContaining({ downloadName: "manuscript.pdf" }),
@@ -426,7 +399,7 @@ describe("Phase 2 editorial workflow", () => {
       expect(reviewerFiles.body[0]).not.toHaveProperty(hidden);
     }
     await api(reviewerSessions[0].token)
-      .get(`/api/files/${correctedTitlePage.id}/signed-url`)
+      .get(`/api/files/${originalTitlePage.id}/signed-url`)
       .expect(404);
     await api(reviewerSessions[0].token)
       .get(`/api/files/${identifyingSupplement.id}/signed-url`)
@@ -478,6 +451,49 @@ describe("Phase 2 editorial workflow", () => {
     });
     expect(completed.status).toBe("REVIEWS_COMPLETED");
     expect(completed.reviewRounds[0].status).toBe("REVIEWS_COMPLETED");
+
+    await api(handlingEditor.token)
+      .post(`/api/editorial-recommendations/manuscript/${manuscriptId}`)
+      .send({
+        recommendation: "ACCEPT",
+        rationale:
+          "The completed peer reviews support acceptance of the manuscript.",
+      })
+      .expect(201);
+
+    const recommended = await prisma.manuscript.findUniqueOrThrow({
+      where: { id: manuscriptId },
+      include: {
+        reviewRounds: {
+          orderBy: { roundNumber: "desc" },
+          take: 1,
+        },
+      },
+    });
+
+    expect(recommended.status).toBe("AWAITING_EDITORIAL_DECISION");
+    expect(recommended.reviewRounds[0].status).toBe("REVIEWS_COMPLETED");
+    expect(recommended.reviewRounds[0].handlingEditorRecommendation).toBe(
+      "ACCEPT",
+    );
+    expect(recommended.reviewRounds[0].handlingEditorRationale).toBe(
+      "The completed peer reviews support acceptance of the manuscript.",
+    );
+    expect(
+      recommended.reviewRounds[0].handlingEditorRecommendedById,
+    ).toBe(handlingEditor.userId);
+    expect(
+      recommended.reviewRounds[0].handlingEditorRecommendedAt,
+    ).not.toBeNull();
+
+    await api(handlingEditor.token)
+      .post(`/api/editorial-recommendations/manuscript/${manuscriptId}`)
+      .send({
+        recommendation: "REJECT",
+        rationale: "This second recommendation must not be accepted.",
+      })
+      .expect(404);
+
     expect(
       await prisma.auditLog.count({ where: { manuscriptId } }),
     ).toBeGreaterThan(10);

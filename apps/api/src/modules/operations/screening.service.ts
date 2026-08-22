@@ -182,11 +182,39 @@ export class ScreeningService {
     versionId: string,
     user: RequestUser,
   ) {
+    const versionLinks = await tx.manuscriptVersionFile.findMany({
+      where: {
+        manuscriptVersionId: versionId,
+      },
+      select: {
+        manuscriptFileId: true,
+      },
+    });
+
+    let effectiveFileIds = versionLinks.map((link) => link.manuscriptFileId);
+
+    if (!effectiveFileIds.length) {
+      const directFiles = await tx.manuscriptFile.findMany({
+        where: {
+          manuscriptId,
+          versionId,
+          active: true,
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      effectiveFileIds = directFiles.map((file) => file.id);
+    }
+
     const result = await tx.manuscriptFile.updateMany({
       where: {
+        id: { in: effectiveFileIds },
         manuscriptId,
-        versionId,
         active: true,
+        deletedAt: null,
         category: { in: [...anonymousCategories] },
         processingStatus: { in: ["UPLOADED", "PENDING_REVIEW"] },
       },
@@ -200,22 +228,26 @@ export class ScreeningService {
           "Editorial screening confirmed anonymous content and sanitized metadata.",
       },
     });
+
     const required = await tx.manuscriptFile.count({
       where: {
+        id: { in: effectiveFileIds },
         manuscriptId,
-        versionId,
         active: true,
+        deletedAt: null,
         category: "ANONYMOUS_MANUSCRIPT",
         processingStatus: "APPROVED",
         reviewerApprovedAt: { not: null },
       },
     });
+
     if (!required || !result.count) {
       throw new BadRequestException(
         "An uploaded anonymized manuscript must pass editorial file review",
       );
     }
   }
+
 
   private async createCorrectionVersion(
     tx: Prisma.TransactionClient,
