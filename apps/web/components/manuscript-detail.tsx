@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Download,
+  Eye,
   FileText,
   Pencil,
   Play,
@@ -137,6 +138,142 @@ type ReviewerCandidate = {
   maximumActiveReviews: number;
   available: boolean;
 };
+
+type EditorialReviewReport = {
+  id: string;
+  recommendation: string;
+  recommendationCode: string | null;
+  overallAssessment: string | null;
+  originalityAssessment: string | null;
+  methodologyAssessment: string | null;
+  literatureReviewAssessment: string | null;
+  clarityStructureAssessment: string | null;
+  academicContributionAssessment: string | null;
+  ethicsConcerns: string | null;
+  commentsToAuthors: string;
+  confidentialCommentsToEditor: string | null;
+  conflictOfInterestDeclaration: string | null;
+  draft: boolean;
+  submittedAt: string | null;
+  lockedAt: string | null;
+};
+
+type EditorialReviewPayload = {
+  id: string;
+  assignmentId: string;
+  status: string;
+  reviewDueAt: string | null;
+  reviewRound: {
+    id: string;
+    roundNumber: number;
+    status: string;
+  } | null;
+  reviewReports: EditorialReviewReport[];
+};
+
+const editorialEvaluationCriteria = [
+  "Fit with the journal's scope",
+  "Originality and significance",
+  "Clarity of research objectives",
+  "Theoretical or conceptual foundation",
+  "Quality, relevance, and currency of the literature review",
+  "Appropriateness and transparency of the research design",
+  "Data quality and variable construction",
+  "Validity, appropriateness, and transparency of methods and statistical analysis",
+  "Robustness and reproducibility",
+  "Presentation and interpretation of results",
+  "Discussion and connection to prior literature",
+  "Conclusions and implications",
+  "Ethical compliance, research integrity, and transparency",
+  "Quality of tables, figures, and equations",
+  "Language, structure, and readability",
+  "Accuracy and consistency of references",
+  "Use and disclosure of artificial intelligence",
+] as const;
+
+const editorialAssessmentGroups: Array<{
+  field: keyof Pick<
+    EditorialReviewReport,
+    | "originalityAssessment"
+    | "literatureReviewAssessment"
+    | "methodologyAssessment"
+    | "clarityStructureAssessment"
+    | "academicContributionAssessment"
+    | "ethicsConcerns"
+  >;
+}> = [
+  { field: "originalityAssessment" },
+  { field: "literatureReviewAssessment" },
+  { field: "methodologyAssessment" },
+  { field: "clarityStructureAssessment" },
+  { field: "academicContributionAssessment" },
+  { field: "ethicsConcerns" },
+];
+
+function parseEditorialCriteria(report: EditorialReviewReport) {
+  const ratings = Array.from(
+    { length: editorialEvaluationCriteria.length },
+    (_, index) => ({ index, rating: "", comment: "" }),
+  );
+
+  for (const group of editorialAssessmentGroups) {
+    const raw = report[group.field];
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw) as Array<{
+        index?: number;
+        rating?: string;
+        comment?: string;
+      }>;
+      for (const item of parsed) {
+        if (
+          typeof item.index !== "number" ||
+          item.index < 0 ||
+          item.index >= ratings.length
+        ) {
+          continue;
+        }
+        ratings[item.index] = {
+          index: item.index,
+          rating: item.rating ?? "",
+          comment: item.comment ?? "",
+        };
+      }
+    } catch {
+      // Legacy free-text review content remains available in the report fields.
+    }
+  }
+
+  return ratings;
+}
+
+function splitEditorialAuthorComments(value: string) {
+  const majorMatch = value.match(
+    /\[MAJOR COMMENTS\]\n([\s\S]*?)(?=\n\n\[MINOR COMMENTS\]|$)/,
+  );
+  const minorMatch = value.match(
+    /\[MINOR COMMENTS\]\n([\s\S]*?)(?=\n\n\[RECOMMENDATION RATIONALE\]|$)/,
+  );
+  const rationaleMatch = value.match(
+    /\[RECOMMENDATION RATIONALE\]\n([\s\S]*)$/,
+  );
+
+  return {
+    major: majorMatch?.[1]?.trim() ?? (value && !majorMatch ? value : ""),
+    minor: minorMatch?.[1]?.trim() ?? "",
+    rationale: rationaleMatch?.[1]?.trim() ?? "",
+  };
+}
+
+function humanizeReviewRating(value: string) {
+  if (!value) return "Not rated";
+  if (value === "NA") return "N/A";
+  return value
+    .toLowerCase()
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
 
 export function ManuscriptDetail({
   manuscriptId,
@@ -1048,6 +1185,9 @@ function HandlingEditorActions({
   const [replacementReason, setReplacementReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reviewLoadingId, setReviewLoadingId] = useState<string | null>(null);
+  const [selectedReview, setSelectedReview] =
+    useState<EditorialReviewPayload | null>(null);
 
   const loadRounds = useCallback(async () => {
     if (manuscript.status === "EDITOR_ASSIGNED") return;
@@ -1150,6 +1290,28 @@ function HandlingEditorActions({
       reviewerId,
       reason: replacementReason,
     });
+  }
+
+  async function openSubmittedReview(assignmentId: string) {
+    setReviewLoadingId(assignmentId);
+    setError(null);
+    try {
+      const payload = await parseResponse<EditorialReviewPayload>(
+        await authFetch(`/review-reports/assignment/${assignmentId}`),
+      );
+      if (!payload.reviewReports.length) {
+        throw new Error("No submitted review report is available.");
+      }
+      setSelectedReview(payload);
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Unable to load submitted review.",
+      );
+    } finally {
+      setReviewLoadingId(null);
+    }
   }
 
   async function mutateAssignment(path: string, body: unknown) {
@@ -1276,10 +1438,21 @@ function HandlingEditorActions({
                       </StatusBadge>
                     </td>
                     <td className="px-4 py-3">
-                      {assignment.status === "INVITATION_SENT" &&
-                      assignment.invitationResponseDueAt &&
-                      new Date(assignment.invitationResponseDueAt) <
-                        new Date() ? (
+                      {assignment.status === "COMPLETED" ? (
+                        <Button
+                          variant="secondary"
+                          disabled={busy || reviewLoadingId === assignment.id}
+                          onClick={() => void openSubmittedReview(assignment.id)}
+                        >
+                          <Eye size={15} />{" "}
+                          {reviewLoadingId === assignment.id
+                            ? "Loading..."
+                            : "View review"}
+                        </Button>
+                      ) : assignment.status === "INVITATION_SENT" &&
+                        assignment.invitationResponseDueAt &&
+                        new Date(assignment.invitationResponseDueAt) <
+                          new Date() ? (
                         <Button
                           variant="secondary"
                           disabled={busy}
@@ -1314,6 +1487,162 @@ function HandlingEditorActions({
           </label>
         </div>
       ) : null}
+
+      {selectedReview ? (
+        <SubmittedReviewPanel
+          payload={selectedReview}
+          onClose={() => setSelectedReview(null)}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function SubmittedReviewPanel({
+  payload,
+  onClose,
+}: {
+  payload: EditorialReviewPayload;
+  onClose: () => void;
+}) {
+  const report = payload.reviewReports[0];
+  if (!report) return null;
+
+  const criteria = parseEditorialCriteria(report);
+  const authorComments = splitEditorialAuthorComments(
+    report.commentsToAuthors ?? "",
+  );
+
+  return (
+    <section className="mt-6 rounded-md border border-stone-300 bg-stone-50 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+            Submitted reviewer report
+          </p>
+          <h4 className="mt-1 text-lg font-semibold text-stone-950">
+            {payload.assignmentId}
+          </h4>
+          <p className="mt-1 text-sm text-stone-600">
+            Round {payload.reviewRound?.roundNumber ?? 1}
+            {report.submittedAt
+              ? ` · Submitted ${new Date(report.submittedAt).toLocaleString()}`
+              : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <StatusBadge tone={report.draft ? "yellow" : "green"}>
+            {report.draft ? "Draft" : "Submitted"}
+          </StatusBadge>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <h5 className="font-semibold text-stone-900">Evaluation criteria</h5>
+        <div className="mt-3 overflow-x-auto border border-stone-200 bg-white">
+          <table className="w-full min-w-[900px] text-left text-sm">
+            <thead className="bg-stone-50 text-xs uppercase text-stone-500">
+              <tr>
+                <th className="px-3 py-3">Criterion</th>
+                <th className="px-3 py-3">Rating</th>
+                <th className="px-3 py-3">Reviewer comment</th>
+              </tr>
+            </thead>
+            <tbody>
+              {criteria.map((item) => (
+                <tr key={item.index} className="border-t border-stone-100 align-top">
+                  <td className="px-3 py-3 font-medium text-stone-800">
+                    {item.index + 1}. {editorialEvaluationCriteria[item.index]}
+                  </td>
+                  <td className="px-3 py-3">
+                    {humanizeReviewRating(item.rating)}
+                  </td>
+                  <td className="px-3 py-3 whitespace-pre-wrap text-stone-700">
+                    {item.comment || "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <ReviewReadOnlyBlock
+        title="Overall Assessment"
+        value={report.overallAssessment}
+      />
+      <ReviewReadOnlyBlock
+        title="Major Comments"
+        value={authorComments.major}
+        audience="Author-visible"
+      />
+      <ReviewReadOnlyBlock
+        title="Minor Comments"
+        value={authorComments.minor}
+        audience="Author-visible"
+      />
+
+      <section className="mt-5 rounded-md border border-amber-300 bg-amber-50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h5 className="font-semibold text-amber-950">
+            Confidential Comments to the Editor
+          </h5>
+          <StatusBadge tone="yellow">EDITOR ONLY</StatusBadge>
+        </div>
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-amber-950">
+          {report.confidentialCommentsToEditor?.trim() ||
+            "No confidential comments were submitted."}
+        </p>
+      </section>
+
+      <section className="mt-5 rounded-md border border-stone-200 bg-white p-4">
+        <h5 className="font-semibold text-stone-900">
+          Editorial Recommendation
+        </h5>
+        <p className="mt-2 text-sm font-medium text-stone-900">
+          {formatStatus(report.recommendationCode ?? report.recommendation)}
+        </p>
+        <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
+          Rationale for Recommendation
+        </p>
+        <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-stone-700">
+          {authorComments.rationale || "No rationale provided."}
+        </p>
+      </section>
+
+      <p className="mt-4 text-xs text-stone-500">
+        This report is read-only. Reviewer identity and confidential editorial
+        comments must not be exposed to authors.
+      </p>
+    </section>
+  );
+}
+
+function ReviewReadOnlyBlock({
+  title,
+  value,
+  audience,
+}: {
+  title: string;
+  value?: string | null;
+  audience?: string;
+}) {
+  return (
+    <section className="mt-5 rounded-md border border-stone-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h5 className="font-semibold text-stone-900">{title}</h5>
+        {audience ? (
+          <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+            {audience}
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-700">
+        {value?.trim() || "No comments provided."}
+      </p>
     </section>
   );
 }
@@ -1343,3 +1672,4 @@ function Timeline({ manuscript }: { manuscript: Manuscript }) {
     </section>
   );
 }
+

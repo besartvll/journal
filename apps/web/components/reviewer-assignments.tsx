@@ -101,7 +101,7 @@ export function ReviewerAssignmentList() {
           <tbody>
             {loading ? (
               <tr>
-                <td className="px-4 py-6 text-stone-600" colSpan={5}>
+                <td className="px-4 py-6 text-stone-600" colSpan={6}>
                   Loading assignments...
                 </td>
               </tr>
@@ -131,11 +131,20 @@ export function ReviewerAssignmentList() {
                       {formatStatus(assignment.status)}
                     </StatusBadge>
                   </td>
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      href={`/reviewer/assignments/${assignment.id}`}
+                      className="inline-flex items-center rounded-md border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-800 shadow-sm transition hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-moss/30"
+                      aria-label={`${reviewerAssignmentActionLabel(assignment)} ${assignment.assignmentId}`}
+                    >
+                      {reviewerAssignmentActionLabel(assignment)}
+                    </Link>
+                  </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td className="px-4 py-6 text-stone-600" colSpan={5}>
+                <td className="px-4 py-6 text-stone-600" colSpan={6}>
                   No Reviewer assignments are available.
                 </td>
               </tr>
@@ -145,6 +154,33 @@ export function ReviewerAssignmentList() {
       </DataTable>
     </AppShell>
   );
+}
+
+function reviewerAssignmentActionLabel(assignment: ReviewerAssignment) {
+  if (assignment.invitationResponse === "DECLINED") {
+    return "View invitation";
+  }
+
+  if (
+    ["INVITATION_PENDING", "INVITATION_SENT"].includes(assignment.status) &&
+    assignment.invitationResponse !== "ACCEPTED"
+  ) {
+    return "Respond to invitation";
+  }
+
+  if (assignment.invitationResponse === "ACCEPTED") {
+    if (
+      ["REVIEW_COMPLETED", "COMPLETED", "SUBMITTED"].includes(
+        assignment.status,
+      )
+    ) {
+      return "View submitted review";
+    }
+
+    return "Open review";
+  }
+
+  return "Open assignment";
 }
 
 export function ReviewerAssignmentDetail({
@@ -238,25 +274,39 @@ function InvitationResponse({
   reload: () => Promise<void>;
 }) {
   const { authFetch } = useAuth();
-  const [conflict, setConflict] = useState("");
-  const [confidentiality, setConfidentiality] = useState(false);
+  const [declarationAccepted, setDeclarationAccepted] = useState(false);
+  const [hasConflict, setHasConflict] = useState<"YES" | "NO" | "">("");
+  const [conflictDisclosure, setConflictDisclosure] = useState("");
   const [declineReason, setDeclineReason] = useState("");
+  const [declineExplanation, setDeclineExplanation] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const declarationText =
+    "I confirm that I have read, understood, and agree to the conflict-of-interest, independence, and confidentiality conditions stated above.";
 
   async function respond(response: "ACCEPTED" | "DECLINED") {
     setBusy(true);
     setError(null);
     try {
+      const declineDetail =
+        response === "DECLINED"
+          ? [declineReason, conflictDisclosure || declineExplanation]
+              .filter(Boolean)
+              .join(": ")
+          : undefined;
       await parseResponse(
         await authFetch(`/reviewer-assignments/${assignment.id}/respond`, {
           method: "PATCH",
           body: JSON.stringify({
             response,
-            conflictOfInterestDeclaration: conflict,
+            conflictOfInterestDeclaration:
+              hasConflict === "YES"
+                ? `Conflict disclosed: ${conflictDisclosure.trim()}`
+                : declarationText,
             confidentialityAgreementAccepted:
-              response === "ACCEPTED" && confidentiality,
-            declineReason: response === "DECLINED" ? declineReason : undefined,
+              response === "ACCEPTED" && declarationAccepted,
+            declineReason: declineDetail,
           }),
         }),
       );
@@ -268,58 +318,140 @@ function InvitationResponse({
     }
   }
 
+  const canAccept =
+    !busy &&
+    declarationAccepted &&
+    hasConflict === "NO";
+  const canDecline =
+    !busy &&
+    Boolean(declineReason) &&
+    (hasConflict !== "YES" || Boolean(conflictDisclosure.trim())) &&
+    (declineReason !== "OTHER" || Boolean(declineExplanation.trim()));
+
   return (
     <section className="border-y border-stone-200 bg-white py-5">
       <h3 className="text-base font-semibold text-stone-950">
-        Invitation response
+        Conflict of Interest and Confidentiality Declaration
       </h3>
+      <p className="mt-2 text-sm text-stone-600">
+        Before accepting this assignment, review the conditions below. If you
+        are uncertain whether a circumstance represents a conflict, disclose it
+        to the Editorial Office.
+      </p>
       {error ? (
         <div className="mt-3">
           <ErrorNotice message={error} />
         </div>
       ) : null}
-      <label className="mt-4 block text-sm font-medium text-stone-700">
-        Conflict-of-interest declaration
-        <textarea
-          className="mt-1"
-          rows={3}
-          required
-          value={conflict}
-          onChange={(event) => setConflict(event.target.value)}
-        />
-      </label>
-      <label className="mt-3 flex items-center gap-3 text-sm text-stone-700">
+
+      <div className="mt-4 rounded-md border border-stone-200 bg-stone-50 p-4 text-sm text-stone-700">
+        <p className="font-medium text-stone-900">By confirming, you declare that:</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>no personal, professional, institutional, supervisory, financial, academic, commercial, or legal relationship compromises your impartiality;</li>
+          <li>you have not previously advised on this manuscript in a way that compromises independence;</li>
+          <li>you are not aware of any other actual, potential, or perceived conflict;</li>
+          <li>you will keep the manuscript, supplementary files, and editorial correspondence confidential;</li>
+          <li>you will not contact the authors directly or share, reproduce, distribute, or use unpublished material without authorization;</li>
+          <li>you will not upload manuscript content, data, tables, figures, supplementary material, or confidential review comments to public or external generative-AI tools;</li>
+          <li>you will securely handle and dispose of downloaded confidential material, and confidentiality continues after completion of the review.</li>
+        </ul>
+      </div>
+
+      <fieldset className="mt-4">
+        <legend className="text-sm font-medium text-stone-800">
+          Do you have any actual, potential, or perceived conflict of interest to disclose?
+        </legend>
+        <div className="mt-2 flex gap-5 text-sm text-stone-700">
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="reviewer-conflict"
+              checked={hasConflict === "NO"}
+              onChange={() => setHasConflict("NO")}
+            />
+            No
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="reviewer-conflict"
+              checked={hasConflict === "YES"}
+              onChange={() => setHasConflict("YES")}
+            />
+            Yes
+          </label>
+        </div>
+      </fieldset>
+
+      {hasConflict === "YES" ? (
+        <label className="mt-4 block text-sm font-medium text-stone-700">
+          Describe the actual, potential, or perceived conflict of interest
+          <textarea
+            className="mt-1"
+            rows={4}
+            value={conflictDisclosure}
+            onChange={(event) => setConflictDisclosure(event.target.value)}
+          />
+        </label>
+      ) : null}
+
+      <label className="mt-4 flex items-start gap-2 text-sm text-stone-700">
         <input
-          className="size-4 w-auto"
+          className="mt-1"
           type="checkbox"
-          checked={confidentiality}
-          onChange={(event) => setConfidentiality(event.target.checked)}
+          checked={declarationAccepted}
+          onChange={(event) => setDeclarationAccepted(event.target.checked)}
         />
-        I accept the confidentiality terms.
+        <span>{declarationText}</span>
       </label>
-      <label className="mt-3 block text-sm font-medium text-stone-700">
-        Decline reason
-        <input
-          className="mt-1"
-          value={declineReason}
-          onChange={(event) => setDeclineReason(event.target.value)}
-        />
-      </label>
-      <div className="mt-4 flex gap-2">
-        <Button
-          disabled={busy || !conflict.trim() || !confidentiality}
-          onClick={() => void respond("ACCEPTED")}
-        >
-          Accept invitation
+
+      <div className="mt-5 rounded-md border border-stone-200 p-4">
+        <h4 className="text-sm font-semibold text-stone-900">Decline assignment</h4>
+        <label className="mt-3 block text-sm font-medium text-stone-700">
+          Reason
+          <select
+            className="mt-1"
+            value={declineReason}
+            onChange={(event) => setDeclineReason(event.target.value)}
+          >
+            <option value="">Select a reason</option>
+            <option value="CONFLICT_OF_INTEREST">Conflict of interest</option>
+            <option value="INSUFFICIENT_EXPERTISE">Insufficient expertise</option>
+            <option value="UNABLE_TO_MEET_DEADLINE">Unable to meet deadline</option>
+            <option value="WORKLOAD_AVAILABILITY">Workload / availability</option>
+            <option value="OTHER">Other</option>
+          </select>
+        </label>
+        {declineReason ? (
+          <label className="mt-3 block text-sm font-medium text-stone-700">
+            {declineReason === "OTHER" ? "Explanation" : "Additional explanation (optional)"}
+            <textarea
+              className="mt-1"
+              rows={3}
+              value={declineExplanation}
+              onChange={(event) => setDeclineExplanation(event.target.value)}
+            />
+          </label>
+        ) : null}
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button disabled={!canAccept} onClick={() => void respond("ACCEPTED")}>
+          Accept review assignment
         </Button>
         <Button
           variant="secondary"
-          disabled={busy || !conflict.trim() || !declineReason.trim()}
+          disabled={!canDecline}
           onClick={() => void respond("DECLINED")}
         >
-          Decline
+          Decline review assignment
         </Button>
       </div>
+      {hasConflict === "YES" ? (
+        <p className="mt-2 text-xs text-amber-700">
+          An assignment with a disclosed conflict cannot be accepted. Please decline the invitation so the Editorial Office can arrange a replacement Reviewer.
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -389,21 +521,110 @@ function AnonymousFiles({ assignment }: { assignment: ReviewerAssignment }) {
   );
 }
 
-const reviewFields = [
-  ["overallAssessment", "Overall assessment"],
-  ["originalityAssessment", "Originality"],
-  ["methodologyAssessment", "Methodology"],
-  ["literatureReviewAssessment", "Literature review"],
-  ["clarityStructureAssessment", "Clarity and structure"],
-  ["academicContributionAssessment", "Academic contribution"],
-  ["ethicsConcerns", "Ethics concerns (optional)"],
-  ["commentsToAuthors", "Comments to authors"],
-  [
-    "confidentialCommentsToEditor",
-    "Confidential comments to editor (optional)",
-  ],
-  ["conflictOfInterestDeclaration", "Conflict-of-interest declaration"],
+type Rating = "EXCELLENT" | "GOOD" | "ADEQUATE" | "WEAK" | "NA";
+
+type CriterionState = {
+  rating: Rating | "";
+  comment: string;
+};
+
+const evaluationCriteria = [
+  "Fit with the journal's scope",
+  "Originality and significance",
+  "Clarity of research objectives",
+  "Theoretical or conceptual foundation",
+  "Quality, relevance, and currency of the literature review",
+  "Appropriateness and transparency of the research design",
+  "Data quality and variable construction",
+  "Validity, appropriateness, and transparency of methods and statistical analysis",
+  "Robustness and reproducibility",
+  "Presentation and interpretation of results",
+  "Discussion and connection to prior literature",
+  "Conclusions and implications",
+  "Ethical compliance, research integrity, and transparency",
+  "Quality of tables, figures, and equations",
+  "Language, structure, and readability",
+  "Accuracy and consistency of references",
+  "Use and disclosure of artificial intelligence",
 ] as const;
+
+const ratingLabels: Array<{ value: Rating; label: string }> = [
+  { value: "EXCELLENT", label: "Excellent" },
+  { value: "GOOD", label: "Good" },
+  { value: "ADEQUATE", label: "Adequate" },
+  { value: "WEAK", label: "Weak" },
+  { value: "NA", label: "N/A" },
+];
+
+const assessmentGroups = {
+  originalityAssessment: [0, 1, 2],
+  literatureReviewAssessment: [3, 4],
+  methodologyAssessment: [5, 6, 7, 8],
+  clarityStructureAssessment: [9, 13, 14, 15],
+  academicContributionAssessment: [10, 11],
+  ethicsConcerns: [12, 16],
+} as const;
+
+function emptyCriteria(): CriterionState[] {
+  return evaluationCriteria.map(() => ({ rating: "", comment: "" }));
+}
+
+function serializeCriteria(criteria: CriterionState[], indexes: readonly number[]) {
+  return JSON.stringify(
+    indexes.map((index) => ({
+      index,
+      rating: criteria[index]?.rating ?? "",
+      comment: criteria[index]?.comment ?? "",
+    })),
+  );
+}
+
+function hydrateCriteria(report: ReviewReport): CriterionState[] {
+  const next = emptyCriteria();
+  for (const [field, indexes] of Object.entries(assessmentGroups) as Array<
+    [keyof typeof assessmentGroups, readonly number[]]
+  >) {
+    const raw = report[field];
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw) as Array<{
+        index: number;
+        rating: Rating;
+        comment?: string;
+      }>;
+      for (const item of parsed) {
+        if (!indexes.includes(item.index) || !next[item.index]) continue;
+        next[item.index] = {
+          rating: item.rating ?? "",
+          comment: item.comment ?? "",
+        };
+      }
+    } catch {
+      // Legacy free-text assessments remain readable in the stored report but
+      // cannot be projected into the new structured matrix automatically.
+    }
+  }
+  return next;
+}
+
+function splitAuthorComments(value: string) {
+  const majorMatch = value.match(/\[MAJOR COMMENTS\]\n([\s\S]*?)(?=\n\n\[MINOR COMMENTS\]|$)/);
+  const minorMatch = value.match(/\[MINOR COMMENTS\]\n([\s\S]*?)(?=\n\n\[RECOMMENDATION RATIONALE\]|$)/);
+  const rationaleMatch = value.match(/\[RECOMMENDATION RATIONALE\]\n([\s\S]*)$/);
+  return {
+    major: majorMatch?.[1]?.trim() ?? (value && !majorMatch ? value : ""),
+    minor: minorMatch?.[1]?.trim() ?? "",
+    rationale: rationaleMatch?.[1]?.trim() ?? "",
+  };
+}
+
+function combineAuthorComments(major: string, minor: string, rationale: string) {
+  return [
+    `[MAJOR COMMENTS]\n${major.trim()}`,
+    `[MINOR COMMENTS]\n${minor.trim()}`,
+    `[RECOMMENDATION RATIONALE]\n${rationale.trim()}`,
+  ].join("\n\n");
+}
 
 function ReviewForm({
   assignment,
@@ -414,8 +635,14 @@ function ReviewForm({
 }) {
   const { authFetch } = useAuth();
   const [report, setReport] = useState<Partial<ReviewReport>>({
-    recommendation: "MAJOR_REVISION",
+    recommendation: "",
   });
+  const [criteria, setCriteria] = useState<CriterionState[]>(emptyCriteria);
+  const [majorComments, setMajorComments] = useState("");
+  const [minorComments, setMinorComments] = useState("");
+  const [recommendationRationale, setRecommendationRationale] = useState("");
+  const [preliminaryConfirmed, setPreliminaryConfirmed] = useState(false);
+  const [completionConfirmed, setCompletionConfirmed] = useState(false);
   const [annotatedFileId, setAnnotatedFileId] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -425,11 +652,18 @@ function ReviewForm({
     authFetch(`/review-reports/assignment/${assignment.id}`)
       .then(parseResponse<{ reviewReports: ReviewReport[] }>)
       .then((payload) => {
-        if (payload.reviewReports[0]) {
-          setReport(payload.reviewReports[0]);
-          setAnnotatedFileId(
-            payload.reviewReports[0].annotatedFileId ?? undefined,
-          );
+        const saved = payload.reviewReports[0];
+        if (!saved) return;
+        setReport(saved);
+        setCriteria(hydrateCriteria(saved));
+        const comments = splitAuthorComments(saved.commentsToAuthors ?? "");
+        setMajorComments(comments.major);
+        setMinorComments(comments.minor);
+        setRecommendationRationale(comments.rationale);
+        setAnnotatedFileId(saved.annotatedFileId ?? undefined);
+        if (saved.lockedAt) {
+          setPreliminaryConfirmed(true);
+          setCompletionConfirmed(true);
         }
       })
       .catch((reason) =>
@@ -441,18 +675,69 @@ function ReviewForm({
 
   const locked = Boolean(report.lockedAt);
 
+  function updateCriterion(index: number, patch: Partial<CriterionState>) {
+    setCriteria((current) =>
+      current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, ...patch } : item,
+      ),
+    );
+  }
+
+  function validateFinal() {
+    const missingRatings = criteria
+      .map((item, index) => (!item.rating ? index + 1 : null))
+      .filter(Boolean);
+    if (!preliminaryConfirmed) return "Confirm the preliminary reviewer declarations.";
+    if (missingRatings.length) return `Rate all evaluation criteria. Missing: ${missingRatings.join(", ")}.`;
+    const weakWithoutComment = criteria
+      .map((item, index) => item.rating === "WEAK" && !item.comment.trim() ? index + 1 : null)
+      .filter(Boolean);
+    if (weakWithoutComment.length) return `Add comments for Weak ratings: ${weakWithoutComment.join(", ")}.`;
+    if (!String(report.overallAssessment ?? "").trim()) return "Complete the Overall Assessment.";
+    if (!majorComments.trim()) return "Complete the Major Comments section.";
+    if (!report.recommendation) return "Select an Editorial Recommendation.";
+    if (!recommendationRationale.trim()) return "Provide the rationale for the recommendation.";
+    if (!completionConfirmed) return "Confirm the Review Completion declaration.";
+    return null;
+  }
+
   async function save(draft: boolean) {
+    const validationError = draft ? null : validateFinal();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    if (!draft) {
+      const confirmed = window.confirm(
+        "You are about to submit your final review. After submission, the review will become read-only unless reopened by an authorized editor. Do you want to continue?",
+      );
+      if (!confirmed) return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
+      const structuredAssessments = Object.fromEntries(
+        Object.entries(assessmentGroups).map(([field, indexes]) => [
+          field,
+          serializeCriteria(criteria, indexes),
+        ]),
+      );
       const saved = await parseResponse<ReviewReport>(
         await authFetch("/review-reports", {
           method: "POST",
           body: JSON.stringify({
             ...report,
+            ...structuredAssessments,
             assignmentId: assignment.id,
             annotatedFileId,
+            commentsToAuthors: combineAuthorComments(
+              majorComments,
+              minorComments,
+              recommendationRationale,
+            ),
+            conflictOfInterestDeclaration:
+              "Reviewer declarations confirmed through the authenticated JEA review workflow.",
             draft,
             answers: [],
           }),
@@ -524,91 +809,137 @@ function ReviewForm({
   return (
     <section className="border-y border-stone-200 bg-white py-5">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-semibold text-stone-950">
-          Structured review report
-        </h3>
-        {locked ? (
-          <StatusBadge tone="green">Submitted</StatusBadge>
-        ) : (
-          <StatusBadge tone="yellow">Draft</StatusBadge>
-        )}
+        <div>
+          <h3 className="text-base font-semibold text-stone-950">Manuscript Review Form</h3>
+          <p className="mt-1 text-sm text-stone-500">
+            Round {assignment.reviewRound?.roundNumber ?? 1} · Due {assignment.reviewDueAt ? new Date(assignment.reviewDueAt).toLocaleDateString() : "not set"}
+          </p>
+        </div>
+        {locked ? <StatusBadge tone="green">Submitted</StatusBadge> : <StatusBadge tone="yellow">Draft</StatusBadge>}
       </div>
-      {error ? (
-        <div className="mt-3">
-          <ErrorNotice message={error} />
-        </div>
-      ) : null}
-      {message ? (
-        <p className="mt-3 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </p>
-      ) : null}
-      <fieldset
-        disabled={locked || busy}
-        className="mt-4 grid gap-4 md:grid-cols-2"
-      >
-        <label className="text-sm font-medium text-stone-700">
-          Recommendation
-          <select
-            className="mt-1"
-            value={report.recommendation ?? "MAJOR_REVISION"}
-            onChange={(event) =>
-              setReport((current) => ({
-                ...current,
-                recommendation: event.target.value,
-              }))
-            }
-          >
-            <option value="ACCEPT">Accept</option>
-            <option value="MINOR_REVISION">Minor revision</option>
-            <option value="MAJOR_REVISION">Major revision</option>
-            <option value="REJECT">Reject</option>
-            <option value="RESUBMIT_FOR_REVIEW">Resubmit for review</option>
-          </select>
-        </label>
-        {reviewFields.map(([key, label]) => (
-          <label key={key} className="text-sm font-medium text-stone-700">
-            {label}
-            <textarea
-              className="mt-1"
-              rows={4}
-              value={String(report[key] ?? "")}
-              onChange={(event) =>
-                setReport((current) => ({
-                  ...current,
-                  [key]: event.target.value,
-                }))
-              }
-            />
+      {error ? <div className="mt-3"><ErrorNotice message={error} /></div> : null}
+      {message ? <p className="mt-3 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
+
+      <fieldset disabled={locked || busy} className="mt-5 space-y-6">
+        <section className="rounded-md border border-stone-200 p-4">
+          <h4 className="font-semibold text-stone-900">Preliminary declarations</h4>
+          <p className="mt-2 text-sm text-stone-600">
+            You confirm that you have appropriate expertise to evaluate this manuscript objectively and competently; no conflict prevents an independent review; and you have not uploaded and will not upload confidential manuscript or review material to public or external generative-AI platforms.
+          </p>
+          <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
+            <input type="checkbox" className="mt-1" checked={preliminaryConfirmed} onChange={(event) => setPreliminaryConfirmed(event.target.checked)} />
+            <span>I confirm the preliminary reviewer declarations above.</span>
           </label>
-        ))}
-        <label className="text-sm font-medium text-stone-700 md:col-span-2">
-          Anonymous annotated file
-          <input
-            className="mt-1"
-            type="file"
-            accept=".pdf,.doc,.docx,.txt"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void uploadAnnotation(file);
-            }}
-          />
+        </section>
+
+        <section>
+          <h4 className="font-semibold text-stone-900">Evaluation criteria</h4>
+          <p className="mt-1 text-sm text-stone-600">
+            Select one rating for each criterion. A comment is required whenever a criterion is rated Weak.
+          </p>
+          <div className="mt-3 overflow-x-auto border border-stone-200">
+            <table className="w-full min-w-[900px] text-sm">
+              <thead className="bg-stone-50 text-left text-xs uppercase text-stone-500">
+                <tr>
+                  <th className="px-3 py-3">Criterion</th>
+                  <th className="px-3 py-3">Rating</th>
+                  <th className="px-3 py-3">Comments</th>
+                </tr>
+              </thead>
+              <tbody>
+                {evaluationCriteria.map((criterion, index) => (
+                  <tr key={criterion} className="border-t border-stone-100 align-top">
+                    <td className="px-3 py-3 font-medium text-stone-800">{index + 1}. {criterion}</td>
+                    <td className="px-3 py-3">
+                      <select value={criteria[index]?.rating ?? ""} onChange={(event) => updateCriterion(index, { rating: event.target.value as Rating })}>
+                        <option value="">Select</option>
+                        {ratingLabels.map((rating) => <option key={rating.value} value={rating.value}>{rating.label}</option>)}
+                      </select>
+                    </td>
+                    <td className="px-3 py-3">
+                      <textarea rows={2} value={criteria[index]?.comment ?? ""} onChange={(event) => updateCriterion(index, { comment: event.target.value })} placeholder={criteria[index]?.rating === "WEAK" ? "Required for a Weak rating" : "Optional comment"} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3 grid gap-1 text-xs text-stone-500 md:grid-cols-2">
+            <p><strong>Excellent:</strong> Fully meets or exceeds expected academic standards.</p>
+            <p><strong>Good:</strong> Meets the expected standard, with only limited improvement required.</p>
+            <p><strong>Adequate:</strong> Generally acceptable, but revision is required.</p>
+            <p><strong>Weak:</strong> Substantial deficiencies must be addressed.</p>
+            <p><strong>N/A:</strong> The criterion is not applicable to the manuscript.</p>
+          </div>
+        </section>
+
+        <label className="block text-sm font-medium text-stone-700">
+          Overall Assessment
+          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">Provide a concise and balanced assessment of the purpose, contribution, strengths, limitations, and publication potential.</p>
+          <textarea rows={6} value={String(report.overallAssessment ?? "")} onChange={(event) => setReport((current) => ({ ...current, overallAssessment: event.target.value }))} />
         </label>
+
+        <label className="block text-sm font-medium text-stone-700">
+          Major Comments
+          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">Identify substantive theoretical, methodological, empirical, interpretative, ethical, or structural issues. Number comments and explain the required revision or clarification.</p>
+          <textarea rows={8} value={majorComments} onChange={(event) => setMajorComments(event.target.value)} />
+        </label>
+
+        <label className="block text-sm font-medium text-stone-700">
+          Minor Comments
+          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">List limited corrections or improvements and identify the relevant page, section, table, figure, or line whenever possible.</p>
+          <textarea rows={6} value={minorComments} onChange={(event) => setMinorComments(event.target.value)} />
+        </label>
+
+        <label className="block rounded-md border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-stone-700">
+          Confidential Comments to the Editor
+          <span className="ml-2 text-xs font-semibold uppercase text-amber-800">Editorial Office only — not for authors</span>
+          <p className="mb-1 mt-2 text-xs font-normal text-stone-600">Use this section only for confidential concerns such as plagiarism, duplicate publication, data manipulation, authorship, undisclosed conflicts, AI misuse, fabricated references, or serious ethical concerns.</p>
+          <textarea rows={6} value={String(report.confidentialCommentsToEditor ?? "")} onChange={(event) => setReport((current) => ({ ...current, confidentialCommentsToEditor: event.target.value }))} />
+        </label>
+
+        <section className="rounded-md border border-stone-200 p-4">
+          <h4 className="font-semibold text-stone-900">Editorial Recommendation</h4>
+          <label className="mt-3 block text-sm font-medium text-stone-700">
+            Recommendation
+            <select className="mt-1" value={report.recommendation ?? ""} onChange={(event) => setReport((current) => ({ ...current, recommendation: event.target.value }))}>
+              <option value="">Select one recommendation</option>
+              <option value="ACCEPT">Accept — suitable for publication without substantive revision</option>
+              <option value="MINOR_REVISION">Minor Revision — limited corrections</option>
+              <option value="MAJOR_REVISION">Major Revision — substantial changes required</option>
+              <option value="RESUBMIT_FOR_REVIEW">Reject and Resubmit — fundamentally reworked manuscript may be reconsidered</option>
+              <option value="REJECT">Reject — major limitations cannot reasonably be addressed</option>
+            </select>
+          </label>
+          <label className="mt-3 block text-sm font-medium text-stone-700">
+            Rationale for Recommendation
+            <textarea rows={5} value={recommendationRationale} onChange={(event) => setRecommendationRationale(event.target.value)} />
+          </label>
+        </section>
+
+        <label className="text-sm font-medium text-stone-700">
+          Anonymous annotated file (optional)
+          <input className="mt-1" type="file" accept=".pdf,.doc,.docx,.txt" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAnnotation(file); }} />
+        </label>
+
+        <section className="rounded-md border border-stone-200 p-4">
+          <h4 className="font-semibold text-stone-900">Review Completion</h4>
+          <p className="mt-2 text-sm text-stone-600">By submitting, you confirm that the review was prepared independently, objectively, constructively, and solely on academic and ethical grounds; that the assessment and recommendation are your own; that the recommendation is consistent with the review; and that confidential manuscript material was not shared with unauthorized persons, services, or public/external AI platforms.</p>
+          <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
+            <input type="checkbox" className="mt-1" checked={completionConfirmed} onChange={(event) => setCompletionConfirmed(event.target.checked)} />
+            <span>I confirm and approve the completed review and the declarations above.</span>
+          </label>
+        </section>
       </fieldset>
+
       {!locked ? (
-        <div className="mt-4 flex gap-2">
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => void save(true)}
-          >
-            <Save size={16} /> Save draft
-          </Button>
-          <Button disabled={busy} onClick={() => void save(false)}>
-            <Send size={16} /> Submit final
-          </Button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button variant="secondary" disabled={busy} onClick={() => void save(true)}><Save size={16} /> Save draft</Button>
+          <Button disabled={busy} onClick={() => void save(false)}><Send size={16} /> Submit Final Review</Button>
         </div>
-      ) : null}
+      ) : (
+        <p className="mt-4 text-sm text-stone-600">This review has been submitted and is read-only unless reopened by an authorized editor.</p>
+      )}
     </section>
   );
 }
