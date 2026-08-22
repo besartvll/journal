@@ -9,6 +9,8 @@ import { AuditModule } from "../audit/audit.module";
 import { WorkflowModule } from "../workflow/workflow.module";
 import { ScreeningService } from "./screening.service";
 import { ReviewReportsService } from "./review-reports.service";
+import { EditorialRecommendationsController } from "./editorial-recommendations.controller";
+import { EditorialRecommendationsService } from "./editorial-recommendations.service";
 
 @Module({
   imports: [AuditModule, WorkflowModule],
@@ -19,7 +21,11 @@ import { ReviewReportsService } from "./review-reports.service";
     ReportsController,
     SettingsController,
     ProductionController,
+    EditorialRecommendationsController,
   ],
-  providers: [ScreeningService, ReviewReportsService],
+  providers: [
+	ScreeningService, 
+	ReviewReportsService, 
+	EditorialRecommendationsService,],
 })
 export class OperationsModule {}

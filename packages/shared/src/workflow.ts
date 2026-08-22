@@ -218,6 +218,31 @@ export const PHASE_2_TRANSITIONS: Record<
   },
 };
 
+export const PHASE_3_WORKFLOW_ACTIONS = {
+  recommendEditorialDecision: "RECOMMEND_EDITORIAL_DECISION",
+} as const;
+
+export type Phase3WorkflowAction =
+  (typeof PHASE_3_WORKFLOW_ACTIONS)[keyof typeof PHASE_3_WORKFLOW_ACTIONS];
+
+export const PHASE_3_TRANSITIONS: Record<
+  Phase3WorkflowAction,
+  Phase2TransitionDefinition
+> = {
+  RECOMMEND_EDITORIAL_DECISION: {
+    from: ["REVIEWS_COMPLETED"],
+    to: "AWAITING_EDITORIAL_DECISION",
+    roles: [ROLE_KEYS.handlingEditor],
+  },
+};
+
+export type WorkflowAction = Phase2WorkflowAction | Phase3WorkflowAction;
+
+export const WORKFLOW_TRANSITIONS = {
+  ...PHASE_2_TRANSITIONS,
+  ...PHASE_3_TRANSITIONS,
+} satisfies Record<WorkflowAction, Phase2TransitionDefinition>;
+
 export function formatManuscriptId(
   year: number,
   journalShortName: string,

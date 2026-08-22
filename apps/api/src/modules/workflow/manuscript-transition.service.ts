@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Prisma } from "@jms/database";
-import { PHASE_2_TRANSITIONS, type Phase2WorkflowAction } from "@jms/shared";
+import { WORKFLOW_TRANSITIONS, type WorkflowAction } from "@jms/shared";
 import type { RequestUser } from "../../common/current-user.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
@@ -17,7 +17,7 @@ import {
 
 export type TransitionInput = {
   manuscriptId: string;
-  action: Phase2WorkflowAction;
+  action: WorkflowAction;
   actor: RequestUser;
   reason: string;
   recipients?: WorkflowRecipient[];
@@ -49,7 +49,7 @@ export class ManuscriptTransitionService {
     tx: Prisma.TransactionClient,
     input: TransitionInput,
   ): Promise<AppliedTransition> {
-    const definition = PHASE_2_TRANSITIONS[input.action];
+    const definition = WORKFLOW_TRANSITIONS[input.action];
     const manuscript = await tx.manuscript.findFirst({
       where: { id: input.manuscriptId, deletedAt: null },
       select: {
@@ -242,6 +242,7 @@ export class ManuscriptTransitionService {
         "SEND_REVIEWER_INVITATIONS",
         "START_REVIEW",
         "COMPLETE_REVIEWS",
+        "RECOMMEND_EDITORIAL_DECISION",
       ].includes(input.action) &&
       !round
     ) {
@@ -288,27 +289,44 @@ export class ManuscriptTransitionService {
         );
       }
     }
-    if (input.action === "COMPLETE_REVIEWS" && round) {
-      const reports = await tx.reviewReport.count({
-        where: {
-          reviewRoundId: round.id,
-          draft: false,
-          submittedAt: { not: null },
-          lockedAt: { not: null },
-        },
-      });
-      if (reports < round.requiredReviewCount) {
-        throw new BadRequestException(
-          `${round.requiredReviewCount} final reviews are required`,
-        );
-      }
-    }
-    return round;
+    if (input.action === "RECOMMEND_EDITORIAL_DECISION" && round) {
+  if (round.status !== "REVIEWS_COMPLETED") {
+    throw new BadRequestException(
+      "The review round must be completed before an editorial recommendation",
+    );
   }
 
-  private async updateRoundStatus(
+  const assignment = await tx.editorAssignment.findFirst({
+    where: {
+      manuscriptId: manuscript.id,
+      editorId: input.actor.sub,
+      assignmentRole: "HANDLING_EDITOR",
+      active: true,
+    },
+  });
+
+  if (!assignment) {
+    throw new NotFoundException("Manuscript assignment not found");
+  }
+
+  if (
+    !round.handlingEditorRecommendation ||
+    !round.handlingEditorRationale ||
+    !round.handlingEditorRecommendedById ||
+    !round.handlingEditorRecommendedAt
+  ) {
+    throw new BadRequestException(
+      "A Handling Editor recommendation is required",
+    );
+  }
+}
+
+return round;
+}
+
+private async updateRoundStatus(
     tx: Prisma.TransactionClient,
-    action: Phase2WorkflowAction,
+    action: WorkflowAction,
     reviewRoundId?: string,
   ) {
     if (!reviewRoundId) return;
@@ -341,7 +359,7 @@ export class ManuscriptTransitionService {
   }
 }
 
-function workflowTitle(action: Phase2WorkflowAction, reference: string | null) {
+function workflowTitle(action: WorkflowAction, reference: string | null) {
   const label = action.toLowerCase().replaceAll("_", " ");
   return `${label.charAt(0).toUpperCase()}${label.slice(1)} - ${reference ?? "manuscript"}`;
 }
