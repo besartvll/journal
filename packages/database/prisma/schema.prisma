@@ -438,7 +438,7 @@ model Manuscript {
   authors                 ManuscriptAuthor[]
   versions                ManuscriptVersion[]       @relation("ManuscriptVersions")
   currentVersion          ManuscriptVersion?        @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
-  files                   ManuscriptFile[]
+  files               ManuscriptFile[]
   editorAssignments       EditorAssignment[]
   reviewerAssignments     ReviewerAssignment[]
   decisions               EditorialDecision[]       @relation("ManuscriptDecisions")
@@ -503,6 +503,7 @@ model ManuscriptVersion {
   manuscript          Manuscript                @relation("ManuscriptVersions", fields: [manuscriptId], references: [id], onDelete: Cascade)
   currentFor          Manuscript?               @relation("CurrentVersion")
   files               ManuscriptFile[]
+  versionFiles        ManuscriptVersionFile[]
   reviewerAssignments ReviewerAssignment[]
   reviewReports       ReviewReport[]
   decisions           EditorialDecision[]
@@ -541,11 +542,28 @@ model ManuscriptFile {
   deletedAt                DateTime?
   manuscript               Manuscript           @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
   version                  ManuscriptVersion?   @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  versionLinks             ManuscriptVersionFile[]
 
   @@index([manuscriptId, versionId, category])
   @@map("manuscript_files")
 }
 
+
+model ManuscriptVersionFile {
+  id                  String            @id @default(uuid()) @db.Uuid
+  manuscriptVersionId String            @db.Uuid
+  manuscriptFileId    String            @db.Uuid
+  inherited           Boolean           @default(false)
+  createdAt           DateTime          @default(now())
+
+  manuscriptVersion   ManuscriptVersion @relation(fields: [manuscriptVersionId], references: [id], onDelete: Cascade)
+  manuscriptFile      ManuscriptFile    @relation(fields: [manuscriptFileId], references: [id], onDelete: Cascade)
+
+  @@unique([manuscriptVersionId, manuscriptFileId])
+  @@index([manuscriptVersionId])
+  @@index([manuscriptFileId])
+  @@map("manuscript_version_files")
+}
 model EditorialScreening {
   id                  String            @id @default(uuid()) @db.Uuid
   manuscriptId        String            @db.Uuid
