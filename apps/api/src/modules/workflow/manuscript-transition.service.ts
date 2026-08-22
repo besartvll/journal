@@ -137,7 +137,13 @@ export class ManuscriptTransitionService {
       const submission = await tx.manuscript.findUniqueOrThrow({
         where: { id: manuscript.id },
         include: {
-          currentVersion: true,
+          currentVersion: {
+            include: {
+              versionFiles: {
+                include: { manuscriptFile: true },
+              },
+            },
+          },
           authors: true,
           files: {
             where: { active: true, versionId: manuscript.currentVersionId },
@@ -156,11 +162,30 @@ export class ManuscriptTransitionService {
         missing.push("originality confirmation");
       if (!submission.notUnderReviewElsewhere)
         missing.push("not-under-review confirmation");
-      const uploaded = submission.files.filter((file) =>
-        ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
-          file.processingStatus,
-        ),
+      const directUploaded = submission.files.filter(
+        (file) =>
+          file.active &&
+          !file.deletedAt &&
+          ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
+            file.processingStatus,
+          ),
       );
+      const linkedUploaded =
+        submission.currentVersion?.versionFiles
+          .map((link) => link.manuscriptFile)
+          .filter(
+            (file) =>
+              file.active &&
+              !file.deletedAt &&
+              ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
+                file.processingStatus,
+              ),
+          ) ?? [];
+      const uploaded = [
+        ...new Map(
+          [...linkedUploaded, ...directUploaded].map((file) => [file.id, file]),
+        ).values(),
+      ];
       if (!uploaded.some((file) => file.category === "ANONYMOUS_MANUSCRIPT"))
         missing.push("anonymized manuscript");
       if (!uploaded.some((file) => file.category === "TITLE_PAGE"))
