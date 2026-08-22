@@ -308,14 +308,12 @@ export function SubmissionWizard() {
   const currentValuesKey = JSON.stringify(currentValues);
   const currentExistingFiles = useMemo(
     () =>
-      existingFiles.filter(
-        (entry) =>
-          entry.versionId === draft?.currentVersion?.id &&
-          ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
-            entry.processingStatus,
-          ),
+      existingFiles.filter((entry) =>
+        ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
+          entry.processingStatus,
+        ),
       ),
-    [draft?.currentVersion?.id, existingFiles],
+    [existingFiles],
   );
   const availableFileCategories = useMemo(
     () => [
