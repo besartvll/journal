@@ -344,12 +344,59 @@ export class FilesController {
     @CurrentUser() user: RequestUser,
   ) {
     await this.assertManuscriptAccess(manuscriptId, user);
+
+    const manuscript = await this.prisma.manuscript.findUnique({
+      where: { id: manuscriptId },
+      select: { currentVersionId: true },
+    });
+    if (!manuscript) throw new NotFoundException("Manuscript not found");
+
+    let effectiveVersionId = manuscript.currentVersionId;
+    if (user.activeRoleKey === ROLE_KEYS.reviewer) {
+      const assignment = await this.prisma.reviewerAssignment.findFirst({
+        where: {
+          manuscriptId,
+          reviewer: { userId: user.sub },
+          active: true,
+          invitationResponse: "ACCEPTED",
+          confidentialityAgreementAccepted: true,
+          status: {
+            in: [
+              "ACCEPTED",
+              "REVIEW_IN_PROGRESS",
+              "DUE_SOON",
+              "OVERDUE",
+              "SUBMITTED",
+              "COMPLETED",
+            ],
+          },
+        },
+        orderBy: { invitationSentAt: "desc" },
+        select: { versionId: true },
+      });
+      effectiveVersionId = assignment?.versionId ?? effectiveVersionId;
+    }
+
     return this.prisma.manuscriptFile
       .findMany({
         where: {
           manuscriptId,
           active: true,
+          deletedAt: null,
+          processingStatus: { not: "PENDING_UPLOAD" },
           visibility: { in: this.allowedVisibilities(user) },
+          ...(effectiveVersionId
+            ? {
+                OR: [
+                  { versionId: effectiveVersionId },
+                  {
+                    versionLinks: {
+                      some: { manuscriptVersionId: effectiveVersionId },
+                    },
+                  },
+                ],
+              }
+            : {}),
           ...(user.activeRoleKey === ROLE_KEYS.reviewer
             ? {
                 category: { in: [...reviewerCategories] },
@@ -692,3 +739,4 @@ function safeExtension(mimeType: string) {
   };
   return extensions[mimeType] ?? ".bin";
 }
+

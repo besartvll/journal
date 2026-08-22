@@ -304,7 +304,13 @@ export class ManuscriptsService {
         where: { id },
         include: {
           journal: true,
-          currentVersion: true,
+          currentVersion: {
+            include: {
+              versionFiles: {
+                include: { manuscriptFile: true },
+              },
+            },
+          },
           files: { where: { active: true } },
           authors: {
             include: { author: true },
@@ -653,9 +659,22 @@ export class ManuscriptsService {
       author: { email: string };
     }>;
     jelCodes: Array<{ jelCode: { code: string; level: number } }>;
+    currentVersion: {
+      versionFiles: Array<{
+        manuscriptFile: {
+          id: string;
+          category: string;
+          active: boolean;
+          deletedAt: Date | null;
+          processingStatus: string;
+        };
+      }>;
+    } | null;
     files: Array<{
+      id: string;
       category: string;
       active: boolean;
+      deletedAt: Date | null;
       versionId: string | null;
       processingStatus: string;
     }>;
@@ -690,13 +709,34 @@ export class ManuscriptsService {
         error instanceof Error ? error.message : "Authors are invalid.",
       ];
     }
-    const currentFiles = manuscript.files.filter(
+    const directCurrentFiles = manuscript.files.filter(
       (file) =>
         file.versionId === manuscript.currentVersionId &&
+        file.active &&
+        !file.deletedAt &&
         ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
           file.processingStatus,
         ),
     );
+    const linkedCurrentFiles =
+      manuscript.currentVersion?.versionFiles
+        .map((link) => link.manuscriptFile)
+        .filter(
+          (file) =>
+            file.active &&
+            !file.deletedAt &&
+            ["UPLOADED", "PENDING_REVIEW", "APPROVED"].includes(
+              file.processingStatus,
+            ),
+        ) ?? [];
+    const currentFiles = [
+      ...new Map(
+        [...linkedCurrentFiles, ...directCurrentFiles].map((file) => [
+          file.id,
+          file,
+        ]),
+      ).values(),
+    ];
     if (!currentFiles.some((file) => file.category === "ANONYMOUS_MANUSCRIPT"))
       errors.anonymousManuscript = ["An anonymized manuscript is required."];
     if (!currentFiles.some((file) => file.category === "TITLE_PAGE"))
