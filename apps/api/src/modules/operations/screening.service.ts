@@ -21,7 +21,10 @@ const anonymousCategories = [
 ] as const;
 
 type CorrectionSourceVersion = Prisma.ManuscriptVersionGetPayload<{
-  include: { files: true };
+  include: {
+    files: true;
+    versionFiles: { include: { manuscriptFile: true } };
+  };
 }>;
 
 @Injectable()
@@ -45,7 +48,14 @@ export class ScreeningService {
       const manuscript = await tx.manuscript.findFirst({
         where: this.scopeWhere(dto.manuscriptId, user),
         include: {
-          currentVersion: { include: { files: { where: { active: true } } } },
+          currentVersion: {
+            include: {
+              files: { where: { active: true } },
+              versionFiles: {
+                include: { manuscriptFile: true },
+              },
+            },
+          },
           authors: {
             include: {
               author: { select: { userId: true, email: true } },
@@ -241,6 +251,38 @@ export class ScreeningService {
           sourceVersion.metadataSnapshot as Prisma.InputJsonValue,
       },
     });
+    const linkedFileIds = sourceVersion.versionFiles
+      .map((link) => link.manuscriptFile)
+      .filter(
+        (file) =>
+          file.active &&
+          !file.deletedAt &&
+          file.processingStatus !== "PENDING_UPLOAD",
+      )
+      .map((file) => file.id);
+
+    const inheritedFileIds =
+      linkedFileIds.length > 0
+        ? linkedFileIds
+        : sourceVersion.files
+            .filter(
+              (file) =>
+                file.active &&
+                !file.deletedAt &&
+                file.processingStatus !== "PENDING_UPLOAD",
+            )
+            .map((file) => file.id);
+
+    if (inheritedFileIds.length > 0) {
+      await tx.manuscriptVersionFile.createMany({
+        data: [...new Set(inheritedFileIds)].map((manuscriptFileId) => ({
+          manuscriptVersionId: version.id,
+          manuscriptFileId,
+          inherited: true,
+        })),
+        skipDuplicates: true,
+      });
+    }
     await tx.manuscript.update({
       where: { id: manuscript.id },
       data: { currentVersionId: version.id, updatedById: user.sub },
