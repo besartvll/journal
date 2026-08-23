@@ -104,3 +104,158 @@ describe("DecisionsService resource authorization", () => {
     );
   });
 });
+
+  it.each([
+    ["MINOR_REVISION", "Minor Revision", "REQUEST_MINOR_REVISION"],
+    ["MAJOR_REVISION", "Major Revision", "REQUEST_MAJOR_REVISION"],
+  ] as const)(
+    "creates a revision request for %s",
+    async (decisionType, revisionType, workflowAction) => {
+      const decisionDate = new Date("2026-08-23T08:00:00.000Z");
+
+      const transaction = {
+        manuscript: {
+          findUniqueOrThrow: jest.fn().mockResolvedValue({
+            id: "manuscript-1",
+            manuscriptId: "26-JEA-0001",
+            journalId: "journal-1",
+            status: "AWAITING_EDITORIAL_DECISION",
+            currentVersionId: "version-1",
+            handlingEditorId: "handling-editor-1",
+            authors: [
+              {
+                isCorresponding: true,
+                author: {
+                  email: "author@example.org",
+                },
+              },
+            ],
+            journal: {
+              contactEmail: "journal@example.org",
+            },
+            versions: [{ id: "version-1" }],
+            editorAssignments: [],
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        reviewRound: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: "round-1",
+            status: "REVIEWS_COMPLETED",
+            handlingEditorRecommendation: decisionType,
+            handlingEditorRationale: "Revision is required.",
+            handlingEditorRecommendedById: "handling-editor-1",
+            handlingEditorRecommendedAt: decisionDate,
+          }),
+        },
+        editorialDecision: {
+          create: jest.fn().mockResolvedValue({
+            id: "decision-1",
+            decisionDate,
+          }),
+        },
+        revisionRequest: {
+          aggregate: jest.fn().mockResolvedValue({
+            _max: {
+              versionNumber: 1,
+            },
+          }),
+          create: jest.fn().mockResolvedValue({
+            id: "revision-1",
+          }),
+        },
+      };
+
+      const prisma = {
+        $transaction: jest.fn((callback) => callback(transaction)),
+      };
+
+      const transitions = {
+        apply: jest.fn().mockResolvedValue({
+          manuscript: {
+            id: "manuscript-1",
+            status:
+              decisionType === "MINOR_REVISION"
+                ? "MINOR_REVISION_REQUESTED"
+                : "MAJOR_REVISION_REQUESTED",
+            currentVersionId: "version-1",
+          },
+          recordedEmails: [],
+        }),
+      };
+
+      const communications = {
+        logSystemEmail: jest.fn().mockResolvedValue({}),
+      };
+
+      const audit = {
+        log: jest.fn().mockResolvedValue({}),
+      };
+
+      const events = {
+        dispatch: jest.fn().mockResolvedValue(undefined),
+      };
+
+      const service = new DecisionsService(
+        prisma as never,
+        audit as never,
+        communications as never,
+        transitions as never,
+        events as never,
+      );
+
+      await service.create(
+        {
+          manuscriptId: "manuscript-1",
+          versionId: "version-1",
+          decisionType,
+          decisionLetter: "Please revise the manuscript.",
+          includedReviewerComments: [],
+          revisionDueAt: "2026-09-23T00:00:00.000Z",
+        },
+        {
+          sub: "editor-in-chief-1",
+          email: "editor.in.chief@example.org",
+          sessionId: "session-1",
+          permissions: [
+            PERMISSIONS.decisionsApprove,
+            PERMISSIONS.manuscriptsReadAll,
+          ],
+          roleKeys: [ROLE_KEYS.editorInChief],
+          activeRoleKey: ROLE_KEYS.editorInChief,
+          journalIds: ["journal-1"],
+        },
+      );
+
+      expect(transitions.apply).toHaveBeenCalledWith(
+        transaction,
+        expect.objectContaining({
+          manuscriptId: "manuscript-1",
+          action: workflowAction,
+        }),
+      );
+
+      expect(transaction.revisionRequest.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          manuscriptId: "manuscript-1",
+          versionId: "version-1",
+          versionNumber: 2,
+          revisionType,
+          decision: decisionType,
+          status: "Requested",
+          handlingEditorId: "handling-editor-1",
+        }),
+      });
+
+      expect(transaction.manuscript.update).toHaveBeenCalledWith({
+        where: {
+          id: "manuscript-1",
+        },
+        data: {
+          latestDecisionId: "decision-1",
+          decisionDate,
+        },
+      });
+    },
+  );
+
