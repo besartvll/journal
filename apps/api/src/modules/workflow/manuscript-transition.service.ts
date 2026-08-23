@@ -283,53 +283,88 @@ export class ManuscriptTransitionService {
           confidentialityAgreementAccepted: true,
         },
       });
+
       if (accepted < round.requiredReviewCount) {
         throw new BadRequestException(
           `${round.requiredReviewCount} accepted Reviewers are required`,
         );
       }
     }
+
     if (input.action === "RECOMMEND_EDITORIAL_DECISION" && round) {
-  if (round.status !== "REVIEWS_COMPLETED") {
-    throw new BadRequestException(
-      "The review round must be completed before an editorial recommendation",
-    );
+      if (round.status !== "REVIEWS_COMPLETED") {
+        throw new BadRequestException(
+          "The review round must be completed before an editorial recommendation",
+        );
+      }
+
+      const assignment = await tx.editorAssignment.findFirst({
+        where: {
+          manuscriptId: manuscript.id,
+          editorId: input.actor.sub,
+          assignmentRole: "HANDLING_EDITOR",
+          active: true,
+        },
+      });
+
+      if (!assignment) {
+        throw new NotFoundException("Manuscript assignment not found");
+      }
+
+      if (
+        !round.handlingEditorRecommendation ||
+        !round.handlingEditorRationale ||
+        !round.handlingEditorRecommendedById ||
+        !round.handlingEditorRecommendedAt
+      ) {
+        throw new BadRequestException(
+          "A Handling Editor recommendation is required",
+        );
+      }
+    }
+
+    if (
+      [
+        "ACCEPT_MANUSCRIPT",
+        "REQUEST_MINOR_REVISION",
+        "REQUEST_MAJOR_REVISION",
+        "REJECT_MANUSCRIPT",
+      ].includes(input.action)
+    ) {
+      if (!round) {
+        throw new BadRequestException(
+          "A completed review round is required for a final editorial decision",
+        );
+      }
+
+      if (round.status !== "REVIEWS_COMPLETED") {
+        throw new BadRequestException(
+          "The review round must be completed before a final editorial decision",
+        );
+      }
+
+      if (
+        !round.handlingEditorRecommendation ||
+        !round.handlingEditorRationale ||
+        !round.handlingEditorRecommendedById ||
+        !round.handlingEditorRecommendedAt
+      ) {
+        throw new BadRequestException(
+          "A Handling Editor recommendation is required before a final editorial decision",
+        );
+      }
+    }
+
+    return round;
   }
 
-  const assignment = await tx.editorAssignment.findFirst({
-    where: {
-      manuscriptId: manuscript.id,
-      editorId: input.actor.sub,
-      assignmentRole: "HANDLING_EDITOR",
-      active: true,
-    },
-  });
-
-  if (!assignment) {
-    throw new NotFoundException("Manuscript assignment not found");
-  }
-
-  if (
-    !round.handlingEditorRecommendation ||
-    !round.handlingEditorRationale ||
-    !round.handlingEditorRecommendedById ||
-    !round.handlingEditorRecommendedAt
-  ) {
-    throw new BadRequestException(
-      "A Handling Editor recommendation is required",
-    );
-  }
-}
-
-return round;
-}
-
-private async updateRoundStatus(
+  private async updateRoundStatus(
     tx: Prisma.TransactionClient,
     action: WorkflowAction,
     reviewRoundId?: string,
   ) {
     if (!reviewRoundId) return;
+
     if (action === "BEGIN_REVIEWER_SELECTION") {
       await tx.reviewRound.update({
         where: { id: reviewRoundId },

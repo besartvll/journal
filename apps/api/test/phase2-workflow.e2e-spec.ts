@@ -90,6 +90,7 @@ describe("Phase 2 editorial workflow", () => {
     const author = await login("author@example.org");
     const manager = await login("managing.editor@example.org");
     const handlingEditor = await login("handling.editor@example.org");
+    const editorInChief = await login("editor.in.chief@example.org");
     const journal = await prisma.journal.findFirstOrThrow({
       where: { active: true },
       include: { articleTypes: { where: { active: true }, take: 1 } },
@@ -493,6 +494,47 @@ describe("Phase 2 editorial workflow", () => {
         rationale: "This second recommendation must not be accepted.",
       })
       .expect(404);
+
+    const finalDecisionResponse = await api(editorInChief.token)
+      .post("/api/decisions")
+      .send({
+        manuscriptId,
+        versionId,
+        decisionType: "ACCEPT",
+        decisionLetter:
+          "The manuscript is accepted for publication following peer review and editorial evaluation.",
+        includedReviewerComments: [],
+      })
+      .expect(201);
+
+    const finalDecisionId = finalDecisionResponse.body.id as string;
+
+    const decidedManuscript = await prisma.manuscript.findUniqueOrThrow({
+      where: { id: manuscriptId },
+      select: {
+        status: true,
+        latestDecisionId: true,
+        decisionDate: true,
+      },
+    });
+
+    expect(decidedManuscript.status).toBe("ACCEPTED");
+    expect(decidedManuscript.latestDecisionId).toBe(finalDecisionId);
+    expect(decidedManuscript.decisionDate).not.toBeNull();
+
+    const finalDecision =
+      await prisma.editorialDecision.findUniqueOrThrow({
+        where: { id: finalDecisionId },
+      });
+
+    expect(finalDecision.manuscriptId).toBe(manuscriptId);
+    expect(finalDecision.versionId).toBe(versionId);
+    expect(finalDecision.decisionType).toBe("ACCEPT");
+    expect(finalDecision.decisionMakerId).toBe(editorInChief.userId);
+    expect(finalDecision.editorInChiefApprovalId).toBe(
+      editorInChief.userId,
+    );
+    expect(finalDecision.handlingEditorRecommendation).toBe("ACCEPT");
 
     expect(
       await prisma.auditLog.count({ where: { manuscriptId } }),

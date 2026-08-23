@@ -1,10 +1,18 @@
 import {
   IsArray,
   IsDateString,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
 } from "class-validator";
+
+const FINAL_DECISION_TYPES = [
+  "REJECT",
+  "MAJOR_REVISION",
+  "MINOR_REVISION",
+  "ACCEPT",
+] as const;
 
 export class CreateDecisionDto {
   @IsUUID()
@@ -14,18 +22,12 @@ export class CreateDecisionDto {
   versionId!: string;
 
   @IsString()
+  @IsIn(FINAL_DECISION_TYPES)
   decisionType!:
-    | "DESK_REJECT"
     | "REJECT"
     | "MAJOR_REVISION"
     | "MINOR_REVISION"
-    | "ACCEPT"
-    | "WITHDRAWN"
-    | "ADMINISTRATIVE_CLOSURE";
-
-  @IsOptional()
-  @IsString()
-  handlingEditorRecommendation?: string;
+    | "ACCEPT";
 
   @IsString()
   decisionLetter!: string;

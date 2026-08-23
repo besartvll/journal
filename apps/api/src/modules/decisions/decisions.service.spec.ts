@@ -10,6 +10,7 @@ describe("DecisionsService resource authorization", () => {
           id: "manuscript-1",
           journalId: "journal-1",
           status: "AWAITING_EDITORIAL_DECISION",
+          currentVersionId: "version-1",
           handlingEditorId: "another-editor",
           authors: [],
           journal: { contactEmail: "journal@example.org" },
@@ -17,16 +18,22 @@ describe("DecisionsService resource authorization", () => {
           editorAssignments: [],
         }),
       },
-      editorialDecision: { create: jest.fn() },
+      editorialDecision: {
+        create: jest.fn(),
+      },
     };
+
     const prisma = {
       $transaction: jest.fn((callback) => callback(transaction)),
     };
+
     const service = new DecisionsService(
-      prisma as never,
-      { log: jest.fn() } as never,
-      { logSystemEmail: jest.fn() } as never,
-    );
+  prisma as never,
+  { log: jest.fn() } as never,
+  { logSystemEmail: jest.fn() } as never,
+  { apply: jest.fn() } as never,
+  { dispatch: jest.fn() } as never,
+);
 
     await expect(
       service.create(
@@ -48,16 +55,20 @@ describe("DecisionsService resource authorization", () => {
         },
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
+
     expect(transaction.editorialDecision.create).not.toHaveBeenCalled();
   });
 
   it("limits Handling Editors to decisions for assigned manuscripts", async () => {
     const findMany = jest.fn().mockResolvedValue([]);
+
     const service = new DecisionsService(
-      { editorialDecision: { findMany } } as never,
-      { log: jest.fn() } as never,
-      { logSystemEmail: jest.fn() } as never,
-    );
+  { editorialDecision: { findMany } } as never,
+  { log: jest.fn() } as never,
+  { logSystemEmail: jest.fn() } as never,
+  { apply: jest.fn() } as never,
+  { dispatch: jest.fn() } as never,
+);
 
     await service.list({
       sub: "editor-1",
@@ -80,7 +91,10 @@ describe("DecisionsService resource authorization", () => {
               { handlingEditorId: "editor-1" },
               {
                 editorAssignments: {
-                  some: { editorId: "editor-1", active: true },
+                  some: {
+                    editorId: "editor-1",
+                    active: true,
+                  },
                 },
               },
             ],

@@ -220,6 +220,10 @@ export const PHASE_2_TRANSITIONS: Record<
 
 export const PHASE_3_WORKFLOW_ACTIONS = {
   recommendEditorialDecision: "RECOMMEND_EDITORIAL_DECISION",
+  acceptManuscript: "ACCEPT_MANUSCRIPT",
+  requestMinorRevision: "REQUEST_MINOR_REVISION",
+  requestMajorRevision: "REQUEST_MAJOR_REVISION",
+  rejectManuscript: "REJECT_MANUSCRIPT",
 } as const;
 
 export type Phase3WorkflowAction =
@@ -233,6 +237,30 @@ export const PHASE_3_TRANSITIONS: Record<
     from: ["REVIEWS_COMPLETED"],
     to: "AWAITING_EDITORIAL_DECISION",
     roles: [ROLE_KEYS.handlingEditor],
+  },
+
+  ACCEPT_MANUSCRIPT: {
+    from: ["AWAITING_EDITORIAL_DECISION"],
+    to: "ACCEPTED",
+    roles: [ROLE_KEYS.editorInChief],
+  },
+
+  REQUEST_MINOR_REVISION: {
+    from: ["AWAITING_EDITORIAL_DECISION"],
+    to: "MINOR_REVISION_REQUESTED",
+    roles: [ROLE_KEYS.editorInChief],
+  },
+
+  REQUEST_MAJOR_REVISION: {
+    from: ["AWAITING_EDITORIAL_DECISION"],
+    to: "MAJOR_REVISION_REQUESTED",
+    roles: [ROLE_KEYS.editorInChief],
+  },
+
+  REJECT_MANUSCRIPT: {
+    from: ["AWAITING_EDITORIAL_DECISION"],
+    to: "REJECTED",
+    roles: [ROLE_KEYS.editorInChief],
   },
 };
 
