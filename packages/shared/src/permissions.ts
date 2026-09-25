@@ -1,5 +1,6 @@
 export const ROLE_KEYS = {
   systemAdministrator: "SYSTEM_ADMINISTRATOR",
+  registeredUser: "REGISTERED_USER",
   editorInChief: "EDITOR_IN_CHIEF",
   managingEditor: "MANAGING_EDITOR",
   handlingEditor: "HANDLING_EDITOR",
@@ -16,6 +17,7 @@ export const PERMISSIONS = {
   authLogout: "auth.logout",
   authManageSessions: "auth.manage_sessions",
   dashboardAdmin: "dashboard.admin",
+  dashboardRegisteredUser: "dashboard.registered_user",
   dashboardEditorial: "dashboard.editorial",
   dashboardHandlingEditor: "dashboard.handling_editor",
   dashboardReviewer: "dashboard.reviewer",
@@ -36,6 +38,11 @@ export const PERMISSIONS = {
   rolesManage: "roles.view",
   journalsView: "journals.view",
   journalsManage: "journals.manage_settings",
+  journalsCreate: "journals.create",
+  journalsUpdate: "journals.update",
+  journalsActivate: "journals.activate",
+  journalsDeactivate: "journals.deactivate",
+  journalsManageStaff: "journals.manage_staff",
   manuscriptsCreate: "manuscripts.create",
   manuscriptsReadOwn: "manuscripts.view_own",
   manuscriptsReadAssigned: "manuscripts.view_assigned",
@@ -55,6 +62,10 @@ export const PERMISSIONS = {
   reviewersMatch: "reviewers.match",
   reviewersInvite: "reviewers.assign",
   reviewersBlacklist: "reviewers.blacklist",
+  reviewerApplicationsCreate: "reviewer_applications.create",
+  reviewerApplicationsReadOwn: "reviewer_applications.view_own",
+  reviewerApplicationsUpdateOwn: "reviewer_applications.update_own",
+  reviewerApplicationsSubmit: "reviewer_applications.submit",
   reviewsViewAssigned: "reviews.view_assigned",
   reviewsSubmit: "reviews.submit",
   reviewsViewAuthorComments: "reviews.view_author_comments",
@@ -106,6 +117,12 @@ export const ROLE_DEFINITIONS: Record<
     workspaceRoute: "/admin/dashboard",
     dashboardPermission: PERMISSIONS.dashboardAdmin,
   },
+  REGISTERED_USER: {
+    key: ROLE_KEYS.registeredUser,
+    label: "Registered User",
+    workspaceRoute: "/dashboard",
+    dashboardPermission: PERMISSIONS.dashboardRegisteredUser,
+  },
   EDITOR_IN_CHIEF: {
     key: ROLE_KEYS.editorInChief,
     label: "Editor-in-Chief",
@@ -133,7 +150,7 @@ export const ROLE_DEFINITIONS: Record<
   AUTHOR: {
     key: ROLE_KEYS.author,
     label: "Author",
-    workspaceRoute: "/author/dashboard",
+    workspaceRoute: "/dashboard",
     dashboardPermission: PERMISSIONS.dashboardAuthor,
   },
   PRODUCTION_EDITOR: {
@@ -233,6 +250,11 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
     PERMISSIONS.rolesAssignPermissions,
     PERMISSIONS.journalsView,
     PERMISSIONS.journalsManage,
+    PERMISSIONS.journalsCreate,
+    PERMISSIONS.journalsUpdate,
+    PERMISSIONS.journalsActivate,
+    PERMISSIONS.journalsDeactivate,
+    PERMISSIONS.journalsManageStaff,
     PERMISSIONS.reportsViewOperational,
     PERMISSIONS.reportsViewSensitive,
     PERMISSIONS.reportsExport,
@@ -240,8 +262,33 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
     PERMISSIONS.settingsView,
     PERMISSIONS.settingsManage,
   ],
+  REGISTERED_USER: [
+    PERMISSIONS.authLogin,
+    PERMISSIONS.authLogout,
+    PERMISSIONS.dashboardRegisteredUser,
+    PERMISSIONS.journalsView,
+
+    PERMISSIONS.manuscriptsCreate,
+    PERMISSIONS.manuscriptsUpdateMetadata,
+    PERMISSIONS.manuscriptsSubmit,
+    PERMISSIONS.manuscriptsReadOwn,
+    PERMISSIONS.manuscriptsWithdraw,
+
+    PERMISSIONS.authorsManageOwn,
+
+    PERMISSIONS.reviewerApplicationsCreate,
+    PERMISSIONS.reviewerApplicationsReadOwn,
+    PERMISSIONS.reviewerApplicationsUpdateOwn,
+    PERMISSIONS.reviewerApplicationsSubmit,
+
+    PERMISSIONS.revisionsSubmit,
+    PERMISSIONS.revisionsView,
+    PERMISSIONS.decisionsView,
+    PERMISSIONS.communicationsView,
+  ],
   EDITOR_IN_CHIEF: [
     ...editorialPermissions,
+    PERMISSIONS.journalsManage,
     PERMISSIONS.productionView,
     PERMISSIONS.publicationManage,
     PERMISSIONS.reportsViewSensitive,
@@ -251,12 +298,13 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
   ],
   MANAGING_EDITOR: [
     ...editorialPermissions.filter(
-      (permission) =>
-        permission !== PERMISSIONS.decisionsApprove &&
-        permission !== PERMISSIONS.decisionsSend,
+      (permission) => permission !== PERMISSIONS.decisionsSend,
     ),
+    PERMISSIONS.journalsManage,
     PERMISSIONS.productionView,
+    PERMISSIONS.publicationManage,
     PERMISSIONS.settingsView,
+    PERMISSIONS.settingsManage,
   ],
   HANDLING_EDITOR: [
     PERMISSIONS.dashboardHandlingEditor,
@@ -291,6 +339,10 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
     PERMISSIONS.manuscriptsReadOwn,
     PERMISSIONS.manuscriptsWithdraw,
     PERMISSIONS.authorsManageOwn,
+    PERMISSIONS.reviewerApplicationsCreate,
+    PERMISSIONS.reviewerApplicationsReadOwn,
+    PERMISSIONS.reviewerApplicationsUpdateOwn,
+    PERMISSIONS.reviewerApplicationsSubmit,
     PERMISSIONS.revisionsSubmit,
     PERMISSIONS.revisionsView,
     PERMISSIONS.decisionsView,
@@ -301,7 +353,6 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
     PERMISSIONS.journalsView,
     PERMISSIONS.productionView,
     PERMISSIONS.productionManage,
-    PERMISSIONS.publicationManage,
     PERMISSIONS.communicationsView,
     PERMISSIONS.communicationsCreate,
     PERMISSIONS.communicationsSend,
@@ -319,3 +370,5 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
     PERMISSIONS.settingsView,
   ],
 };
+
+

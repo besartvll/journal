@@ -4,10 +4,32 @@ dist
 coverage
 test-results
 .turbo
+
+# Environment / secrets
 .env
 .env.local
+.env.*
+!.env.example
+
+# Logs / build artifacts
 *.log
 *.err
 *.tsbuildinfo
+
+# Local data
 uploads
 tmp
+tmp-output/
+
+# Local backup files
+*.bak
+*.backup
+*.backup-*
+*.encoding-backup
+
+# Local temporary/test artifacts
+author-response-letter.txt
+clean-revision.txt
+test-anonymous-manuscript.txt
+test-title-page.txt
+*.bak-*

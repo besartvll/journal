@@ -39,7 +39,7 @@ describe("shared workflow rules", () => {
     expect(PHASE_2_TRANSITIONS.SUBMIT_MANUSCRIPT).toMatchObject({
       from: ["DRAFT", "RETURNED_FOR_TECHNICAL_CORRECTIONS"],
       to: "SUBMITTED",
-      roles: ["AUTHOR"],
+      roles: ["REGISTERED_USER", "AUTHOR"],
     });
     expect(PHASE_2_TRANSITIONS.COMPLETE_REVIEWS.to).toBe("REVIEWS_COMPLETED");
   });

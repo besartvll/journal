@@ -127,6 +127,8 @@ export class ManuscriptsService {
               emailSnapshot: submittingAuthor.email,
               orcidSnapshot: submittingAuthor.orcid,
               institutionSnapshot: submittingAuthor.institution,
+              academicTitleSnapshot: submittingAuthor.academicTitle,
+              addressSnapshot: submittingAuthor.address,
               countrySnapshot: submittingAuthor.country,
             },
           },
@@ -365,7 +367,22 @@ export class ManuscriptsService {
         manuscriptId: id,
         action: "SUBMIT_MANUSCRIPT",
         actor: user,
-        reason: "Final manuscript submission received.",
+        reason: [
+          "Thank you for submitting your manuscript to the Journal of Economy and its Applications (JEA).",
+          "",
+          "We confirm that the manuscript has been successfully received.",
+          "",
+          `Manuscript ID: ${manuscript.manuscriptId}`,
+          `Title: ${manuscript.title}`,
+          "",
+          "The submission will now proceed to the initial editorial screening. The author will be notified by email regarding the next steps in the editorial process.",
+          "",
+          `Please use manuscript ID ${manuscript.manuscriptId} in any future correspondence regarding this submission.`,
+          "",
+          "Kind regards,",
+          "Editorial Office",
+          "Journal of Economy and its Applications (JEA)",
+        ].join("\n"),
         title: `Submission received - ${manuscript.manuscriptId}`,
         recipients: [
           ...manuscript.authors.map((entry) => ({
@@ -477,6 +494,7 @@ export class ManuscriptsService {
         lastName: user.lastName,
         fullName: user.fullName,
         institution: user.institution,
+        academicTitle: user.academicTitle,
         country: user.country,
       },
     });
@@ -508,9 +526,7 @@ export class ManuscriptsService {
     const canReadAll = user.permissions.includes(
       PERMISSIONS.manuscriptsReadAll,
     );
-    const owns =
-      manuscript.createdById === user.sub ||
-      manuscript.authors.some((entry) => entry.author.userId === user.sub);
+    const owns = manuscript.createdById === user.sub;
     if (!canReadAll && !owns)
       throw new ForbiddenException("You do not own this manuscript draft");
     const activeUser = await tx.user.findUnique({
@@ -602,6 +618,8 @@ export class ManuscriptsService {
       const lastName = normalizeText(entry.lastName);
       const email = entry.email.trim().toLowerCase();
       const institution = normalizeText(entry.institution);
+      const academicTitle = normalizeOptionalText(entry.academicTitle);
+      const address = normalizeOptionalText(entry.address);
       const country = normalizeText(entry.country);
       const author = await tx.author.upsert({
         where: { email },
@@ -612,6 +630,8 @@ export class ManuscriptsService {
           fullName: `${firstName} ${lastName}`,
           email,
           institution,
+          academicTitle,
+          address,
           country,
           orcid,
         },
@@ -632,6 +652,8 @@ export class ManuscriptsService {
           emailSnapshot: email,
           orcidSnapshot: orcid,
           institutionSnapshot: institution,
+          academicTitleSnapshot: academicTitle,
+          addressSnapshot: address,
           countrySnapshot: country,
         },
       });
@@ -813,6 +835,8 @@ export class ManuscriptsService {
             fullName: `${entry.firstName} ${entry.lastName}`,
             email: entry.email.toLowerCase(),
             institution: entry.institution,
+            academicTitle: normalizeOptionalText(entry.academicTitle),
+            address: normalizeOptionalText(entry.address),
             country: entry.country,
             orcid,
           },
@@ -832,6 +856,10 @@ export class ManuscriptsService {
               emailSnapshot: entry.email.toLowerCase(),
               orcidSnapshot: orcid,
               institutionSnapshot: entry.institution,
+              academicTitleSnapshot: normalizeOptionalText(
+                entry.academicTitle,
+              ),
+              addressSnapshot: normalizeOptionalText(entry.address),
               countrySnapshot: entry.country,
             },
             include: { author: true },
@@ -984,7 +1012,6 @@ export class ManuscriptsService {
       });
     }
     if (
-      canReadAll &&
       !user.roleKeys.includes("SYSTEM_ADMINISTRATOR") &&
       user.journalIds.length
     ) {

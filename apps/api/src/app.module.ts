@@ -18,6 +18,7 @@ import { ReviewScheduleModule } from "./modules/review-schedule/review-schedule.
 import { CommunicationsModule } from "./modules/communications/communications.module";
 import { DecisionsModule } from "./modules/decisions/decisions.module";
 import { RemindersModule } from "./modules/reminders/reminders.module";
+import { ReviewDeadlineReminderProcessor } from "./modules/reminders/review-deadline-reminder.processor";
 import { DashboardModule } from "./modules/dashboard/dashboard.module";
 import { AuditModule } from "./modules/audit/audit.module";
 import { OperationsModule } from "./modules/operations/operations.module";
@@ -28,6 +29,7 @@ import { NotificationsModule } from "./modules/notifications/notifications.modul
 import { EditorAssignmentsModule } from "./modules/editor-assignments/editor-assignments.module";
 import { JelCodesModule } from "./modules/jel-codes/jel-codes.module";
 import { StorageModule } from "./storage/storage.module";
+import { RevisionsModule } from "./modules/revisions/revisions.module";
 
 @Module({
   imports: [
@@ -45,6 +47,7 @@ import { StorageModule } from "./storage/storage.module";
     BullModule.forRoot({
       connection: { url: process.env.REDIS_URL ?? "redis://localhost:6379" },
     }),
+    BullModule.registerQueue({ name: "review-deadline-reminders" }),
     JwtModule.register({ global: true }),
     PrismaModule,
     StorageModule,
@@ -66,9 +69,11 @@ import { StorageModule } from "./storage/storage.module";
     DashboardModule,
     OperationsModule,
     RolesModule,
+    RevisionsModule,
   ],
   controllers: [HealthController],
   providers: [
+    ReviewDeadlineReminderProcessor,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: RbacGuard },
   ],

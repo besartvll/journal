@@ -111,6 +111,7 @@ describe("ScreeningService", () => {
       {
         metadataSnapshot: { returned: true },
         files: [{ processingStatus: "APPROVED" }],
+        versionFiles: [],
       },
       editor,
     );

@@ -11,6 +11,8 @@ import { ScreeningService } from "./screening.service";
 import { ReviewReportsService } from "./review-reports.service";
 import { EditorialRecommendationsController } from "./editorial-recommendations.controller";
 import { EditorialRecommendationsService } from "./editorial-recommendations.service";
+import { ProductionService } from "./production.service";
+import { ProductionDocumentService } from "./production-document.service";
 
 @Module({
   imports: [AuditModule, WorkflowModule],
@@ -24,8 +26,11 @@ import { EditorialRecommendationsService } from "./editorial-recommendations.ser
     EditorialRecommendationsController,
   ],
   providers: [
-	ScreeningService, 
-	ReviewReportsService, 
-	EditorialRecommendationsService,],
+    ScreeningService,
+    ReviewReportsService,
+    EditorialRecommendationsService,
+    ProductionService,
+    ProductionDocumentService,
+  ],
 })
 export class OperationsModule {}

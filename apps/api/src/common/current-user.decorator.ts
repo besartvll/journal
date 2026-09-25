@@ -7,6 +7,7 @@ export type RequestUser = {
   permissions: string[];
   roleKeys: string[];
   activeRoleKey: string | null;
+  activeJournalId?: string | null;
   journalIds: string[];
 };
 

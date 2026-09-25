@@ -1,8 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 
@@ -35,6 +37,39 @@ export class StorageService {
   headObject(key: string) {
     return this.client.send(
       new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }),
+    );
+  }
+
+  async getObjectBuffer(key: string) {
+    const object = await this.client.send(
+      new GetObjectCommand({
+        Bucket: process.env.S3_BUCKET,
+        Key: key,
+      }),
+    );
+
+    if (!object.Body) {
+      throw new Error(`Storage object "${key}" has no body`);
+    }
+
+    const bytes = await object.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
+  putObjectBuffer(
+    key: string,
+    body: Buffer,
+    contentType: string,
+    metadata?: Record<string, string>,
+  ) {
+    return this.client.send(
+      new PutObjectCommand({
+        Bucket: process.env.S3_BUCKET,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        Metadata: metadata,
+      }),
     );
   }
 

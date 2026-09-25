@@ -9,5 +9,6 @@ import { ReviewRoundsService } from "./review-rounds.service";
   imports: [WorkflowModule],
   controllers: [EditorAssignmentsController, ReviewRoundsController],
   providers: [EditorAssignmentsService, ReviewRoundsService],
+  exports: [ReviewRoundsService],
 })
 export class EditorAssignmentsModule {}

@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 import { StatusBadge } from "@jms/ui";
-import { ROLE_DEFINITIONS, ROLE_KEYS, type RoleKey } from "@jms/shared";
+import { ROLE_DEFINITIONS, type RoleKey } from "@jms/shared";
 import { useEffect, useState } from "react";
 import { AppShell, DataTable, Metric } from "./app-shell";
 import { useAuth } from "../lib/auth";
@@ -27,6 +27,7 @@ type DashboardData = {
 
 const DASHBOARD_ENDPOINTS: Record<RoleKey, string> = {
   SYSTEM_ADMINISTRATOR: "/dashboard/admin",
+  REGISTERED_USER: "/dashboard/author",
   EDITOR_IN_CHIEF: "/dashboard/editorial",
   MANAGING_EDITOR: "/dashboard/editorial",
   HANDLING_EDITOR: "/dashboard/handling-editor",
@@ -88,7 +89,7 @@ export function DashboardView({
 
   const requiredPermission = roleKey
     ? ROLE_DEFINITIONS[roleKey].dashboardPermission
-    : ROLE_DEFINITIONS[ROLE_KEYS.author].dashboardPermission;
+    : undefined;
 
   return (
     <AppShell
@@ -232,3 +233,5 @@ function statusTone(status: string) {
   if (status.includes("REVIEW") || status.includes("REVISION")) return "blue";
   return "neutral";
 }
+
+

@@ -29,6 +29,13 @@ export type SessionUser = {
   }>;
   primaryRoleKey: string | null;
   activeRoleKey: string | null;
+  activeJournalId?: string | null;
+  lastActiveJournalId?: string | null;
+  journals?: Array<{
+    id: string;
+    name: string;
+    shortName: string;
+  }>;
   journalIds: string[];
   permissions: string[];
   redirectTo: string;
@@ -41,6 +48,11 @@ type AuthResponse = {
   user: SessionUser;
 };
 
+export type RegistrationResponse = {
+  ok: boolean;
+  email: string;
+  verificationRequired: boolean;
+};
 type AuthContextValue = {
   user: SessionUser | null;
   accessToken: string | null;
@@ -60,9 +72,14 @@ type AuthContextValue = {
     lastName: string;
     institution?: string;
     country?: string;
-  }) => Promise<AuthResponse>;
+    acceptTerms: boolean;
+    acceptPrivacy: boolean;
+  }) => Promise<RegistrationResponse>;
   logout: () => Promise<void>;
-  setActiveRole: (roleKey: string) => Promise<SessionUser>;
+  setActiveWorkspace: (
+    journalId: string | null,
+    roleKey: string,
+  ) => Promise<SessionUser>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
 };
 
@@ -73,7 +90,7 @@ export const apiBase = API_BASE_URL;
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [activeRole, setActiveRoleState] = useState<string | null>(null);
+  const activeRole = user?.activeRoleKey ?? null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const accessTokenRef = useRef<string | null>(null);
@@ -85,12 +102,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accessTokenRef.current = session.accessToken;
     setAccessToken(session.accessToken);
     setUser(session.user);
-    setActiveRoleState(
-      session.user.activeRoleKey ??
-        session.user.primaryRoleKey ??
-        session.user.roles[0]?.key ??
-        null,
-    );
     setError(null);
     return session;
   }, []);
@@ -100,7 +111,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accessTokenRef.current = null;
     setUser(null);
     setAccessToken(null);
-    setActiveRoleState(null);
   }, []);
 
   const refreshSession = useCallback(() => {
@@ -161,16 +171,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastName: string;
       institution?: string;
       country?: string;
+      acceptTerms: boolean;
+      acceptPrivacy: boolean;
     }) => {
-      const session = await apiJson<AuthResponse>("/auth/register", {
+      return apiJson<RegistrationResponse>("/auth/register", {
         method: "POST",
         body: JSON.stringify(input),
       });
-      return establishSession(session);
     },
-    [establishSession],
+    [],
   );
-
   const logout = useCallback(async () => {
     await fetch(`${apiBase}/auth/logout`, {
       method: "POST",
@@ -210,7 +220,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (current?.ok) {
           const nextUser = (await current.json()) as SessionUser;
           setUser(nextUser);
-          setActiveRoleState(nextUser.activeRoleKey);
         } else if (current?.status === 401) {
           clearSession();
         }
@@ -229,11 +238,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user],
   );
 
-  const setActiveRole = useCallback(
-    async (roleKey: string) => {
-      if (!user?.roles.some((role) => role.active && role.key === roleKey)) {
+  const setActiveWorkspace = useCallback(
+    async (journalId: string | null, roleKey: string) => {
+      if (
+        !user?.roles.some(
+          (role) =>
+            role.active &&
+            role.key === roleKey &&
+            (role.journalId === journalId ||
+              (role.key === "REGISTERED_USER" &&
+                role.journalId === null)),
+        )
+      ) {
         throw new Error("Workspace role is not assigned");
       }
+
       const response = await fetch(`${apiBase}/auth/workspace`, {
         method: "POST",
         credentials: "include",
@@ -241,12 +260,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "Content-Type": "application/json",
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
-        body: JSON.stringify({ roleKey }),
+        body: JSON.stringify({ journalId, roleKey }),
       });
+
       if (!response.ok) throw new Error(await response.text());
+
       const nextUser = (await response.json()) as SessionUser;
       setUser(nextUser);
-      setActiveRoleState(nextUser.activeRoleKey);
       return nextUser;
     },
     [accessToken, user],
@@ -263,7 +283,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       register,
       logout,
-      setActiveRole,
+      setActiveWorkspace,
       authFetch,
     }),
     [
@@ -276,7 +296,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       register,
       logout,
-      setActiveRole,
+      setActiveWorkspace,
       authFetch,
     ],
   );
@@ -305,8 +325,15 @@ export function useProtectedRoute(required?: string | readonly string[]) {
   }, [auth.loading, auth.user, pathname, router]);
 
   useEffect(() => {
-    if (!auth.loading && denied) router.replace("/access-denied");
-  }, [auth.loading, denied, router]);
+    if (!auth.loading && denied) {
+      const debug = new URLSearchParams({
+        required: typeof required === "string" ? required : required?.join(",") ?? "",
+        role: auth.user?.activeRoleKey ?? "",
+        permissions: auth.user?.permissions.join(",") ?? "",
+      });
+      router.replace(`/access-denied?${debug.toString()}`);
+    }
+  }, [auth.loading, auth.user, denied, required, router]);
 
   return { ...auth, denied };
 }

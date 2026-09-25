@@ -1,4 +1,4 @@
-import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
+﻿import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
 import {
   findRouteMetadata,
   hasAnyPermission,
@@ -12,7 +12,7 @@ describe("workspace route and navigation metadata", () => {
     ["/editor/dashboard", ROLE_KEYS.editorInChief],
     ["/handling-editor/dashboard", ROLE_KEYS.handlingEditor],
     ["/reviewer/dashboard", ROLE_KEYS.reviewer],
-    ["/author/dashboard", ROLE_KEYS.author],
+    ["/dashboard", ROLE_KEYS.author],
     ["/production/dashboard", ROLE_KEYS.productionEditor],
     ["/audit/dashboard", ROLE_KEYS.readOnlyAuditor],
   ])("protects %s for its workspace", (pathname, roleKey) => {
@@ -43,7 +43,7 @@ describe("workspace route and navigation metadata", () => {
 
   it("accepts return URLs only inside the active workspace", () => {
     expect(
-      isWorkspaceRedirectAllowed("/author/dashboard", ROLE_KEYS.author, [
+      isWorkspaceRedirectAllowed("/dashboard", ROLE_KEYS.author, [
         PERMISSIONS.dashboardAuthor,
       ]),
     ).toBe(true);
@@ -54,3 +54,4 @@ describe("workspace route and navigation metadata", () => {
     ).toBe(false);
   });
 });
+

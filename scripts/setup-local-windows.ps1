@@ -31,14 +31,21 @@ function Get-DatabaseConfig {
     throw "DATABASE_URL is required. Copy .env.example to .env and set your local PostgreSQL password."
   }
 
-  $uri = [Uri]$env:DATABASE_URL
+  $databaseUrl = $env:DATABASE_URL.Trim().Trim('"').Trim("'")
+  $uri = [System.Uri]$databaseUrl
+
+  if ([string]::IsNullOrWhiteSpace($uri.UserInfo)) {
+    throw "DATABASE_URL must include a username and password for non-interactive setup."
+  }
+
   $userInfo = $uri.UserInfo.Split(":", 2)
+
   if ($userInfo.Count -lt 2) {
     throw "DATABASE_URL must include a username and password for non-interactive setup."
   }
 
   [PSCustomObject]@{
-    Url = $env:DATABASE_URL
+    Url = $databaseUrl
     Host = $uri.Host
     Port = if ($uri.Port -gt 0) { $uri.Port } else { 5432 }
     User = [Uri]::UnescapeDataString($userInfo[0])

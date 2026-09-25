@@ -9,6 +9,8 @@ export const manuscriptAuthorInputSchema = z.object({
   lastName: z.string().min(1),
   email: emailSchema,
   institution: z.string().min(1),
+  academicTitle: z.string().optional(),
+  address: z.string().optional(),
   country: z.string().min(1),
   orcid: z
     .string()

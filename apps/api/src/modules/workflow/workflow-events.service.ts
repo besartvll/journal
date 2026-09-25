@@ -15,7 +15,7 @@ export type RecordedEmail = {
 };
 
 export type WorkflowEventInput = {
-  actor: RequestUser;
+  actor: RequestUser | null;
   action: string;
   entityType: string;
   entityId: string;
@@ -51,14 +51,14 @@ export class WorkflowEventsService {
         : undefined);
     const audit = await tx.auditLog.create({
       data: {
-        userId: input.actor.sub,
+        userId: input.actor?.sub ?? null,
         action: input.action,
         entityType: input.entityType,
         entityId: input.entityId,
         previousValues: input.previousValues as Prisma.InputJsonValue,
         newValues: input.newValues as Prisma.InputJsonValue,
-        sessionId: input.actor.sessionId,
-        activeRoleKey: input.actor.activeRoleKey,
+        sessionId: input.actor?.sessionId ?? null,
+        activeRoleKey: input.actor?.activeRoleKey ?? null,
         manuscriptId: input.manuscriptId,
         versionId: input.versionId,
         reviewRoundId: input.reviewRoundId,
@@ -87,7 +87,18 @@ export class WorkflowEventsService {
     }
 
     const recorded: RecordedEmail[] = [];
-    for (const recipient of recipients.filter((entry) => entry.email)) {
+    const emailRecipients = [
+      ...new Map(
+        recipients
+          .filter((entry) => entry.email)
+          .map((recipient) => [
+            recipient.email!.toLowerCase(),
+            recipient,
+          ]),
+      ).values(),
+    ];
+
+    for (const recipient of emailRecipients) {
       const email = recipient.email!.toLowerCase();
       const communication = await tx.communicationLog.create({
         data: {
@@ -108,7 +119,7 @@ export class WorkflowEventsService {
           idempotencyKey,
           toEmail: email,
           subject: input.title,
-          htmlBody: `<p>${escapeHtml(input.body)}</p>`,
+          htmlBody: `<p>${escapeHtml(input.body).replace(/\n/g, "<br />")}</p>`,
           plainTextBody: input.body,
         },
       });

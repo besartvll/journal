@@ -91,8 +91,11 @@ export const MANUSCRIPT_TRANSITIONS: Record<
   ],
   "Returned for Technical Corrections": ["Revision Submitted", "Withdrawn"],
   "Awaiting Editor Assignment": ["Editor Assigned"],
-  "Editor Assigned": ["Under Initial Editorial Review", "Reviewer Selection"],
-  "Under Initial Editorial Review": ["Desk Rejected", "Reviewer Selection"],
+  "Editor Assigned": ["Under Initial Editorial Review"],
+  "Under Initial Editorial Review": [
+    "Reviewer Selection",
+    "Awaiting Editorial Decision",
+  ],
   "Desk Rejected": ["Archived"],
   "Reviewer Selection": ["Reviewers Invited"],
   "Reviewers Invited": ["Under Review", "Reviews Partially Received"],
@@ -110,10 +113,7 @@ export const MANUSCRIPT_TRANSITIONS: Record<
   ],
   "Major Revision Requested": ["Revision Submitted", "Withdrawn"],
   "Minor Revision Requested": ["Revision Submitted", "Withdrawn"],
-  "Revision Submitted": [
-    "Revision Under Review",
-    "Awaiting Editorial Decision",
-  ],
+  "Revision Submitted": ["Reviewer Selection"],
   "Revision Under Review": ["Reviews Completed", "Awaiting Editorial Decision"],
   Accepted: ["In Copyediting", "Ready for Publication"],
   Rejected: ["Archived"],
@@ -137,6 +137,10 @@ export const PHASE_2_WORKFLOW_ACTIONS = {
   deskReject: "DESK_REJECT",
   proceedToHandlingEditor: "PROCEED_TO_HANDLING_EDITOR",
   assignHandlingEditor: "ASSIGN_HANDLING_EDITOR",
+  startInitialEditorialReview: "START_INITIAL_EDITORIAL_REVIEW",
+  recommendPreReviewReject: "RECOMMEND_PRE_REVIEW_REJECT",
+  overridePreReviewReject: "OVERRIDE_PRE_REVIEW_REJECT",
+  confirmRoundHandlingEditor: "CONFIRM_ROUND_HANDLING_EDITOR",
   beginReviewerSelection: "BEGIN_REVIEWER_SELECTION",
   sendReviewerInvitations: "SEND_REVIEWER_INVITATIONS",
   startReview: "START_REVIEW",
@@ -160,7 +164,7 @@ export const PHASE_2_TRANSITIONS: Record<
   SUBMIT_MANUSCRIPT: {
     from: ["DRAFT", "RETURNED_FOR_TECHNICAL_CORRECTIONS"],
     to: "SUBMITTED",
-    roles: [ROLE_KEYS.author],
+    roles: [ROLE_KEYS.registeredUser, ROLE_KEYS.author],
   },
   START_SCREENING: {
     from: ["SUBMITTED"],
@@ -187,8 +191,28 @@ export const PHASE_2_TRANSITIONS: Record<
     to: "EDITOR_ASSIGNED",
     roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
   },
-  BEGIN_REVIEWER_SELECTION: {
+  START_INITIAL_EDITORIAL_REVIEW: {
     from: ["EDITOR_ASSIGNED"],
+    to: "UNDER_INITIAL_EDITORIAL_REVIEW",
+    roles: [ROLE_KEYS.handlingEditor],
+  },
+  RECOMMEND_PRE_REVIEW_REJECT: {
+    from: ["UNDER_INITIAL_EDITORIAL_REVIEW"],
+    to: "AWAITING_EDITORIAL_DECISION",
+    roles: [ROLE_KEYS.handlingEditor],
+  },
+  OVERRIDE_PRE_REVIEW_REJECT: {
+    from: ["AWAITING_EDITORIAL_DECISION"],
+    to: "UNDER_INITIAL_EDITORIAL_REVIEW",
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
+  },
+  CONFIRM_ROUND_HANDLING_EDITOR: {
+    from: ["REVISION_SUBMITTED"],
+    to: "REVIEWER_SELECTION",
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
+  },
+  BEGIN_REVIEWER_SELECTION: {
+    from: ["UNDER_INITIAL_EDITORIAL_REVIEW"],
     to: "REVIEWER_SELECTION",
     roles: [ROLE_KEYS.handlingEditor],
   },
@@ -198,9 +222,9 @@ export const PHASE_2_TRANSITIONS: Record<
     roles: [ROLE_KEYS.handlingEditor],
   },
   START_REVIEW: {
-    from: ["REVIEWERS_INVITED"],
+    from: ["REVIEWERS_INVITED", "REVIEWER_SELECTION"],
     to: "UNDER_REVIEW",
-    roles: [ROLE_KEYS.reviewer],
+    roles: [ROLE_KEYS.reviewer, ROLE_KEYS.handlingEditor],
   },
   COMPLETE_REVIEWS: {
     from: ["UNDER_REVIEW"],
@@ -224,6 +248,7 @@ export const PHASE_3_WORKFLOW_ACTIONS = {
   requestMinorRevision: "REQUEST_MINOR_REVISION",
   requestMajorRevision: "REQUEST_MAJOR_REVISION",
   rejectManuscript: "REJECT_MANUSCRIPT",
+  submitRevision: "SUBMIT_REVISION",
 } as const;
 
 export type Phase3WorkflowAction =
@@ -242,33 +267,92 @@ export const PHASE_3_TRANSITIONS: Record<
   ACCEPT_MANUSCRIPT: {
     from: ["AWAITING_EDITORIAL_DECISION"],
     to: "ACCEPTED",
-    roles: [ROLE_KEYS.editorInChief],
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
   },
 
   REQUEST_MINOR_REVISION: {
     from: ["AWAITING_EDITORIAL_DECISION"],
     to: "MINOR_REVISION_REQUESTED",
-    roles: [ROLE_KEYS.editorInChief],
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
   },
 
   REQUEST_MAJOR_REVISION: {
     from: ["AWAITING_EDITORIAL_DECISION"],
     to: "MAJOR_REVISION_REQUESTED",
-    roles: [ROLE_KEYS.editorInChief],
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
   },
 
   REJECT_MANUSCRIPT: {
     from: ["AWAITING_EDITORIAL_DECISION"],
     to: "REJECTED",
-    roles: [ROLE_KEYS.editorInChief],
+    roles: [ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief],
+  },
+  SUBMIT_REVISION: {
+    from: ["MINOR_REVISION_REQUESTED", "MAJOR_REVISION_REQUESTED"],
+    to: "REVISION_SUBMITTED",
+    roles: [ROLE_KEYS.registeredUser, ROLE_KEYS.author],
   },
 };
 
-export type WorkflowAction = Phase2WorkflowAction | Phase3WorkflowAction;
+export const PHASE_4_WORKFLOW_ACTIONS = {
+  startCopyediting: "START_COPYEDITING",
+  sendProofs: "SEND_PROOFS",
+  receiveProofCorrections: "RECEIVE_PROOF_CORRECTIONS",
+  markReadyForPublication: "MARK_READY_FOR_PUBLICATION",
+  publishManuscript: "PUBLISH_MANUSCRIPT",
+} as const;
+
+export type Phase4WorkflowAction =
+  (typeof PHASE_4_WORKFLOW_ACTIONS)[keyof typeof PHASE_4_WORKFLOW_ACTIONS];
+
+export const PHASE_4_TRANSITIONS: Record<
+  Phase4WorkflowAction,
+  Phase2TransitionDefinition
+> = {
+  START_COPYEDITING: {
+    from: ["ACCEPTED"],
+    to: "IN_COPYEDITING",
+    roles: [ROLE_KEYS.productionEditor],
+  },
+
+  SEND_PROOFS: {
+    from: ["IN_COPYEDITING", "PROOF_CORRECTIONS_RECEIVED"],
+    to: "PROOFS_SENT",
+    roles: [ROLE_KEYS.productionEditor],
+  },
+
+  RECEIVE_PROOF_CORRECTIONS: {
+    from: ["PROOFS_SENT"],
+    to: "PROOF_CORRECTIONS_RECEIVED",
+    roles: [ROLE_KEYS.registeredUser, ROLE_KEYS.author],
+  },
+
+  MARK_READY_FOR_PUBLICATION: {
+    from: ["PROOFS_SENT"],
+    to: "READY_FOR_PUBLICATION",
+    roles: [ROLE_KEYS.productionEditor],
+  },
+
+  PUBLISH_MANUSCRIPT: {
+    from: ["READY_FOR_PUBLICATION"],
+    to: "PUBLISHED",
+    roles: [
+      ROLE_KEYS.productionEditor,
+      ROLE_KEYS.managingEditor,
+      ROLE_KEYS.editorInChief,
+    ],
+  },
+};
+
+export type WorkflowAction =
+  | Phase2WorkflowAction
+  | Phase3WorkflowAction
+  | Phase4WorkflowAction;
 
 export const WORKFLOW_TRANSITIONS = {
   ...PHASE_2_TRANSITIONS,
   ...PHASE_3_TRANSITIONS,
+  ...PHASE_4_TRANSITIONS,
 } satisfies Record<WorkflowAction, Phase2TransitionDefinition>;
 
 export function formatManuscriptId(
@@ -291,3 +375,7 @@ export function formatReviewerAssignmentId(
 ) {
   return `${versionId}-REV${sequence.toString().padStart(2, "0")}`;
 }
+
+
+
+

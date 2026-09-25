@@ -75,10 +75,40 @@ export class RbacGuard implements CanActivate {
     }
 
     const roles = session.user.roles;
-    const activeRole =
-      roles.find((entry) => entry.role.key === session.activeRoleKey) ??
-      roles.find((entry) => entry.primary) ??
-      roles[0];
+
+    const activeRole = session.activeRoleKey
+      ? roles.find(
+          (entry) =>
+            entry.role.key === session.activeRoleKey &&
+            (session.activeRoleKey === "REGISTERED_USER"
+              ? entry.journalId === null
+              : entry.journalId === session.activeJournalId),
+        )
+      : (roles.find((entry) => entry.primary) ?? roles[0]);
+
+    if (session.activeRoleKey && !activeRole) {
+      throw new UnauthorizedException(
+        "Workspace assignment is no longer active",
+      );
+    }
+
+    if (session.activeJournalId) {
+      const activeJournal = await this.prisma.journal.findFirst({
+        where: {
+          id: session.activeJournalId,
+          active: true,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+
+      if (!activeJournal) {
+        throw new UnauthorizedException(
+          "The active journal is no longer available",
+        );
+      }
+    }
+
     const activeRoleKey = activeRole?.role.key ?? null;
     const permissions = [
       ...new Set(
@@ -94,7 +124,10 @@ export class RbacGuard implements CanActivate {
       permissions,
       roleKeys: activeRoleKey ? [activeRoleKey] : [],
       activeRoleKey,
-      journalIds: activeRole?.journalId ? [activeRole.journalId] : [],
+      activeJournalId: session.activeJournalId ?? null,
+      journalIds: session.activeJournalId
+        ? [session.activeJournalId]
+        : [],
     };
 
     const required =

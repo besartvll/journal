@@ -43,3 +43,15 @@ export class CreateDecisionDto {
   @IsString()
   notes?: string;
 }
+export class PreviewDecisionLetterDto {
+  @IsUUID()
+  manuscriptId!: string;
+
+  @IsString()
+  @IsIn(FINAL_DECISION_TYPES)
+  decisionType!:
+    | "REJECT"
+    | "MAJOR_REVISION"
+    | "MINOR_REVISION"
+    | "ACCEPT";
+}

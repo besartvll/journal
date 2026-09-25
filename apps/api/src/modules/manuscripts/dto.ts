@@ -33,6 +33,14 @@ export class ManuscriptAuthorDto {
   @IsString()
   institution!: string;
 
+  @IsOptional()
+  @IsString()
+  academicTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
   @IsString()
   country!: string;
 

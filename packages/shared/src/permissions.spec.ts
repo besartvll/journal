@@ -37,13 +37,26 @@ describe("role permission matrix", () => {
     expect(auditorPermissions).not.toContain(PERMISSIONS.productionManage);
   });
 
+  it("restricts final publication to editorial leadership", () => {
+    expect(
+      ROLE_PERMISSION_MATRIX[ROLE_KEYS.productionEditor],
+    ).not.toContain(PERMISSIONS.publicationManage);
+
+    expect(
+      ROLE_PERMISSION_MATRIX[ROLE_KEYS.managingEditor],
+    ).toContain(PERMISSIONS.publicationManage);
+
+    expect(
+      ROLE_PERMISSION_MATRIX[ROLE_KEYS.editorInChief],
+    ).toContain(PERMISSIONS.publicationManage);
+  });
   it.each([
     [ROLE_KEYS.systemAdministrator, "/admin/dashboard"],
     [ROLE_KEYS.editorInChief, "/editor/dashboard"],
     [ROLE_KEYS.managingEditor, "/editor/dashboard"],
     [ROLE_KEYS.handlingEditor, "/handling-editor/dashboard"],
     [ROLE_KEYS.reviewer, "/reviewer/dashboard"],
-    [ROLE_KEYS.author, "/author/dashboard"],
+    [ROLE_KEYS.author, "/dashboard"],
     [ROLE_KEYS.productionEditor, "/production/dashboard"],
     [ROLE_KEYS.readOnlyAuditor, "/audit/dashboard"],
   ])("maps %s to its workspace", (key, route) => {
@@ -76,3 +89,4 @@ describe("role permission matrix", () => {
     ).toBe("/access-pending");
   });
 });
+

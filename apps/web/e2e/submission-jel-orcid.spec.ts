@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 
 const journalId = "998c9497-4dd0-4349-a581-4f330fe26f9f";
 const articleTypeId = "26182379-99fc-43fb-8d37-b76c92691ca4";
@@ -404,7 +404,7 @@ function sessionFixture() {
       "manuscripts.submit",
       "manuscripts.view_own",
     ],
-    redirectTo: "/author/dashboard",
+    redirectTo: "/dashboard",
   };
   return {
     accessToken: "mock-access-token",
@@ -413,3 +413,4 @@ function sessionFixture() {
     user,
   };
 }
+

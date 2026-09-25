@@ -3,7 +3,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "JEA Journal Management System",
+  title: "IliriasMS | Journal Management System",
   description:
     "Academic journal manuscript submission, peer review, editorial decisions, reminders, and publication tracking.",
 };

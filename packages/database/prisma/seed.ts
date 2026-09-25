@@ -1,4 +1,5 @@
 import { PrismaClient, User } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { config as loadEnv } from "dotenv";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -15,7 +16,17 @@ import { seedJelCodes } from "../src/jel-seed";
 
 loadEnv({ path: resolve(__dirname, "../../../.env") });
 
-const prisma = new PrismaClient();
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL is not configured.");
+}
+
+const adapter = new PrismaPg({
+  connectionString: databaseUrl,
+});
+
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
   const seedPassword = process.env.SEED_USER_PASSWORD ?? "ChangeMe123!";
@@ -164,6 +175,30 @@ async function main() {
       institution: "London School of Economics",
     },
     {
+      email: "reviewer2@example.org",
+      firstName: "Daniel",
+      lastName: "Meyer",
+      fullName: "Dr. Daniel Meyer",
+      roleKey: ROLE_KEYS.reviewer,
+      institution: "University of Mannheim",
+    },
+    {
+      email: "reviewer3@example.org",
+      firstName: "Elena",
+      lastName: "Rossi",
+      fullName: "Dr. Elena Rossi",
+      roleKey: ROLE_KEYS.reviewer,
+      institution: "University of Bologna",
+    },
+    {
+      email: "reviewer4@example.org",
+      firstName: "Arben",
+      lastName: "Berisha",
+      fullName: "Dr. Arben Berisha",
+      roleKey: ROLE_KEYS.reviewer,
+      institution: "University of Pristina",
+    },
+    {
       email: "author@example.org",
       firstName: "Arta",
       lastName: "Krasniqi",
@@ -232,6 +267,48 @@ async function main() {
     const role = await prisma.role.findUniqueOrThrow({
       where: { key: entry.roleKey },
     });
+
+    if (entry.roleKey === ROLE_KEYS.systemAdministrator) {
+      const globalAssignment = await prisma.userRole.findFirst({
+        where: {
+          userId: user.id,
+          roleId: role.id,
+          journalId: null,
+        },
+      });
+
+      if (globalAssignment) {
+        await prisma.userRole.update({
+          where: { id: globalAssignment.id },
+          data: { active: true, primary: true },
+        });
+      } else {
+        await prisma.userRole.create({
+          data: {
+            userId: user.id,
+            roleId: role.id,
+            journalId: null,
+            active: true,
+            primary: true,
+          },
+        });
+      }
+
+      await prisma.userRole.updateMany({
+        where: {
+          userId: user.id,
+          roleId: role.id,
+          journalId: { not: null },
+        },
+        data: {
+          active: false,
+          primary: false,
+        },
+      });
+
+      continue;
+    }
+
     await prisma.userRole.upsert({
       where: {
         userId_roleId_journalId: {
@@ -252,6 +329,63 @@ async function main() {
   }
 
   const multiRoleUser = users.get("multi.role@example.org")!;
+
+  const registeredUserRole = await prisma.role.findUniqueOrThrow({
+      where: { key: ROLE_KEYS.registeredUser },
+  });
+
+   const allUsers = await prisma.user.findMany({
+      select: { id: true },
+  });
+
+   for (const user of allUsers) {
+      const existingRegisteredUserAssignment =
+        await prisma.userRole.findFirst({
+          where: {
+            userId: user.id,
+            roleId: registeredUserRole.id,
+            journalId: null,
+          },
+      });
+
+  const existingPrimaryAssignment =
+    await prisma.userRole.findFirst({
+      where: {
+        userId: user.id,
+        active: true,
+        primary: true,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+  if (existingRegisteredUserAssignment) {
+    await prisma.userRole.update({
+      where: {
+        id: existingRegisteredUserAssignment.id,
+      },
+      data: {
+        active: true,
+        primary:
+          !existingPrimaryAssignment ||
+          existingPrimaryAssignment.id ===
+            existingRegisteredUserAssignment.id,
+      },
+    });
+  } else {
+    await prisma.userRole.create({
+      data: {
+        userId: user.id,
+        roleId: registeredUserRole.id,
+        journalId: null,
+        active: true,
+        primary: !existingPrimaryAssignment,
+      },
+    });
+  }
+}
+
   const reviewerRole = await prisma.role.findUniqueOrThrow({
     where: { key: ROLE_KEYS.reviewer },
   });
@@ -277,6 +411,9 @@ async function main() {
   const handlingEditor = users.get("handling.editor@example.org")!;
   const authorUser = users.get("author@example.org")!;
   const reviewerUser = users.get("reviewer@example.org")!;
+  const reviewer2User = users.get("reviewer2@example.org")!;
+  const reviewer3User = users.get("reviewer3@example.org")!;
+  const reviewer4User = users.get("reviewer4@example.org")!;
 
   const author = await prisma.author.upsert({
     where: { email: "author@example.org" },
@@ -325,6 +462,77 @@ async function main() {
     },
   });
 
+  await prisma.reviewer.upsert({
+    where: { email: "reviewer2@example.org" },
+    update: {
+      userId: reviewer2User.id,
+      active: true,
+    },
+    create: {
+      userId: reviewer2User.id,
+      name: "Dr. Daniel Meyer",
+      email: "reviewer2@example.org",
+      institution: "University of Mannheim",
+      country: "Germany",
+      expertise: ["international economics", "trade economics", "econometrics"],
+      keywords: ["international trade", "exports", "imports", "economic growth"],
+      maximumActiveReviews: 4,
+      currentActiveReviews: 0,
+      invitationAcceptanceRate: 88.0,
+      onTimeReviewRate: 94.0,
+      totalReviewsCompleted: 31,
+      reviewerRating: 4.8,
+      active: true,
+    },
+  });
+
+  await prisma.reviewer.upsert({
+    where: { email: "reviewer3@example.org" },
+    update: {
+      userId: reviewer3User.id,
+      active: true,
+    },
+    create: {
+      userId: reviewer3User.id,
+      name: "Dr. Elena Rossi",
+      email: "reviewer3@example.org",
+      institution: "University of Bologna",
+      country: "Italy",
+      expertise: ["development economics", "public economics", "labour economics"],
+      keywords: ["economic development", "institutions", "employment", "productivity"],
+      maximumActiveReviews: 3,
+      currentActiveReviews: 0,
+      invitationAcceptanceRate: 76.0,
+      onTimeReviewRate: 86.0,
+      totalReviewsCompleted: 18,
+      reviewerRating: 4.4,
+      active: true,
+    },
+  });
+
+  await prisma.reviewer.upsert({
+    where: { email: "reviewer4@example.org" },
+    update: {
+      userId: reviewer4User.id,
+      active: true,
+    },
+    create: {
+      userId: reviewer4User.id,
+      name: "Dr. Arben Berisha",
+      email: "reviewer4@example.org",
+      institution: "University of Pristina",
+      country: "Kosovo",
+      expertise: ["macroeconomics", "financial economics", "European integration"],
+      keywords: ["inflation", "financial markets", "Western Balkans", "European Union"],
+      maximumActiveReviews: 5,
+      currentActiveReviews: 0,
+      invitationAcceptanceRate: 91.0,
+      onTimeReviewRate: 89.0,
+      totalReviewsCompleted: 27,
+      reviewerRating: 4.6,
+      active: true,
+    },
+  });
   const articleType = await prisma.articleType.findFirstOrThrow({
     where: { journalId: journal.id, name: "Research Article" },
   });
@@ -574,7 +782,7 @@ async function main() {
         category,
         offsetDays,
         relativeTo,
-        recipientTypes: recipients,
+        recipientTypes: [...recipients],
       },
     });
   }

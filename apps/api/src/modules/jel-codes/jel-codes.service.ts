@@ -22,8 +22,15 @@ export class JelCodesService {
             }
           : {}),
       },
-      select: { code: true, label: true, level: true, parentCode: true },
+      select: {
+        id: true,
+        code: true,
+        label: true,
+        level: true,
+        parentCode: true,
+      },
       orderBy: { code: "asc" },
     });
   }
 }
+

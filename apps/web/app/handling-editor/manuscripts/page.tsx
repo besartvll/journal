@@ -9,6 +9,7 @@ export default function AssignedManuscriptsPage() {
       requiredPermission={PERMISSIONS.manuscriptsReadAssigned}
       statuses={[
         "EDITOR_ASSIGNED",
+        "REVISION_SUBMITTED",
         "REVIEWER_SELECTION",
         "REVIEWERS_INVITED",
         "UNDER_REVIEW",
@@ -17,3 +18,4 @@ export default function AssignedManuscriptsPage() {
     />
   );
 }
+

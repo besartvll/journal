@@ -4,7 +4,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum ReviewModel {
@@ -113,7 +112,14 @@ enum FileCategory {
   MARKED_REVISION
   CLEAN_REVISION
   DECISION_LETTER
+  PRODUCTION_WORKING_MANUSCRIPT
+  COPYEDITED_MANUSCRIPT
+  TYPESET_MANUSCRIPT
+  PROOFREAD_MANUSCRIPT
   PROOF
+  AUTHOR_ANNOTATED_PROOF
+  PROOF_CORRECTIONS
+  FINAL_APPROVED_PROOF
   COPYRIGHT_FORM
   PUBLISHED_ARTICLE
 }
@@ -133,6 +139,7 @@ enum ScreeningOutcome {
 }
 
 enum ReviewRoundStatus {
+  PREPARATION
   REVIEWER_SELECTION
   INVITING
   UNDER_REVIEW
@@ -148,9 +155,39 @@ enum ReviewerRecommendation {
   RESUBMIT_FOR_REVIEW
 }
 
+enum ReviewerApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  MORE_INFORMATION_REQUIRED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ReviewerExpertiseLevel {
+  HIGH
+  MODERATE
+  WORKING_KNOWLEDGE
+}
+
+enum ReviewerApplicationDocumentType {
+  CV
+  OTHER
+}
+
+enum AuthorProofStatus {
+  NOT_SENT
+  AWAITING_AUTHOR
+  CORRECTIONS_REQUESTED
+  APPROVED
+}
+
 enum ProductionStatus {
   NOT_STARTED
   COPYEDITING
+  TYPESETTING
+  PROOFREADING
   PROOFS
   CORRECTIONS_RECEIVED
   READY
@@ -161,6 +198,7 @@ model Journal {
   id                            String           @id @default(uuid()) @db.Uuid
   name                          String
   shortName                     String
+  doiCode                       String?          @unique
   issn                          String?
   eIssn                         String?
   publisher                     String?
@@ -188,6 +226,8 @@ model Journal {
   reminderRules                 ReminderRule[]
   volumes                       Volume[]
   auditLogs                     AuditLog[]
+  lastActiveUsers               User[]           @relation("UserLastActiveJournal")
+  activeUserSessions            UserSession[]    @relation("UserSessionActiveJournal")
 
   @@unique([shortName])
   @@map("journals")
@@ -207,8 +247,8 @@ model JournalSetting {
 }
 
 model User {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  email              String                 @unique
+  id                 String   @id @default(uuid()) @db.Uuid
+  email              String   @unique
   passwordHash       String
   firstName          String
   lastName           String
@@ -220,30 +260,53 @@ model User {
   country            String?
   phone              String?
   biography          String?
-  expertise          String[]               @default([])
-  keywords           String[]               @default([])
-  jelClassifications String[]               @default([])
+  expertise          String[] @default([])
+  keywords           String[] @default([])
+  jelClassifications String[] @default([])
   scopusAuthorId     String?
   wosResearcherId    String?
   googleScholarUrl   String?
-  emailVerifiedAt    DateTime?
-  active             Boolean                @default(true)
-  lastLoginAt        DateTime?
-  failedLoginCount   Int                    @default(0)
-  lockedUntil        DateTime?
-  createdAt          DateTime               @default(now())
-  updatedAt          DateTime               @updatedAt
-  deletedAt          DateTime?
-  roles              UserRole[]
-  sessions           UserSession[]
+
+  researchGateUrl         String?
+  institutionalProfileUrl String?
+  semanticScholarUrl      String?
+  openAlexAuthorId        String?
+  ssrnProfileUrl          String?
+  repecAuthorId           String?
+  emailVerifiedAt         DateTime?
+  termsAcceptedAt         DateTime?
+  termsVersion            String?
+  privacyAcceptedAt       DateTime?
+  privacyVersion          String?
+
+  orcidVerifiedAt     DateTime?
+  active              Boolean              @default(true)
+  lastLoginAt         DateTime?
+  lastActiveJournalId String?              @db.Uuid
+  lastActiveJournal   Journal?             @relation("UserLastActiveJournal", fields: [lastActiveJournalId], references: [id], onDelete: SetNull)
+  failedLoginCount    Int                  @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  deletedAt           DateTime?
+  roles               UserRole[]
+  sessions            UserSession[]
   passwordResetTokens PasswordResetToken[]
-  auditLogs          AuditLog[]
-  reviewer           Reviewer?
-  author             Author?
-  editorialBoardRows EditorialBoardMember[]
-  editorAssignments  EditorAssignment[]     @relation("EditorAssignmentEditor")
+
+  emailVerificationTokens      EmailVerificationToken[]
+  researchPublications         ResearchPublication[]
+  auditLogs                    AuditLog[]
+  reviewer                     Reviewer?
+  author                       Author?
+  editorialBoardRows           EditorialBoardMember[]
+  editorAssignments            EditorAssignment[]       @relation("EditorAssignmentEditor")
+  reviewerApplications         ReviewerApplication[]    @relation("ReviewerApplicationApplicant")
+  reviewerApplicationsReviewed ReviewerApplication[]    @relation("ReviewerApplicationReviewedBy")
+  reviewerJelVerifications     ReviewerJelCode[]        @relation("ReviewerJelVerifiedBy")
+  reviewerVerifications        Reviewer[]               @relation("ReviewerVerifiedBy")
 
   @@index([email])
+  @@index([lastActiveJournalId])
   @@map("users")
 }
 
@@ -252,14 +315,17 @@ model UserSession {
   userId           String    @db.Uuid
   refreshTokenHash String
   activeRoleKey    String?
+  activeJournalId  String?   @db.Uuid
   userAgent        String?
   ipAddress        String?
   revokedAt        DateTime?
   expiresAt        DateTime
   createdAt        DateTime  @default(now())
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeJournal    Journal?  @relation("UserSessionActiveJournal", fields: [activeJournalId], references: [id], onDelete: SetNull)
 
   @@index([userId, revokedAt])
+  @@index([activeJournalId])
   @@map("user_sessions")
 }
 
@@ -275,6 +341,54 @@ model PasswordResetToken {
 
   @@index([userId, purpose, usedAt, expiresAt])
   @@map("password_reset_tokens")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt, expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model ResearchPublication {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+
+  title       String
+  doi         String?
+  journalName String?
+  publisher   String?
+
+  publicationYear Int?
+  publicationDate DateTime?
+
+  volume String?
+  issue  String?
+  pages  String?
+
+  source         String  @default("CROSSREF")
+  sourceRecordId String?
+
+  verifiedByOrcid Boolean @default(false)
+
+  importedAt   DateTime  @default(now())
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, doi])
+  @@index([userId, publicationYear])
+  @@index([source, sourceRecordId])
+  @@map("research_publications")
 }
 
 model Role {
@@ -337,6 +451,8 @@ model Author {
   email             String             @unique
   orcid             String?
   institution       String?
+  academicTitle     String?
+  address           String?
   country           String?
   notes             String?
   createdAt         DateTime           @default(now())
@@ -374,15 +490,16 @@ model ArticleType {
 }
 
 model JelCode {
-  id          String              @id @default(uuid()) @db.Uuid
-  code        String              @unique
-  label       String
-  level       Int
-  parentCode  String?
-  parent      JelCode?            @relation("JelCodeHierarchy", fields: [parentCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
-  children    JelCode[]           @relation("JelCodeHierarchy")
-  manuscripts ManuscriptJelCode[]
-  reviewers   ReviewerJelCode[]
+  id                   String                       @id @default(uuid()) @db.Uuid
+  code                 String                       @unique
+  label                String
+  level                Int
+  parentCode           String?
+  parent               JelCode?                     @relation("JelCodeHierarchy", fields: [parentCode], references: [code], onDelete: SetNull, onUpdate: Cascade)
+  children             JelCode[]                    @relation("JelCodeHierarchy")
+  manuscripts          ManuscriptJelCode[]
+  reviewers            ReviewerJelCode[]
+  reviewerApplications ReviewerApplicationJelCode[]
 
   @@index([level, parentCode, code])
   @@map("jel_codes")
@@ -438,7 +555,7 @@ model Manuscript {
   authors                 ManuscriptAuthor[]
   versions                ManuscriptVersion[]       @relation("ManuscriptVersions")
   currentVersion          ManuscriptVersion?        @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
-  files               ManuscriptFile[]
+  files                   ManuscriptFile[]
   editorAssignments       EditorAssignment[]
   reviewerAssignments     ReviewerAssignment[]
   decisions               EditorialDecision[]       @relation("ManuscriptDecisions")
@@ -474,6 +591,8 @@ model ManuscriptAuthor {
   emailSnapshot         String?
   orcidSnapshot         String?
   institutionSnapshot   String?
+  academicTitleSnapshot String?
+  addressSnapshot       String?
   countrySnapshot       String?
   notes                 String?
   createdAt             DateTime   @default(now())
@@ -519,51 +638,61 @@ model ManuscriptVersion {
 }
 
 model ManuscriptFile {
-  id                       String               @id @default(uuid()) @db.Uuid
-  manuscriptId             String               @db.Uuid
-  versionId                String?              @db.Uuid
+  id                       String                  @id @default(uuid()) @db.Uuid
+  manuscriptId             String                  @db.Uuid
+  versionId                String?                 @db.Uuid
   originalFilename         String
   generatedStorageFilename String
   mimeType                 String
   sizeBytes                BigInt
   checksum                 String
-  uploadedById             String?              @db.Uuid
-  uploadedAt               DateTime             @default(now())
+  uploadedById             String?                 @db.Uuid
+  uploadedAt               DateTime                @default(now())
   category                 FileCategory
   visibility               FileVisibility
   storagePath              String
-  active                   Boolean              @default(true)
-  processingStatus         FileProcessingStatus @default(PENDING_UPLOAD)
+  active                   Boolean                 @default(true)
+  processingStatus         FileProcessingStatus    @default(PENDING_UPLOAD)
   reviewerApprovedAt       DateTime?
-  reviewerApprovedById     String?              @db.Uuid
+  reviewerApprovedById     String?                 @db.Uuid
   metadataSanitizedAt      DateTime?
   metadataSanitizationNote String?
   metadata                 Json?
   deletedAt                DateTime?
-  manuscript               Manuscript           @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
-  version                  ManuscriptVersion?   @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  manuscript               Manuscript              @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  version                  ManuscriptVersion?      @relation(fields: [versionId], references: [id], onDelete: Cascade)
   versionLinks             ManuscriptVersionFile[]
+
+  productionAcceptedSource       ProductionRecord[] @relation("ProductionAcceptedSourceFile")
+  productionWorking              ProductionRecord[] @relation("ProductionWorkingFile")
+  productionCopyedited           ProductionRecord[] @relation("ProductionCopyeditedFile")
+  productionTypeset              ProductionRecord[] @relation("ProductionTypesetFile")
+  productionProofread            ProductionRecord[] @relation("ProductionProofreadFile")
+  productionProof                ProductionRecord[] @relation("ProductionProofFile")
+  productionAuthorAnnotatedProof ProductionRecord[] @relation("ProductionAuthorAnnotatedProofFile")
+  productionProofCorrections     ProductionRecord[] @relation("ProductionProofCorrectionsFile")
+  productionFinalApprovedProof   ProductionRecord[] @relation("ProductionFinalApprovedProofFile")
 
   @@index([manuscriptId, versionId, category])
   @@map("manuscript_files")
 }
 
-
 model ManuscriptVersionFile {
-  id                  String            @id @default(uuid()) @db.Uuid
-  manuscriptVersionId String            @db.Uuid
-  manuscriptFileId    String            @db.Uuid
-  inherited           Boolean           @default(false)
-  createdAt           DateTime          @default(now())
+  id                  String   @id @default(uuid()) @db.Uuid
+  manuscriptVersionId String   @db.Uuid
+  manuscriptFileId    String   @db.Uuid
+  inherited           Boolean  @default(false)
+  createdAt           DateTime @default(now())
 
-  manuscriptVersion   ManuscriptVersion @relation(fields: [manuscriptVersionId], references: [id], onDelete: Cascade)
-  manuscriptFile      ManuscriptFile    @relation(fields: [manuscriptFileId], references: [id], onDelete: Cascade)
+  manuscriptVersion ManuscriptVersion @relation(fields: [manuscriptVersionId], references: [id], onDelete: Cascade)
+  manuscriptFile    ManuscriptFile    @relation(fields: [manuscriptFileId], references: [id], onDelete: Cascade)
 
   @@unique([manuscriptVersionId, manuscriptFileId])
   @@index([manuscriptVersionId])
   @@index([manuscriptFileId])
   @@map("manuscript_version_files")
 }
+
 model EditorialScreening {
   id                  String            @id @default(uuid()) @db.Uuid
   manuscriptId        String            @db.Uuid
@@ -591,25 +720,30 @@ model EditorialScreening {
 }
 
 model ReviewRound {
-  id                  String               @id @default(uuid()) @db.Uuid
-  manuscriptId        String               @db.Uuid
-  versionId           String               @db.Uuid
-  roundNumber         Int
-  status              ReviewRoundStatus    @default(REVIEWER_SELECTION)
-  requiredReviewCount             Int                  @default(2)
-  createdById                    String               @db.Uuid
-  handlingEditorRecommendation   String?
-  handlingEditorRationale        String?
-  handlingEditorRecommendedById  String?              @db.Uuid
-  handlingEditorRecommendedAt    DateTime?
-  startedAt                      DateTime?
-  completedAt                    DateTime?
-  createdAt                      DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  manuscript          Manuscript           @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
-  version             ManuscriptVersion    @relation(fields: [versionId], references: [id], onDelete: Restrict)
-  assignments         ReviewerAssignment[]
-  reports             ReviewReport[]
+  id                            String               @id @default(uuid()) @db.Uuid
+  manuscriptId                  String               @db.Uuid
+  versionId                     String               @db.Uuid
+  roundNumber                   Int
+  status                        ReviewRoundStatus    @default(REVIEWER_SELECTION)
+  requiredReviewCount           Int                  @default(2)
+  createdById                   String               @db.Uuid
+  sourceReviewRoundId           String?              @db.Uuid
+  proposedHandlingEditorId      String?              @db.Uuid
+  confirmedHandlingEditorId     String?              @db.Uuid
+  handlingEditorConfirmedById   String?              @db.Uuid
+  handlingEditorConfirmedAt     DateTime?
+  handlingEditorRecommendation  String?
+  handlingEditorRationale       String?
+  handlingEditorRecommendedById String?              @db.Uuid
+  handlingEditorRecommendedAt   DateTime?
+  startedAt                     DateTime?
+  completedAt                   DateTime?
+  createdAt                     DateTime             @default(now())
+  updatedAt                     DateTime             @updatedAt
+  manuscript                    Manuscript           @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  version                       ManuscriptVersion    @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  assignments                   ReviewerAssignment[]
+  reports                       ReviewReport[]
 
   @@unique([manuscriptId, roundNumber])
   @@index([versionId, status])
@@ -640,113 +774,308 @@ model EditorialBoardMember {
 }
 
 model EditorAssignment {
-  id             String     @id @default(uuid()) @db.Uuid
-  manuscriptId   String     @db.Uuid
-  editorId       String     @db.Uuid
-  assignmentRole String
-  assignedById   String?    @db.Uuid
-  assignedAt     DateTime   @default(now())
-  endedAt        DateTime?
-  active         Boolean    @default(true)
-  notes          String?
-  manuscript     Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
-  editor         User       @relation("EditorAssignmentEditor", fields: [editorId], references: [id])
+  id                                  String     @id @default(uuid()) @db.Uuid
+  manuscriptId                        String     @db.Uuid
+  editorId                            String     @db.Uuid
+  assignmentRole                      String
+  assignedById                        String?    @db.Uuid
+  assignedAt                          DateTime   @default(now())
+  endedAt                             DateTime?
+  active                              Boolean    @default(true)
+  initialReviewStartedAt              DateTime?
+  initialEditorialRecommendation      String?
+  initialEditorialRationale           String?
+  initialEditorialRecommendedAt       DateTime?
+  initialEditorialResolvedAt          DateTime?
+  initialEditorialResolvedById        String?    @db.Uuid
+  initialEditorialResolution          String?
+  initialEditorialResolutionRationale String?
+  notes                               String?
+  manuscript                          Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  editor                              User       @relation("EditorAssignmentEditor", fields: [editorId], references: [id])
 
   @@index([manuscriptId, active])
   @@index([editorId, active])
   @@map("editor_assignments")
 }
 
-model Reviewer {
-  id                       String               @id @default(uuid()) @db.Uuid
-  userId                   String?              @unique @db.Uuid
-  name                     String
-  email                    String               @unique
-  institution              String?
-  country                  String?
-  orcid                    String?
-  scopusAuthorId           String?
-  wosResearcherId          String?
-  googleScholarUrl         String?
-  expertise                String[]             @default([])
-  keywords                 String[]             @default([])
-  maximumActiveReviews     Int                  @default(3)
-  currentActiveReviews     Int                  @default(0)
-  averageCompletionDays    Decimal?             @db.Decimal(5, 2)
-  lastReviewCompletedAt    DateTime?
-  invitationAcceptanceRate Decimal?             @db.Decimal(5, 2)
-  onTimeReviewRate         Decimal?             @db.Decimal(5, 2)
-  totalReviewsCompleted    Int                  @default(0)
-  reviewerRating           Decimal?             @db.Decimal(3, 2)
-  conflictNotes            String?
-  blacklisted              Boolean              @default(false)
-  blacklistReason          String?
-  active                   Boolean              @default(true)
-  createdAt                DateTime             @default(now())
-  updatedAt                DateTime             @updatedAt
+model ReviewerApplication {
+  id                      String  @id @default(uuid()) @db.Uuid
+  userId                  String? @db.Uuid
+  firstName               String
+  lastName                String
+  fullName                String
+  email                   String
+  country                 String?
+  institution             String?
+  department              String?
+  academicTitle           String?
+  highestAcademicDegree   String?
+  institutionalProfileUrl String?
+  institutionalEmail      String?
+  orcid                   String?
+  scopusAuthorId          String?
+  wosResearcherId         String?
+  googleScholarUrl        String?
+
+  researchInterests        String[]                  @default([])
+  keywords                 String[]                  @default([])
+  yearsResearchExperience  Int?
+  peerReviewedPublications Int?
+  previousReviewExperience Boolean                   @default(false)
+  journalsReviewed         String[]                  @default([])
+  biography                String?
+  status                   ReviewerApplicationStatus @default(DRAFT)
+
+  conflictOfInterestAccepted   Boolean @default(false)
+  confidentialityAccepted      Boolean @default(false)
+  responsibleAiAccepted        Boolean @default(false)
+  informationAccuracyConfirmed Boolean @default(false)
+
+  identityVerified         Boolean @default(false)
+  affiliationVerified      Boolean @default(false)
+  scholarlyProfileVerified Boolean @default(false)
+  publicationsVerified     Boolean @default(false)
+  expertiseVerified        Boolean @default(false)
+  verificationNote         String?
+
+  submittedAt  DateTime?
+  reviewedById String?   @db.Uuid
+  reviewedAt   DateTime?
+  decisionNote String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  user                       User?                            @relation("ReviewerApplicationApplicant", fields: [userId], references: [id], onDelete: SetNull)
+  reviewedBy                 User?                            @relation("ReviewerApplicationReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  jelCodes                   ReviewerApplicationJelCode[]
+  documents                  ReviewerApplicationDocument[]
+  representativePublications ReviewerApplicationPublication[]
+  reviewer                   Reviewer?
+
+  @@index([email])
+  @@index([status, submittedAt])
+  @@map("reviewer_applications")
+}
+
+model ReviewerApplicationJelCode {
+  applicationId  String                 @db.Uuid
+  jelCodeId      String                 @db.Uuid
+  expertiseLevel ReviewerExpertiseLevel
+  createdAt      DateTime               @default(now())
+
+  application ReviewerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  jelCode     JelCode             @relation(fields: [jelCodeId], references: [id], onDelete: Cascade)
+
+  @@id([applicationId, jelCodeId])
+  @@index([jelCodeId, expertiseLevel])
+  @@map("reviewer_application_jel_codes")
+}
+
+model ReviewerApplicationPublication {
+  id            String   @id @default(uuid()) @db.Uuid
+  applicationId String   @db.Uuid
+  title         String
+  journal       String
+  year          Int
+  doi           String?
+  url           String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application ReviewerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, year])
+  @@index([doi])
+  @@map("reviewer_application_publications")
+}
+
+model ReviewerApplicationDocument {
+  id                       String                          @id @default(uuid()) @db.Uuid
+  applicationId            String                          @db.Uuid
+  documentType             ReviewerApplicationDocumentType @default(CV)
+  originalFilename         String
+  generatedStorageFilename String
+  mimeType                 String
+  sizeBytes                BigInt
+  checksum                 String
+  storagePath              String
+  uploadedAt               DateTime                        @default(now())
+  active                   Boolean                         @default(true)
   deletedAt                DateTime?
-  user                     User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
-  jelCodes                 ReviewerJelCode[]
-  assignments              ReviewerAssignment[]
+
+  application ReviewerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, documentType, active])
+  @@map("reviewer_application_documents")
+}
+
+model Reviewer {
+  id            String  @id @default(uuid()) @db.Uuid
+  userId        String? @unique @db.Uuid
+  applicationId String? @unique @db.Uuid
+
+  name  String
+  email String @unique
+
+  institution             String?
+  department              String?
+  academicTitle           String?
+  highestAcademicDegree   String?
+  institutionalProfileUrl String?
+  country                 String?
+
+  orcid            String?
+  scopusAuthorId   String?
+  wosResearcherId  String?
+  googleScholarUrl String?
+
+  expertise         String[] @default([])
+  researchInterests String[] @default([])
+  keywords          String[] @default([])
+
+  yearsResearchExperience  Int?
+  peerReviewedPublications Int?
+  previousReviewExperience Boolean  @default(false)
+  journalsReviewed         String[] @default([])
+  biography                String?
+
+  maximumActiveReviews     Int       @default(3)
+  currentActiveReviews     Int       @default(0)
+  averageCompletionDays    Decimal?  @db.Decimal(5, 2)
+  lastReviewCompletedAt    DateTime?
+  invitationAcceptanceRate Decimal?  @db.Decimal(5, 2)
+  onTimeReviewRate         Decimal?  @db.Decimal(5, 2)
+  totalReviewsCompleted    Int       @default(0)
+  reviewerRating           Decimal?  @db.Decimal(3, 2)
+
+  conflictNotes   String?
+  blacklisted     Boolean   @default(false)
+  blacklistReason String?
+  active          Boolean   @default(true)
+  verified        Boolean   @default(false)
+  verifiedById    String?   @db.Uuid
+  verifiedAt      DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user        User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  application ReviewerApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  verifiedBy  User?                @relation("ReviewerVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  jelCodes    ReviewerJelCode[]
+  assignments ReviewerAssignment[]
 
   @@index([name])
   @@index([active, blacklisted])
+  @@index([institution])
+  @@index([country])
   @@map("reviewers")
 }
 
 model ReviewerJelCode {
-  reviewerId String   @db.Uuid
-  jelCodeId  String   @db.Uuid
+  reviewerId     String                 @db.Uuid
+  jelCodeId      String                 @db.Uuid
+  expertiseLevel ReviewerExpertiseLevel @default(HIGH)
+
+  verified     Boolean   @default(false)
+  verifiedById String?   @db.Uuid
+  verifiedAt   DateTime?
+
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   reviewer   Reviewer @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
   jelCode    JelCode  @relation(fields: [jelCodeId], references: [id], onDelete: Cascade)
+  verifiedBy User?    @relation("ReviewerJelVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
 
   @@id([reviewerId, jelCodeId])
+  @@index([jelCodeId, expertiseLevel, active])
+  @@index([verified, active])
   @@map("reviewer_jel_codes")
 }
 
 model ReviewerAssignment {
-  id                               String              @id @default(uuid()) @db.Uuid
-  assignmentId                     String              @unique
-  manuscriptId                     String              @db.Uuid
-  versionId                        String              @db.Uuid
-  reviewRoundId                    String?             @db.Uuid
-  reviewerId                       String              @db.Uuid
+  id                               String                           @id @default(uuid()) @db.Uuid
+  assignmentId                     String                           @unique
+  manuscriptId                     String                           @db.Uuid
+  versionId                        String                           @db.Uuid
+  reviewRoundId                    String?                          @db.Uuid
+  reviewerId                       String                           @db.Uuid
   reviewerName                     String
-  handlingEditorId                 String?             @db.Uuid
+  handlingEditorId                 String?                          @db.Uuid
   invitationSentAt                 DateTime?
   invitationResponseDueAt          DateTime?
-  invitationResponse               InvitationResponse  @default(NO_RESPONSE)
+  invitationResponse               InvitationResponse               @default(NO_RESPONSE)
   invitationResponseAt             DateTime?
   reviewDueAt                      DateTime?
   reviewSubmittedAt                DateTime?
   recommendation                   String?
-  status                           AssignmentStatus    @default(DRAFT)
-  reminderCount                    Int                 @default(0)
+  status                           AssignmentStatus                 @default(DRAFT)
+  reminderCount                    Int                              @default(0)
   lastReminderAt                   DateTime?
-  reviewAcknowledgmentSent         Boolean             @default(false)
+  reviewAcknowledgmentSent         Boolean                          @default(false)
   certificateId                    String?
   notes                            String?
   declineReason                    String?
-  replacementForId                 String?             @db.Uuid
+  withdrawalReason                 String?
+  withdrawalComment                String?
+  withdrawnAt                      DateTime?
+  withdrawnById                    String?                          @db.Uuid
+  replacementForId                 String?                          @db.Uuid
+  sourceReviewerAssignmentId       String?                          @db.Uuid
   invitationTokenHash              String?
   conflictOfInterestDeclaration    String?
-  confidentialityAgreementAccepted Boolean             @default(false)
-  active                           Boolean             @default(true)
-  createdAt                        DateTime            @default(now())
-  updatedAt                        DateTime            @updatedAt
+  confidentialityAgreementAccepted Boolean                          @default(false)
+  active                           Boolean                          @default(true)
+  createdAt                        DateTime                         @default(now())
+  updatedAt                        DateTime                         @updatedAt
   cancelledAt                      DateTime?
-  manuscript                       Manuscript          @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
-  version                          ManuscriptVersion   @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  reviewRound                      ReviewRound?        @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
-  reviewer                         Reviewer            @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  manuscript                       Manuscript                       @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  version                          ManuscriptVersion                @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  reviewRound                      ReviewRound?                     @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
+  reviewer                         Reviewer                         @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
   reviewReports                    ReviewReport[]
   communications                   CommunicationLog[]
   reminderExecutions               ReminderExecution[]
+  deadlineExtensionRequests        ReviewDeadlineExtensionRequest[]
 
   @@index([versionId, status])
   @@index([reviewRoundId, status])
   @@index([reviewerId, active])
   @@map("reviewer_assignments")
+}
+
+enum ReviewDeadlineExtensionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model ReviewDeadlineExtensionRequest {
+  id                   String                        @id @default(uuid()) @db.Uuid
+  reviewerAssignmentId String                        @db.Uuid
+  requestedById        String                        @db.Uuid
+  currentDueAt         DateTime
+  requestedDueAt       DateTime
+  reason               String
+  status               ReviewDeadlineExtensionStatus @default(PENDING)
+  decidedById          String?                       @db.Uuid
+  decidedAt            DateTime?
+  decisionNote         String?
+  createdAt            DateTime                      @default(now())
+  updatedAt            DateTime                      @updatedAt
+
+  reviewerAssignment ReviewerAssignment @relation(fields: [reviewerAssignmentId], references: [id], onDelete: Cascade)
+
+  @@index([reviewerAssignmentId, status])
+  @@index([requestedById])
+  @@map("review_deadline_extension_requests")
 }
 
 model ReviewForm {
@@ -890,6 +1219,11 @@ model CommunicationLog {
   ccEmails                    String[]               @default([])
   recipientType               String
   communicationType           String
+  emailCategory               String?
+  senderIdentity              String?
+  fromName                    String?
+  fromEmail                   String?
+  replyToEmail                String?
   communicationDate           DateTime               @default(now())
   subject                     String
   direction                   CommunicationDirection
@@ -940,6 +1274,11 @@ model EmailQueue {
   idempotencyKey String         @unique
   toEmail        String
   ccEmails       String[]       @default([])
+  emailCategory  String?
+  senderIdentity String?
+  fromName       String?
+  fromEmail      String?
+  replyToEmail   String?
   subject        String
   htmlBody       String
   plainTextBody  String
@@ -1031,20 +1370,63 @@ model ManuscriptStatusHistory {
 }
 
 model ProductionRecord {
-  id            String           @id @default(uuid()) @db.Uuid
-  manuscriptId  String           @unique @db.Uuid
-  status        ProductionStatus @default(NOT_STARTED)
-  copyeditorId  String?          @db.Uuid
-  proofsSentAt  DateTime?
-  correctionsAt DateTime?
-  doi           String?
-  volumeId      String?          @db.Uuid
-  issueId       String?          @db.Uuid
-  pageRange     String?
-  notes         String?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  manuscript    Manuscript       @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  id           String           @id @default(uuid()) @db.Uuid
+  manuscriptId String           @unique @db.Uuid
+  status       ProductionStatus @default(NOT_STARTED)
+  copyeditorId String?          @db.Uuid
+
+  productionPackageSnapshot Json?
+
+  acceptedSourceFileId       String? @unique @db.Uuid
+  workingFileId              String? @unique @db.Uuid
+  copyeditedFileId           String? @unique @db.Uuid
+  typesetFileId              String? @unique @db.Uuid
+  proofreadFileId            String? @unique @db.Uuid
+  proofFileId                String? @unique @db.Uuid
+  authorAnnotatedProofFileId String? @unique @db.Uuid
+  proofCorrectionsFileId     String? @unique @db.Uuid
+  finalApprovedProofFileId   String? @unique @db.Uuid
+
+  copyeditingStartedAt   DateTime?
+  copyeditingCompletedAt DateTime?
+
+  typesettingStartedAt   DateTime?
+  typesettingCompletedAt DateTime?
+
+  proofreadingStartedAt   DateTime?
+  proofreadingCompletedAt DateTime?
+
+  proofsSentAt           DateTime?
+  authorProofStatus      AuthorProofStatus @default(NOT_SENT)
+  authorProofRespondedAt DateTime?
+  authorProofApprovedAt  DateTime?
+  authorCorrectionNotes  String?
+  correctionsAt          DateTime?
+
+  readyForPublicationAt DateTime?
+  publishedAt           DateTime?
+
+  doi       String? @unique
+  volumeId  String? @db.Uuid
+  issueId   String? @db.Uuid
+  pageRange String?
+  publicUrl String?
+  notes     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  manuscript Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+
+  acceptedSourceFile       ManuscriptFile? @relation("ProductionAcceptedSourceFile", fields: [acceptedSourceFileId], references: [id], onDelete: SetNull)
+  workingFile              ManuscriptFile? @relation("ProductionWorkingFile", fields: [workingFileId], references: [id], onDelete: SetNull)
+  copyeditedFile           ManuscriptFile? @relation("ProductionCopyeditedFile", fields: [copyeditedFileId], references: [id], onDelete: SetNull)
+  typesetFile              ManuscriptFile? @relation("ProductionTypesetFile", fields: [typesetFileId], references: [id], onDelete: SetNull)
+  proofreadFile            ManuscriptFile? @relation("ProductionProofreadFile", fields: [proofreadFileId], references: [id], onDelete: SetNull)
+  proofFile                ManuscriptFile? @relation("ProductionProofFile", fields: [proofFileId], references: [id], onDelete: SetNull)
+  authorAnnotatedProofFile ManuscriptFile? @relation("ProductionAuthorAnnotatedProofFile", fields: [authorAnnotatedProofFileId], references: [id], onDelete: SetNull)
+  proofCorrectionsFile     ManuscriptFile? @relation("ProductionProofCorrectionsFile", fields: [proofCorrectionsFileId], references: [id], onDelete: SetNull)
+  finalApprovedProofFile   ManuscriptFile? @relation("ProductionFinalApprovedProofFile", fields: [finalApprovedProofFileId], references: [id], onDelete: SetNull)
 
   @@map("production_records")
 }
@@ -1080,7 +1462,7 @@ model PublishedArticle {
   id              String     @id @default(uuid()) @db.Uuid
   manuscriptId    String     @unique @db.Uuid
   issueId         String?    @db.Uuid
-  doi             String?
+  doi             String?    @unique
   title           String
   pageRange       String?
   publicationDate DateTime?
@@ -1090,7 +1472,6 @@ model PublishedArticle {
   manuscript      Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Restrict)
   issue           Issue?     @relation(fields: [issueId], references: [id], onDelete: SetNull)
 
-  @@index([doi])
   @@map("published_articles")
 }
 

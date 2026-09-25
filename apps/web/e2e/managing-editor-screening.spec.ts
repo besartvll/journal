@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 
 const manuscriptId = "5402038a-f431-445e-82fa-9cf87f73e1b7";
 const journalId = "998c9497-4dd0-4349-a581-4f330fe26f9f";
@@ -434,7 +434,7 @@ function authorSession() {
     "AUTHOR",
     "Author",
     ["manuscripts.view_own", "manuscripts.create", "manuscripts.submit"],
-    "/author/dashboard",
+    "/dashboard",
   );
 }
 
@@ -477,3 +477,4 @@ function sessionFixture(
     user,
   };
 }
+

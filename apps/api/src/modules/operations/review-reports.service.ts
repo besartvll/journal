@@ -94,11 +94,13 @@ export class ReviewReportsService {
           include: {
             reviewer: true,
             reviewRound: true,
+            version: { select: { versionId: true } },
             reviewReports: { orderBy: { updatedAt: "desc" }, take: 1 },
             manuscript: {
               select: {
                 id: true,
                 manuscriptId: true,
+                title: true,
                 status: true,
                 handlingEditorId: true,
               },
@@ -268,8 +270,26 @@ export class ReviewReportsService {
                 manuscriptId: assignment.manuscriptId,
                 versionId: assignment.versionId,
                 reviewRoundId: assignment.reviewRound.id,
-                title: `Review received - ${assignment.manuscript.manuscriptId}`,
-                body: "A final Reviewer report is ready for editorial review.",
+                title: `Review Received - ${assignment.manuscript.manuscriptId}`,
+                body: [
+                  "Dear Handling Editor,",
+                  "",
+                  `A peer-review report has been submitted for the manuscript "${assignment.manuscript.title}".`,
+                  "",
+                  `Manuscript ID: ${assignment.manuscript.manuscriptId}`,
+                  `Version: ${assignment.version.versionId}`,
+                  `Review Round: ${assignment.reviewRound.roundNumber}`,
+                  "",
+                  "The reviewer's report is now available in your Handling Editor workspace for editorial assessment.",
+                  "",
+                  "Please review the submitted report and, once the review requirements for this round have been satisfied, submit your editorial recommendation to the Managing Editor.",
+                  "",
+                  "Thank you for overseeing the peer-review process for this manuscript.",
+                  "",
+                  "Kind regards,",
+                  "Editorial Office",
+                  "Journal of Economy and its Applications",
+                ].join("\n"),
                 recipients: [
                   {
                     userId: editor.id,

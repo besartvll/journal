@@ -16,3 +16,12 @@ export class StartReviewRoundDto {
   @Max(10)
   requiredReviewCount = 2;
 }
+
+export class ConfirmRoundHandlingEditorDto {
+  @IsUUID()
+  handlingEditorId!: string;
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Field } from "@jms/ui";
 import { formatOrcidInput, validateOrcid } from "@jms/shared";
@@ -47,17 +47,22 @@ type SavedManuscript = {
     authorOrder: number;
     isCorresponding: boolean;
     affiliation: string | null;
+    contributionStatement: string | null;
     firstNameSnapshot: string | null;
     lastNameSnapshot: string | null;
     emailSnapshot: string | null;
     orcidSnapshot: string | null;
     institutionSnapshot: string | null;
+    academicTitleSnapshot: string | null;
+    addressSnapshot: string | null;
     countrySnapshot: string | null;
     author: {
       firstName: string;
       lastName: string;
       email: string;
       institution: string | null;
+      academicTitle: string | null;
+      address: string | null;
       country: string | null;
       orcid: string | null;
     };
@@ -99,28 +104,57 @@ const schema = z.object({
       (codes) => new Set(codes).size === codes.length,
       "Duplicate JEL codes are not allowed.",
     ),
-  correspondingFirstName: z
-    .string()
-    .min(1, "Enter the corresponding author first name."),
-  correspondingLastName: z
-    .string()
-    .min(1, "Enter the corresponding author last name."),
-  correspondingEmail: z
-    .string()
-    .email("Enter a valid corresponding author email."),
-  correspondingInstitution: z.string().min(1, "Enter an affiliation."),
-  correspondingCountry: z.string().min(1, "Enter a country."),
-  correspondingOrcid: z
-    .string()
-    .optional()
-    .superRefine((value, context) => {
-      if (!value?.trim()) return;
-      const result = validateOrcid(value);
-      if (!result.valid) {
-        context.addIssue({ code: "custom", message: result.message });
+  authors: z
+    .array(
+      z.object({
+        firstName: z.string().min(1, "Enter the author first name."),
+        lastName: z.string().min(1, "Enter the author last name."),
+        email: z.string().email("Enter a valid author email."),
+        institution: z.string().min(1, "Enter the author affiliation."),
+        academicTitle: z.string().optional(),
+        address: z.string().optional(),
+        contributionStatement: z.string().optional(),
+        country: z.string().min(1, "Enter the author country."),
+        orcid: z
+          .string()
+          .min(1, "Enter the author ORCID.")
+          .superRefine((value, context) => {
+            const result = validateOrcid(value);
+
+            if (!result.valid) {
+              context.addIssue({
+                code: "custom",
+                message: result.message,
+              });
+            }
+          }),
+        isCorresponding: z.boolean(),
+      }),
+    )
+    .min(1, "Add at least one author.")
+    .superRefine((authors, context) => {
+      const correspondingAuthors = authors.filter(
+        (author) => author.isCorresponding,
+      );
+
+      if (correspondingAuthors.length !== 1) {
+        context.addIssue({
+          code: "custom",
+          message: "Select exactly one corresponding author.",
+        });
+      }
+
+      const normalizedEmails = authors
+        .map((author) => author.email.trim().toLowerCase())
+        .filter(Boolean);
+
+      if (new Set(normalizedEmails).size !== normalizedEmails.length) {
+        context.addIssue({
+          code: "custom",
+          message: "The same author email cannot appear more than once.",
+        });
       }
     }),
-  coauthors: z.string().optional(),
   coverLetter: z.string().optional(),
   ethicalDeclarations: z.string().optional(),
   fundingInformation: z.string().optional(),
@@ -211,6 +245,7 @@ export function SubmissionWizard() {
 
   const {
     register,
+    control,
     handleSubmit,
     watch,
     getValues,
@@ -227,13 +262,20 @@ export function SubmissionWizard() {
       abstract: "",
       keywords: "",
       jelCodes: [],
-      correspondingFirstName: user?.firstName ?? "",
-      correspondingLastName: user?.lastName ?? "",
-      correspondingEmail: user?.email ?? "",
-      correspondingInstitution: "",
-      correspondingCountry: "Kosovo",
-      correspondingOrcid: "",
-      coauthors: "",
+      authors: [
+        {
+          firstName: user?.firstName ?? "",
+          lastName: user?.lastName ?? "",
+          email: user?.email ?? "",
+          institution: "",
+          academicTitle: "",
+          address: "",
+          contributionStatement: "",
+          country: "Kosovo",
+          orcid: "",
+          isCorresponding: true,
+        },
+      ],
       coverLetter: "",
       ethicalDeclarations: "",
       fundingInformation: "",
@@ -248,7 +290,17 @@ export function SubmissionWizard() {
     (journal) => journal.id === watch("journalId"),
   );
   const articleTypes = selectedJournal?.articleTypes ?? [];
-  const correspondingOrcidField = register("correspondingOrcid");
+  const {
+    fields: authorFields,
+    append: appendAuthor,
+    remove: removeAuthor,
+    move: moveAuthor,
+  } = useFieldArray({
+    control,
+    name: "authors",
+  });
+
+  const selectedAuthors = watch("authors");
 
   useEffect(() => {
     if (!accessToken) return;
@@ -353,11 +405,18 @@ export function SubmissionWizard() {
       ["Keywords", splitList(currentValues.keywords).join(", ") || "Missing"],
       ["JEL codes", currentValues.jelCodes.join(", ") || "Missing"],
       [
-        "Authors",
-        buildAuthors(currentValues)
-          .map((author) => author.email)
-          .join(", "),
-      ],
+          "Authors",
+          buildAuthors(currentValues)
+            .map((author, index) => {
+              const fullName =
+                `${author.firstName} ${author.lastName}`.trim();
+
+              return author.isCorresponding
+                ? `${index + 1}. ${fullName} (${author.email})`
+                : `${index + 1}. ${fullName}`;
+            })
+            .join(", "),
+        ],
       [
         "Files",
         files.length || currentExistingFiles.length
@@ -530,15 +589,26 @@ export function SubmissionWizard() {
 
   function addFiles(category: UploadCategory, selected: File[]) {
     setServerValidationErrors([]);
-    setFiles((current) => [
-      ...current,
-      ...selected.map((file) => ({
-        key: `${category}:${file.name}:${file.size}:${file.lastModified}`,
-        file,
-        category,
-        uploaded: false,
-      })),
-    ]);
+
+    const newEntries = selected.map((file) => ({
+      key: `${category}:${file.name}:${file.size}:${file.lastModified}`,
+      file,
+      category,
+      uploaded: false,
+    }));
+
+    const isSingletonCategory =
+      category === "ANONYMOUS_MANUSCRIPT" ||
+      category === "TITLE_PAGE";
+
+    setFiles((current) =>
+      isSingletonCategory
+        ? [
+            ...current.filter((entry) => entry.category !== category),
+            ...newEntries.slice(-1),
+          ]
+        : [...current, ...newEntries],
+    );
   }
 
   async function submit(values: FormData) {
@@ -767,204 +837,220 @@ export function SubmissionWizard() {
       ) : null}
 
       {step === 2 ? (
-        <section className="grid gap-4 bg-white p-5 shadow-sm md:grid-cols-2">
-          <div className="grid gap-1">
-            <Field label="Corresponding author first name">
-              <input
-                {...register("correspondingFirstName")}
-                data-validation-field="correspondingFirstName"
-                aria-invalid={Boolean(
-                  validationMessage(
-                    "correspondingFirstName",
-                    errors.correspondingFirstName?.message,
-                  ),
-                )}
-                className={invalidFieldClass(
-                  validationMessage(
-                    "correspondingFirstName",
-                    errors.correspondingFirstName?.message,
-                  ),
-                )}
-              />
-            </Field>
-            <InlineError
-              message={validationMessage(
-                "correspondingFirstName",
-                errors.correspondingFirstName?.message,
-              )}
-            />
+        <section
+          className="grid gap-5 bg-white p-5 shadow-sm"
+          data-validation-field="authors"
+        >
+          <div>
+            <h3 className="text-lg font-semibold text-stone-900">
+              Authors
+            </h3>
+
+            <p className="mt-1 text-sm text-stone-600">
+              Add all authors in the exact order in which they should appear
+              in the article. Select exactly one author as the corresponding
+              author.
+            </p>
           </div>
-          <div className="grid gap-1">
-            <Field label="Corresponding author last name">
-              <input
-                {...register("correspondingLastName")}
-                data-validation-field="correspondingLastName"
-                aria-invalid={Boolean(
-                  validationMessage(
-                    "correspondingLastName",
-                    errors.correspondingLastName?.message,
-                  ),
-                )}
-                className={invalidFieldClass(
-                  validationMessage(
-                    "correspondingLastName",
-                    errors.correspondingLastName?.message,
-                  ),
-                )}
-              />
-            </Field>
-            <InlineError
-              message={validationMessage(
-                "correspondingLastName",
-                errors.correspondingLastName?.message,
-              )}
-            />
-          </div>
-          <div className="grid gap-1">
-            <Field label="Corresponding author email">
-              <input
-                type="email"
-                {...register("correspondingEmail")}
-                data-validation-field="correspondingEmail"
-                aria-invalid={Boolean(
-                  validationMessage(
-                    "correspondingEmail",
-                    errors.correspondingEmail?.message,
-                  ),
-                )}
-                className={invalidFieldClass(
-                  validationMessage(
-                    "correspondingEmail",
-                    errors.correspondingEmail?.message,
-                  ),
-                )}
-              />
-            </Field>
-            <InlineError
-              message={validationMessage(
-                "correspondingEmail",
-                errors.correspondingEmail?.message,
-              )}
-            />
-          </div>
-          <div className="grid gap-1">
-            <Field label="Affiliation">
-              <input
-                {...register("correspondingInstitution")}
-                data-validation-field="correspondingInstitution"
-                aria-invalid={Boolean(
-                  validationMessage(
-                    "correspondingInstitution",
-                    errors.correspondingInstitution?.message,
-                  ),
-                )}
-                className={invalidFieldClass(
-                  validationMessage(
-                    "correspondingInstitution",
-                    errors.correspondingInstitution?.message,
-                  ),
-                )}
-              />
-            </Field>
-            <InlineError
-              message={validationMessage(
-                "correspondingInstitution",
-                errors.correspondingInstitution?.message,
-              )}
-            />
-          </div>
-          <div className="grid gap-1">
-            <Field label="Country">
-              <input
-                {...register("correspondingCountry")}
-                data-validation-field="correspondingCountry"
-                aria-invalid={Boolean(
-                  validationMessage(
-                    "correspondingCountry",
-                    errors.correspondingCountry?.message,
-                  ),
-                )}
-                className={invalidFieldClass(
-                  validationMessage(
-                    "correspondingCountry",
-                    errors.correspondingCountry?.message,
-                  ),
-                )}
-              />
-            </Field>
-            <InlineError
-              message={validationMessage(
-                "correspondingCountry",
-                errors.correspondingCountry?.message,
-              )}
-            />
-          </div>
-          <div className="grid gap-1">
-            <Field label="ORCID">
-              <input
-                {...correspondingOrcidField}
-                data-validation-field="correspondingOrcid"
-                placeholder="0000-0000-0000-0000"
-                inputMode="text"
-                autoComplete="off"
-                aria-invalid={Boolean(
-                  validationMessage(
-                    "correspondingOrcid",
-                    errors.correspondingOrcid?.message,
-                  ),
-                )}
-                className={invalidFieldClass(
-                  validationMessage(
-                    "correspondingOrcid",
-                    errors.correspondingOrcid?.message,
-                  ),
-                )}
-                aria-describedby={
-                  validationMessage(
-                    "correspondingOrcid",
-                    errors.correspondingOrcid?.message,
-                  )
-                    ? "corresponding-orcid-error"
-                    : undefined
-                }
-                onChange={(event) =>
-                  setValue(
-                    "correspondingOrcid",
-                    formatOrcidInput(event.target.value),
-                    { shouldDirty: true, shouldValidate: true },
-                  )
-                }
-              />
-            </Field>
-            {validationMessage(
-              "correspondingOrcid",
-              errors.correspondingOrcid?.message,
-            ) ? (
-              <p
-                id="corresponding-orcid-error"
-                role="alert"
-                className="text-sm text-red-700"
+
+          {authorFields.map((field, index) => {
+            const isCorresponding =
+              selectedAuthors?.[index]?.isCorresponding ?? false;
+
+            return (
+              <div
+                key={field.id}
+                className="grid gap-4 rounded-xl border border-stone-200 p-4 md:grid-cols-2"
               >
-                {validationMessage(
-                  "correspondingOrcid",
-                  errors.correspondingOrcid?.message,
-                )}
-              </p>
-            ) : null}
+                <div className="flex flex-col gap-3 md:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <strong className="text-stone-900">
+                      Author {index + 1}
+                    </strong>
+
+                    <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-stone-700">
+                      <input
+                        type="checkbox"
+                        checked={isCorresponding}
+                        className="h-4 w-4 shrink-0 accent-stone-900"
+                        onChange={() => {
+                          const currentAuthors = getValues("authors");
+
+                          currentAuthors.forEach((_, authorIndex) => {
+                            setValue(
+                              `authors.${authorIndex}.isCorresponding`,
+                              authorIndex === index,
+                              {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              },
+                            );
+                          });
+                        }}
+                      />
+
+                      Corresponding author
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={index === 0}
+                      onClick={() => moveAuthor(index, index - 1)}
+                    >
+                      Move up
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={index === authorFields.length - 1}
+                      onClick={() => moveAuthor(index, index + 1)}
+                    >
+                      Move down
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={authorFields.length === 1}
+                      onClick={() => {
+                        const currentAuthors = getValues("authors");
+
+                        if (
+                          currentAuthors[index]?.isCorresponding &&
+                          currentAuthors.length > 1
+                        ) {
+                          const replacementIndex = index === 0 ? 1 : 0;
+
+                          setValue(
+                            `authors.${replacementIndex}.isCorresponding`,
+                            true,
+                            {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            },
+                          );
+                        }
+
+                        removeAuthor(index);
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+
+                <Field label="First name">
+                  <input
+                    {...register(`authors.${index}.firstName`)}
+                  />
+                </Field>
+
+                <Field label="Last name">
+                  <input
+                    {...register(`authors.${index}.lastName`)}
+                  />
+                </Field>
+
+                <Field label="Email">
+                  <input
+                    type="email"
+                    {...register(`authors.${index}.email`)}
+                  />
+                </Field>
+
+                <Field label="Academic title">
+                  <input
+                    {...register(`authors.${index}.academicTitle`)}
+                    placeholder="e.g. Associate Professor, Dr."
+                  />
+                </Field>
+
+                <Field label="Affiliation">
+                  <input
+                    {...register(`authors.${index}.institution`)}
+                  />
+                </Field>
+
+                <Field label="Country">
+                  <input
+                    {...register(`authors.${index}.country`)}
+                  />
+                </Field>
+
+                <div className="md:col-span-2">
+                  <Field label="Address">
+                    <input
+                      {...register(`authors.${index}.address`)}
+                      placeholder="Department, institution, city, postal code"
+                    />
+                  </Field>
+                </div>
+
+                <div className="grid gap-1">
+                  <Field label="ORCID *">
+                    <input
+                      {...register(`authors.${index}.orcid`)}
+                      data-validation-field={`authors.${index}.orcid`}
+                      placeholder="0000-0000-0000-0000"
+                      inputMode="text"
+                      autoComplete="off"
+                      aria-invalid={Boolean(
+                        errors.authors?.[index]?.orcid?.message,
+                      )}
+                      className={invalidFieldClass(
+                        errors.authors?.[index]?.orcid?.message,
+                      )}
+                      onChange={(event) =>
+                        setValue(
+                          `authors.${index}.orcid`,
+                          formatOrcidInput(event.target.value),
+                          {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          },
+                        )
+                      }
+                    />
+                  </Field>
+
+                  <InlineError
+                    message={errors.authors?.[index]?.orcid?.message}
+                  />
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                appendAuthor({
+                  firstName: "",
+                  lastName: "",
+                  email: "",
+                  institution: "",
+                  academicTitle: "",
+                  address: "",
+                  contributionStatement: "",
+                  country: valuesCountryFallback(
+                    getValues("authors.0.country"),
+                  ),
+                  orcid: "",
+                  isCorresponding: false,
+                })
+              }
+            >
+              Add author
+            </Button>
           </div>
-          <div className="grid gap-1">
-            <Field label="Co-authors in order">
-              <textarea
-                rows={4}
-                {...register("coauthors")}
-                data-validation-field="authors"
-                aria-invalid={Boolean(validationMessage("authors"))}
-                className={invalidFieldClass(validationMessage("authors"))}
-                placeholder="Name <email>, Institution, Country; Name <email>, Institution, Country"
-              />
-            </Field>
-            <InlineError message={validationMessage("authors")} />
-          </div>
+
+          <InlineError message={validationMessage("authors")} />
         </section>
       ) : null}
 
@@ -1240,17 +1326,40 @@ function splitList(value?: string) {
 }
 
 function formValuesForDraft(manuscript: SavedManuscript): FormData {
-  const corresponding =
-    manuscript.authors.find((entry) => entry.isCorresponding) ??
-    manuscript.authors[0];
-  const coauthors = manuscript.authors
-    .filter((entry) => entry !== corresponding)
+  const authors = [...manuscript.authors]
     .sort((left, right) => left.authorOrder - right.authorOrder)
-    .map(
-      (entry) =>
-        `${entry.firstNameSnapshot ?? entry.author.firstName} ${entry.lastNameSnapshot ?? entry.author.lastName} <${entry.emailSnapshot ?? entry.author.email}>, ${entry.institutionSnapshot ?? entry.affiliation ?? entry.author.institution ?? ""}, ${entry.countrySnapshot ?? entry.author.country ?? ""}`,
-    )
-    .join("; ");
+    .map((entry) => ({
+      firstName:
+        entry.firstNameSnapshot ?? entry.author.firstName ?? "",
+      lastName:
+        entry.lastNameSnapshot ?? entry.author.lastName ?? "",
+      email:
+        entry.emailSnapshot ?? entry.author.email ?? "",
+      institution:
+        entry.institutionSnapshot ??
+        entry.affiliation ??
+        entry.author.institution ??
+        "",
+      academicTitle:
+        entry.academicTitleSnapshot ??
+        entry.author.academicTitle ??
+        "",
+      address:
+        entry.addressSnapshot ??
+        entry.author.address ??
+        "",
+
+      country:
+        entry.countrySnapshot ??
+        entry.author.country ??
+        "",
+      orcid:
+        entry.orcidSnapshot ??
+        entry.author.orcid ??
+        "",
+      isCorresponding: entry.isCorresponding,
+    }));
+
   return {
     journalId: manuscript.journalId,
     articleTypeId: manuscript.articleTypeId,
@@ -1261,22 +1370,7 @@ function formValuesForDraft(manuscript: SavedManuscript): FormData {
       .map((entry) => entry.keyword.value)
       .join(", "),
     jelCodes: manuscript.jelCodes.map((entry) => entry.jelCode.code),
-    correspondingFirstName:
-      corresponding?.firstNameSnapshot ?? corresponding?.author.firstName ?? "",
-    correspondingLastName:
-      corresponding?.lastNameSnapshot ?? corresponding?.author.lastName ?? "",
-    correspondingEmail:
-      corresponding?.emailSnapshot ?? corresponding?.author.email ?? "",
-    correspondingInstitution:
-      corresponding?.institutionSnapshot ??
-      corresponding?.affiliation ??
-      corresponding?.author.institution ??
-      "",
-    correspondingCountry:
-      corresponding?.countrySnapshot ?? corresponding?.author.country ?? "",
-    correspondingOrcid:
-      corresponding?.orcidSnapshot ?? corresponding?.author.orcid ?? "",
-    coauthors,
+    authors,
     coverLetter: manuscript.coverLetter ?? "",
     ethicalDeclarations: manuscript.ethicalDeclarations ?? "",
     fundingInformation: manuscript.fundingInformation ?? "",
@@ -1287,39 +1381,27 @@ function formValuesForDraft(manuscript: SavedManuscript): FormData {
   };
 }
 
+function valuesCountryFallback(value: string | undefined) {
+  return value?.trim() || "Kosovo";
+}
+
 function buildAuthors(values: FormData) {
-  const primary = {
-    firstName: values.correspondingFirstName,
-    lastName: values.correspondingLastName,
-    email: values.correspondingEmail,
-    institution: values.correspondingInstitution,
-    country: values.correspondingCountry,
-    orcid: values.correspondingOrcid,
-    authorOrder: 1,
-    role: "Corresponding Author",
-    isCorresponding: true,
-  };
-  const coauthors = (values.coauthors ?? "")
-    .split(";")
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry, index) => {
-      const match = entry.match(/^(.*?)\s*<([^>]+)>\s*,?\s*(.*)$/);
-      const name = (match?.[1] ?? entry).trim();
-      const [firstName = name, ...lastParts] = name.split(/\s+/);
-      const details = (match?.[3] ?? "").split(",").map((part) => part.trim());
-      return {
-        firstName,
-        lastName: lastParts.join(" ") || "Coauthor",
-        email: (match?.[2] ?? `coauthor-${index + 2}@example.invalid`).trim(),
-        institution: details[0] || values.correspondingInstitution,
-        country: details[1] || values.correspondingCountry,
-        authorOrder: index + 2,
-        role: "Co-author",
-        isCorresponding: false,
-      };
-    });
-  return [primary, ...coauthors];
+  return values.authors.map((entry, index) => ({
+    firstName: entry.firstName.trim(),
+    lastName: entry.lastName.trim(),
+    email: entry.email.trim(),
+    institution: entry.institution.trim(),
+    academicTitle: entry.academicTitle?.trim() || undefined,
+    address: entry.address?.trim() || undefined,
+
+    country: entry.country.trim(),
+    orcid: entry.orcid?.trim() || undefined,
+    authorOrder: index + 1,
+    role: entry.isCorresponding
+      ? ("Corresponding Author" as const)
+      : ("Co-author" as const),
+    isCorresponding: entry.isCorresponding,
+  }));
 }
 
 const validationStepByField: Record<SubmissionValidationField, number> = {
@@ -1330,13 +1412,6 @@ const validationStepByField: Record<SubmissionValidationField, number> = {
   abstract: 1,
   keywords: 1,
   jelCodes: 1,
-  correspondingFirstName: 2,
-  correspondingLastName: 2,
-  correspondingEmail: 2,
-  correspondingInstitution: 2,
-  correspondingCountry: 2,
-  correspondingOrcid: 2,
-  coauthors: 2,
   authors: 2,
   anonymousManuscript: 3,
   titlePage: 3,
@@ -1533,3 +1608,9 @@ async function sha256(file: File) {
     .map((value) => value.toString(16).padStart(2, "0"))
     .join("");
 }
+
+
+
+
+
+

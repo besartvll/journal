@@ -24,6 +24,12 @@ export class EditorialRecommendationDto {
   rationale!: string;
 }
 
+export class EditorialRationaleDto {
+  @IsString()
+  @MinLength(1)
+  rationale!: string;
+}
+
 @ApiBearerAuth()
 @ApiTags("editorial recommendations")
 @Controller("editorial-recommendations")
@@ -45,6 +51,43 @@ export class EditorialRecommendationsController {
         recommendation: dto.recommendation,
         rationale: dto.rationale,
       },
+      user,
+    );
+  }
+
+  @Post("manuscript/:manuscriptId/initial-review/start")
+  @Permissions(PERMISSIONS.decisionsRecommend)
+  startInitialReview(
+    @Param("manuscriptId") manuscriptId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.recommendationsService.startInitialReview(manuscriptId, user);
+  }
+
+  @Post("manuscript/:manuscriptId/pre-review-reject")
+  @Permissions(PERMISSIONS.decisionsRecommend)
+  recommendPreReviewReject(
+    @Param("manuscriptId") manuscriptId: string,
+    @Body() dto: EditorialRationaleDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.recommendationsService.recommendPreReviewReject(
+      manuscriptId,
+      dto.rationale,
+      user,
+    );
+  }
+
+  @Post("manuscript/:manuscriptId/pre-review-reject/override")
+  @Permissions(PERMISSIONS.decisionsApprove)
+  overridePreReviewReject(
+    @Param("manuscriptId") manuscriptId: string,
+    @Body() dto: EditorialRationaleDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.recommendationsService.overridePreReviewReject(
+      manuscriptId,
+      dto.rationale,
       user,
     );
   }

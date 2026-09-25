@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { ArrowRight, Filter, Plus } from "lucide-react";
 import Link from "next/link";
@@ -73,11 +73,12 @@ export default function ManuscriptsPage() {
   return (
     <AppShell
       title={isAuthorWorkspace ? "My manuscripts" : "Manuscript register"}
-      crumb={isAuthorWorkspace ? "Author" : "Editorial"}
+      crumb={isAuthorWorkspace ? "Workspace" : "Editorial"}
       requiredPermission={[
         PERMISSIONS.manuscriptsReadOwn,
         PERMISSIONS.manuscriptsReadAssigned,
         PERMISSIONS.manuscriptsReadAll,
+        PERMISSIONS.productionView,
       ]}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -186,3 +187,4 @@ export default function ManuscriptsPage() {
     </AppShell>
   );
 }
+

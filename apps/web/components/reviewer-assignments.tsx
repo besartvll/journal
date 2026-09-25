@@ -20,18 +20,55 @@ type ReviewerAssignment = {
   manuscriptId: string;
   versionId: string;
   invitationResponse: string;
+  invitationSentAt: string | null;
   invitationResponseDueAt: string | null;
+  invitationResponseAt: string | null;
   reviewDueAt: string | null;
+  reviewSubmittedAt: string | null;
+  sourceReviewerAssignmentId: string | null;
+  createdAt: string;
+  cancelledAt: string | null;
   confidentialityAgreementAccepted: boolean;
   status: string;
   manuscript: {
     id: string;
     manuscriptId: string;
     title: string;
+    abstract: string;
     status: string;
+    articleType: {
+      name: string;
+    };
+    keywords: Array<{
+      keyword: {
+        value: string;
+      };
+    }>;
+    jelCodes: Array<{
+      jelCode: {
+        code: string;
+        label: string;
+      };
+    }>;
   };
-  version: { id: string; versionId: string; versionNumber: number };
+  version: {
+    id: string;
+    versionId: string;
+    versionNumber: number;
+    titleSnapshot: string;
+    abstractSnapshot: string;
+  };
   reviewRound: { id: string; roundNumber: number; status: string } | null;
+  deadlineExtensionRequests: Array<{
+    id: string;
+    currentDueAt: string;
+    requestedDueAt: string;
+    reason: string;
+    status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+    decisionNote: string | null;
+    createdAt: string;
+    decidedAt: string | null;
+  }>;
 };
 
 type ManuscriptFile = {
@@ -241,10 +278,6 @@ export function ReviewerAssignmentDetail({
           <header className="border-b border-stone-200 pb-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-sm text-stone-500">
-                  Round {assignment.reviewRound?.roundNumber ?? 1} ·{" "}
-                  {assignment.version.versionId}
-                </p>
                 <h2 className="mt-1 text-2xl font-semibold text-stone-950">
                   {assignment.manuscript.title}
                 </h2>
@@ -254,6 +287,92 @@ export function ReviewerAssignmentDetail({
               </StatusBadge>
             </div>
           </header>
+          <section className="rounded-md border border-stone-200 bg-white p-5">
+            <h3 className="text-base font-semibold text-stone-950">
+              Manuscript overview
+            </h3>
+
+            <dl className="mt-4 grid gap-5 md:grid-cols-2">
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                  Title
+                </dt>
+                <dd className="mt-1 text-sm text-stone-900">
+                  {assignment.version.titleSnapshot ||
+                    assignment.manuscript.title}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                  Article type
+                </dt>
+                <dd className="mt-1 text-sm text-stone-900">
+                  {assignment.manuscript.articleType.name}
+                </dd>
+              </div>
+
+              <div className="md:col-span-2">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                  Abstract
+                </dt>
+                <dd className="mt-1 whitespace-pre-line text-sm leading-6 text-stone-700">
+                  {assignment.version.abstractSnapshot ||
+                    assignment.manuscript.abstract}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                  Keywords
+                </dt>
+                <dd className="mt-1 text-sm text-stone-900">
+                  {assignment.manuscript.keywords.length
+                    ? assignment.manuscript.keywords
+                        .map((entry) => entry.keyword.value)
+                        .join(", ")
+                    : "Not provided"}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                  JEL classifications
+                </dt>
+                <dd className="mt-1 text-sm text-stone-900">
+                  {assignment.manuscript.jelCodes.length
+                    ? assignment.manuscript.jelCodes
+                        .map(
+                          (entry) =>
+                            `${entry.jelCode.code} | ${entry.jelCode.label}`,
+                        )
+                        .join("; ")
+                    : "Not provided"}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                  Review round
+                </dt>
+                <dd className="mt-1 text-sm text-stone-900">
+                  Round {assignment.reviewRound?.roundNumber ?? 1}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                  Review due date
+                </dt>
+                <dd className="mt-1 text-sm text-stone-900">
+                  {assignment.reviewDueAt
+                    ? new Date(assignment.reviewDueAt).toLocaleDateString()
+                    : "Not set"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <AssignmentTimeline assignment={assignment} />
           {!accepted &&
           ["INVITATION_PENDING", "INVITATION_SENT"].includes(
             assignment.status,
@@ -261,7 +380,7 @@ export function ReviewerAssignmentDetail({
             <InvitationResponse assignment={assignment} reload={load} />
           ) : null}
           {accepted ? <AnonymousFiles assignment={assignment} /> : null}
-          {accepted ? (
+{accepted ? (
             <ReviewForm assignment={assignment} reload={load} />
           ) : null}
           {assignment.invitationResponse === "DECLINED" ? (
@@ -272,6 +391,130 @@ export function ReviewerAssignmentDetail({
         </div>
       ) : null}
     </AppShell>
+  );
+}
+
+function AssignmentTimeline({
+  assignment,
+}: {
+  assignment: ReviewerAssignment;
+}) {
+  const events: Array<{
+    key: string;
+    label: string;
+    description: string;
+    date: string;
+  }> = [];
+
+  const isContinuedReview = Boolean(assignment.sourceReviewerAssignmentId);
+
+  if (isContinuedReview) {
+    events.push({
+      key: "re-review-assigned",
+      label: "Re-review assigned",
+      description:
+        "A revised manuscript was assigned to you for continued peer review.",
+      date: assignment.createdAt,
+    });
+  } else if (assignment.invitationSentAt) {
+    events.push({
+      key: "invitation-received",
+      label: "Invitation received",
+      description: "You were invited to review this manuscript.",
+      date: assignment.invitationSentAt,
+    });
+  }
+
+  if (
+    !isContinuedReview &&
+    assignment.invitationResponseAt &&
+    assignment.invitationResponse === "ACCEPTED"
+  ) {
+    events.push({
+      key: "invitation-accepted",
+      label: "Invitation accepted",
+      description: "You accepted the review assignment.",
+      date: assignment.invitationResponseAt,
+    });
+  }
+
+  if (
+    !isContinuedReview &&
+    assignment.invitationResponseAt &&
+    assignment.invitationResponse === "DECLINED"
+  ) {
+    events.push({
+      key: "invitation-declined",
+      label: "Invitation declined",
+      description: "You declined the review assignment.",
+      date: assignment.invitationResponseAt,
+    });
+  }
+
+  if (
+    !isContinuedReview &&
+    assignment.invitationResponse === "ACCEPTED" &&
+    ["ACCEPTED", "REVIEW_IN_PROGRESS", "COMPLETED"].includes(
+      assignment.status,
+    ) &&
+    assignment.invitationResponseAt
+  ) {
+    events.push({
+      key: "review-in-progress",
+      label: "Review in progress",
+      description: "Your peer review is in progress.",
+      date: assignment.invitationResponseAt,
+    });
+  }
+
+  if (assignment.reviewSubmittedAt) {
+    events.push({
+      key: "review-submitted",
+      label: "Review submitted",
+      description: "Your review was submitted successfully.",
+      date: assignment.reviewSubmittedAt,
+    });
+  }
+
+  if (assignment.cancelledAt) {
+    events.push({
+      key: "assignment-closed",
+      label: "Assignment closed",
+      description: "This review assignment is no longer active.",
+      date: assignment.cancelledAt,
+    });
+  }
+
+  events.sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+  );
+
+  if (!events.length) {
+    return null;
+  }
+
+  return (
+    <section className="rounded-md border border-stone-200 bg-white p-5">
+      <h3 className="text-base font-semibold text-stone-950">
+        Assignment timeline
+      </h3>
+      <p className="mt-1 text-sm text-stone-600">
+        Progress for your review assignment only.
+      </p>
+
+      <ol className="mt-4 border-l border-stone-300 pl-5">
+        {events.map((event) => (
+          <li key={event.key} className="relative pb-5 text-sm last:pb-0">
+            <span className="absolute -left-[25px] top-1 size-2 rounded-full bg-moss" />
+            <p className="font-medium text-stone-900">{event.label}</p>
+            <p className="text-stone-600">{event.description}</p>
+            <time className="text-xs text-stone-500">
+              {new Date(event.date).toLocaleString()}
+            </time>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -364,6 +607,17 @@ function InvitationResponse({
           <li>you will not upload manuscript content, data, tables, figures, supplementary material, or confidential review comments to public or external generative-AI tools;</li>
           <li>you will securely handle and dispose of downloaded confidential material, and confidentiality continues after completion of the review.</li>
         </ul>
+
+        <label className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-stone-800">
+          <input
+            className="size-4 w-auto shrink-0"
+            type="checkbox"
+            checked={declarationAccepted}
+            onChange={(event) => setDeclarationAccepted(event.target.checked)}
+          />
+          <span>I confirm and agree</span>
+        </label>
+
       </div>
 
       <fieldset className="mt-4">
@@ -403,16 +657,6 @@ function InvitationResponse({
           />
         </label>
       ) : null}
-
-      <label className="mt-4 flex items-start gap-2 text-sm text-stone-700">
-        <input
-          className="mt-1"
-          type="checkbox"
-          checked={declarationAccepted}
-          onChange={(event) => setDeclarationAccepted(event.target.checked)}
-        />
-        <span>{declarationText}</span>
-      </label>
 
       <div className="mt-5 rounded-md border border-stone-200 p-4">
         <h4 className="text-sm font-semibold text-stone-900">Decline assignment</h4>
@@ -511,7 +755,7 @@ function AnonymousFiles({ assignment }: { assignment: ReviewerAssignment }) {
             <div>
               <p className="font-medium text-stone-900">{file.downloadName}</p>
               <p className="text-stone-500">
-                {formatStatus(file.category)} ·{" "}
+                {formatStatus(file.category)} |{" "}
                 {Math.ceil(file.sizeBytes / 1024)} KB
               </p>
             </div>
@@ -635,6 +879,207 @@ function combineAuthorComments(major: string, minor: string, rationale: string) 
   ].join("\n\n");
 }
 
+function ReviewerWithdrawal({
+  assignment,
+}: {
+  assignment: ReviewerAssignment;
+}) {
+  const { authFetch } = useAuth();
+
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const canSubmit =
+    Boolean(reason) &&
+    Boolean(comment.trim()) &&
+    !busy;
+
+  async function withdrawReview() {
+    if (!reason) {
+      setError("Select a reason for withdrawing from the review.");
+      return;
+    }
+
+    if (!comment.trim()) {
+      setError("Provide an explanation for the withdrawal.");
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+
+    try {
+      await parseResponse(
+        await authFetch(
+          `/reviewer-assignments/${assignment.id}/reviewer-withdraw`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({
+              reason,
+              comment: comment.trim(),
+            }),
+          },
+        ),
+      );
+
+      window.location.assign("/reviewer/assignments");
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "The review assignment could not be withdrawn.",
+      );
+      setBusy(false);
+    }
+  }
+
+  function closeModal() {
+    if (busy) return;
+
+    setOpen(false);
+    setReason("");
+    setComment("");
+    setError(null);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+        className="rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Withdraw from review
+      </button>
+
+      {open ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reviewer-withdrawal-title"
+        >
+          <div className="w-full max-w-xl rounded-lg border border-stone-200 bg-white p-6 shadow-xl">
+            <h2
+              id="reviewer-withdrawal-title"
+              className="text-xl font-semibold text-stone-950"
+            >
+              Withdraw from review
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-stone-600">
+              You previously accepted this review assignment. Withdrawing will
+              end your participation in this review and notify the Handling
+              Editor. This action cannot be reversed by the Reviewer.
+            </p>
+
+            <div className="mt-5">
+              <label
+                htmlFor="review-withdrawal-reason"
+                className="text-sm font-semibold text-stone-900"
+              >
+                Reason for withdrawal
+              </label>
+
+              <select
+                id="review-withdrawal-reason"
+                value={reason}
+                disabled={busy}
+                onChange={(event) => setReason(event.target.value)}
+                className="mt-2 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900"
+              >
+                <option value="">Select a reason</option>
+                <option value="CONFLICT_OF_INTEREST">
+                  Conflict of interest identified
+                </option>
+                <option value="TIME_CONSTRAINTS">
+                  Time constraints or workload
+                </option>
+                <option value="OUTSIDE_EXPERTISE">
+                  Manuscript is outside my expertise
+                </option>
+                <option value="PERSONAL_CIRCUMSTANCES">
+                  Personal circumstances
+                </option>
+                <option value="UNABLE_TO_MEET_DEADLINE">
+                  Unable to meet the review deadline
+                </option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+
+            <div className="mt-5">
+              <label
+                htmlFor="review-withdrawal-comment"
+                className="text-sm font-semibold text-stone-900"
+              >
+                Explanation
+              </label>
+
+              <p className="mt-1 text-xs leading-5 text-stone-500">
+                Please provide a brief explanation for the Handling Editor.
+              </p>
+
+              <textarea
+                id="review-withdrawal-comment"
+                value={comment}
+                disabled={busy}
+                rows={5}
+                maxLength={2000}
+                onChange={(event) => setComment(event.target.value)}
+                placeholder="Explain why you are unable to continue with this review."
+                className="mt-2 w-full rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-900"
+              />
+
+              <div className="mt-1 text-right text-xs text-stone-500">
+                {comment.length}/2000
+              </div>
+            </div>
+
+            {error ? (
+              <div className="mt-4">
+                <ErrorNotice message={error} />
+              </div>
+            ) : null}
+
+            <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
+              Any review draft already saved will remain in the system for
+              editorial audit purposes, but you will no longer be able to edit
+              or submit the review.
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={closeModal}
+                className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Keep review assignment
+              </button>
+
+              <button
+                type="button"
+                disabled={!canSubmit}
+                onClick={() => void withdrawReview()}
+                className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busy ? "Withdrawing..." : "Confirm withdrawal"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
 function ReviewForm({
   assignment,
   reload,
@@ -656,6 +1101,10 @@ function ReviewForm({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [extensionOpen, setExtensionOpen] = useState(false);
+  const [requestedDueDate, setRequestedDueDate] = useState("");
+  const [extensionReason, setExtensionReason] = useState("");
+  const [extensionBusy, setExtensionBusy] = useState(false);
 
   useEffect(() => {
     authFetch(`/review-reports/assignment/${assignment.id}`)
@@ -773,6 +1222,50 @@ function ReviewForm({
     }
   }
 
+  async function requestDeadlineExtension() {
+    if (!requestedDueDate) {
+      setError("Select the requested new due date.");
+      return;
+    }
+
+    if (!extensionReason.trim()) {
+      setError("Provide a reason for the deadline extension request.");
+      return;
+    }
+
+    setExtensionBusy(true);
+    setError(null);
+    setMessage(null);
+
+    try {
+      await parseResponse(
+        await authFetch(
+          `/reviewer-assignments/${assignment.id}/deadline-extension`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              requestedDueAt: requestedDueDate,
+              reason: extensionReason.trim(),
+            }),
+          },
+        ),
+      );
+
+      setExtensionOpen(false);
+      setRequestedDueDate("");
+      setExtensionReason("");
+      setMessage("Deadline extension request submitted to the Handling Editor.");
+      await reload();
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Deadline extension request could not be submitted.",
+      );
+    } finally {
+      setExtensionBusy(false);
+    }
+  }
   async function uploadAnnotation(file: File) {
     setBusy(true);
     setError(null);
@@ -824,15 +1317,127 @@ function ReviewForm({
 
   return (
     <section className="border-y border-stone-200 bg-white py-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-stone-950">Manuscript Review Form</h3>
+          <h3 className="text-base font-semibold text-stone-950">
+            Manuscript Review Form
+          </h3>
           <p className="mt-1 text-sm text-stone-500">
-            Round {assignment.reviewRound?.roundNumber ?? 1} · Due {assignment.reviewDueAt ? new Date(assignment.reviewDueAt).toLocaleDateString() : "not set"}
+            Round {assignment.reviewRound?.roundNumber ?? 1} &middot; Due{" "}
+            {assignment.reviewDueAt
+              ? new Date(assignment.reviewDueAt).toLocaleDateString()
+              : "not set"}
           </p>
         </div>
-        {locked ? <StatusBadge tone="green">Submitted</StatusBadge> : <StatusBadge tone="yellow">Draft</StatusBadge>}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!locked &&
+          assignment.reviewDueAt &&
+          !assignment.deadlineExtensionRequests.some(
+            (request) => request.status === "PENDING",
+          ) &&
+          new Date() <=
+            new Date(
+              new Date(assignment.reviewDueAt).setHours(23, 59, 59, 999),
+            ) ? (
+            <Button
+              variant="secondary"
+              disabled={extensionBusy}
+              onClick={() => setExtensionOpen((current) => !current)}
+            >
+              Request deadline extension
+            </Button>
+          ) : null}
+
+          {assignment.deadlineExtensionRequests.some(
+            (request) => request.status === "PENDING",
+          ) ? (
+            <StatusBadge tone="yellow">
+              Extension request pending
+            </StatusBadge>
+          ) : null}
+
+          {locked ? (
+            <StatusBadge tone="green">Submitted</StatusBadge>
+          ) : (
+            <StatusBadge tone="yellow">Draft</StatusBadge>
+          )}
+        </div>
       </div>
+
+      {extensionOpen ? (
+        <section className="mt-4 rounded-md border border-stone-200 bg-stone-50 p-4">
+          <h4 className="font-semibold text-stone-900">
+            Request deadline extension
+          </h4>
+
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            <label className="block text-sm font-medium text-stone-700">
+              Current due date
+              <input
+                className="mt-1"
+                type="text"
+                readOnly
+                value={
+                  assignment.reviewDueAt
+                    ? new Date(assignment.reviewDueAt).toLocaleDateString()
+                    : "Not set"
+                }
+              />
+            </label>
+
+            <label className="block text-sm font-medium text-stone-700">
+              Requested new due date
+              <input
+                className="mt-1"
+                type="date"
+                value={requestedDueDate}
+                min={
+                  assignment.reviewDueAt
+                    ? new Date(
+                        new Date(assignment.reviewDueAt).getTime() +
+                          86_400_000,
+                      )
+                        .toISOString()
+                        .slice(0, 10)
+                    : undefined
+                }
+                onChange={(event) =>
+                  setRequestedDueDate(event.target.value)
+                }
+              />
+            </label>
+          </div>
+
+          <label className="mt-4 block text-sm font-medium text-stone-700">
+            Reason for extension
+            <textarea
+              className="mt-1"
+              rows={4}
+              value={extensionReason}
+              onChange={(event) => setExtensionReason(event.target.value)}
+              placeholder="Briefly explain why additional time is required."
+            />
+          </label>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              disabled={extensionBusy}
+              onClick={() => setExtensionOpen(false)}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              disabled={extensionBusy}
+              onClick={() => void requestDeadlineExtension()}
+            >
+              Submit extension request
+            </Button>
+          </div>
+        </section>
+      ) : null}
       {error ? <div className="mt-3"><ErrorNotice message={error} /></div> : null}
       {message ? <p className="mt-3 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
 
@@ -840,10 +1445,22 @@ function ReviewForm({
         <section className="rounded-md border border-stone-200 p-4">
           <h4 className="font-semibold text-stone-900">Preliminary declarations</h4>
           <p className="mt-2 text-sm text-stone-600">
-            You confirm that you have appropriate expertise to evaluate this manuscript objectively and competently; no conflict prevents an independent review; and you have not uploaded and will not upload confidential manuscript or review material to public or external generative-AI platforms.
+            By confirming, I declare that:
           </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-stone-600">
+            <li>
+              I have appropriate expertise to evaluate this manuscript objectively and competently.
+            </li>
+            <li>
+              No actual, potential, or perceived conflict of interest prevents me from conducting an independent review.
+            </li>
+            <li>
+              I have not uploaded and will not upload confidential manuscript or review material to public or external generative-AI platforms.
+            </li>
+          </ul>
+
           <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
-            <input type="checkbox" className="mt-1" checked={preliminaryConfirmed} onChange={(event) => setPreliminaryConfirmed(event.target.checked)} />
+            <input type="checkbox" className="mt-0.5 size-4 w-auto shrink-0" checked={preliminaryConfirmed} onChange={(event) => setPreliminaryConfirmed(event.target.checked)} />
             <span>I confirm the preliminary reviewer declarations above.</span>
           </label>
         </section>
@@ -909,7 +1526,7 @@ function ReviewForm({
 
         <label className="block rounded-md border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-stone-700">
           Confidential Comments to the Editor
-          <span className="ml-2 text-xs font-semibold uppercase text-amber-800">Editorial Office only — not for authors</span>
+          <span className="ml-2 text-xs font-semibold uppercase text-amber-800">Editorial Office only | not for authors</span>
           <p className="mb-1 mt-2 text-xs font-normal text-stone-600">Use this section only for confidential concerns such as plagiarism, duplicate publication, data manipulation, authorship, undisclosed conflicts, AI misuse, fabricated references, or serious ethical concerns.</p>
           <textarea rows={6} value={String(report.confidentialCommentsToEditor ?? "")} onChange={(event) => setReport((current) => ({ ...current, confidentialCommentsToEditor: event.target.value }))} />
         </label>
@@ -920,11 +1537,11 @@ function ReviewForm({
             Recommendation
             <select className="mt-1" value={report.recommendation ?? ""} onChange={(event) => setReport((current) => ({ ...current, recommendation: event.target.value }))}>
               <option value="">Select one recommendation</option>
-              <option value="ACCEPT">Accept — suitable for publication without substantive revision</option>
-              <option value="MINOR_REVISION">Minor Revision — limited corrections</option>
-              <option value="MAJOR_REVISION">Major Revision — substantial changes required</option>
-              <option value="RESUBMIT_FOR_REVIEW">Reject and Resubmit — fundamentally reworked manuscript may be reconsidered</option>
-              <option value="REJECT">Reject — major limitations cannot reasonably be addressed</option>
+              <option value="ACCEPT">Accept | suitable for publication without substantive revision</option>
+              <option value="MINOR_REVISION">Minor Revision | limited corrections</option>
+              <option value="MAJOR_REVISION">Major Revision | substantial changes required</option>
+              <option value="RESUBMIT_FOR_REVIEW">Reject and Resubmit | fundamentally reworked manuscript may be reconsidered</option>
+              <option value="REJECT">Reject | major limitations cannot reasonably be addressed</option>
             </select>
           </label>
           <label className="mt-3 block text-sm font-medium text-stone-700">
@@ -942,7 +1559,7 @@ function ReviewForm({
           <h4 className="font-semibold text-stone-900">Review Completion</h4>
           <p className="mt-2 text-sm text-stone-600">By submitting, you confirm that the review was prepared independently, objectively, constructively, and solely on academic and ethical grounds; that the assessment and recommendation are your own; that the recommendation is consistent with the review; and that confidential manuscript material was not shared with unauthorized persons, services, or public/external AI platforms.</p>
           <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
-            <input type="checkbox" className="mt-1" checked={completionConfirmed} onChange={(event) => setCompletionConfirmed(event.target.checked)} />
+            <input type="checkbox" className="mt-0.5 size-4 w-auto shrink-0" checked={completionConfirmed} onChange={(event) => setCompletionConfirmed(event.target.checked)} />
             <span>I confirm and approve the completed review and the declarations above.</span>
           </label>
         </section>
@@ -951,6 +1568,7 @@ function ReviewForm({
       {!locked ? (
         <div className="mt-5 flex flex-wrap gap-2">
           <Button variant="secondary" disabled={busy} onClick={() => void save(true)}><Save size={16} /> Save draft</Button>
+          <ReviewerWithdrawal assignment={assignment} />
           <Button disabled={busy} onClick={() => void save(false)}><Send size={16} /> Submit Final Review</Button>
         </div>
       ) : (

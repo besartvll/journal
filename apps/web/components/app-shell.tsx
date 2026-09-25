@@ -17,9 +17,11 @@ import {
   Settings,
   Shield,
   UserCog,
+  UserRound,
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { ROLE_KEYS } from "@jms/shared";
 import { useProtectedRoute } from "../lib/auth";
 import {
   findRouteMetadata,
@@ -28,8 +30,15 @@ import {
   type NavigationConfig,
 } from "../lib/workspaces";
 
+function roleDisplayName(role: { key: string; name: string }) {
+  return role.key === ROLE_KEYS.registeredUser
+    ? "Author"
+    : role.name;
+}
 const NAV_ICONS: Record<NavigationConfig["icon"], LucideIcon> = {
   dashboard: Gauge,
+  profile: UserRound,
+  journals: BookOpen,
   manuscripts: FileText,
   submit: PenLine,
   schedule: ClipboardCheck,
@@ -59,7 +68,7 @@ export function AppShell({
     hasPermission,
     authFetch,
     logout,
-    setActiveRole,
+    setActiveWorkspace,
   } = useProtectedRoute(requiredPermission);
   const pathname = usePathname();
   const router = useRouter();
@@ -82,6 +91,7 @@ export function AppShell({
     activeRole &&
     !routeMetadata.workspace.includes(activeRole as never),
   );
+
   useEffect(() => {
     if (!loading && user && workspaceDenied) {
       router.replace("/access-denied");
@@ -92,6 +102,7 @@ export function AppShell({
       setWorkspaceTarget(null);
     }
   }, [pathname, workspaceTarget]);
+
   useEffect(() => {
     if (!user) return;
     authFetch("/notifications")
@@ -115,6 +126,20 @@ export function AppShell({
     );
   }
 
+  const activeJournal =
+    user.journals?.find(
+      (journal) => journal.id === user.activeJournalId,
+    ) ?? null;
+
+  const rolesForActiveJournal = user.roles.filter(
+    (role) =>
+      role.active &&
+      (
+        role.journalId === user.activeJournalId ||
+        (role.key === "REGISTERED_USER" && role.journalId === null)
+      ),
+  );
+
   const visibleNav = NAVIGATION.filter(
     (item) =>
       activeRole &&
@@ -132,9 +157,21 @@ export function AppShell({
           </div>
           <div>
             <p className="text-sm font-semibold text-stone-950">
-              JEA Editorial
+              {activeJournal
+                ? `${activeJournal.shortName} Editorial`
+                : "Editorial Workspace"}
             </p>
-            <p className="text-xs text-stone-500">Journal operations</p>
+            <p className="text-xs text-stone-500">
+              {activeJournal?.name ?? "Journal operations"}
+            </p>
+            {user.journals && user.journals.length > 1 ? (
+              <Link
+                href="/workspace"
+                className="mt-0.5 inline-block text-xs font-medium text-moss hover:underline"
+              >
+                Change journal
+              </Link>
+            ) : null}
           </div>
         </div>
         <nav className="grid gap-1 p-3" aria-label="Primary navigation">
@@ -166,7 +203,7 @@ export function AppShell({
         <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between border-b border-stone-200 bg-white/95 px-4 backdrop-blur md:px-8">
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
-              {crumb ?? "Journal of Economy and its Applications"}
+              {crumb ?? activeJournal?.name ?? "Journal workspace"}
             </p>
             <h1 className="text-xl font-semibold text-stone-950">{title}</h1>
           </div>
@@ -179,14 +216,20 @@ export function AppShell({
                 placeholder="Search manuscripts, authors, reviewers"
               />
             </div>
-            {user.roles.length > 1 ? (
+            {rolesForActiveJournal.length > 1 ? (
               <select
                 aria-label="Active workspace role"
                 value={activeRole ?? ""}
                 disabled={Boolean(workspaceTarget)}
                 onChange={(event) => {
+                  if (!user.activeJournalId) return;
+
                   setWorkspaceTarget("pending");
-                  void setActiveRole(event.target.value)
+
+                  void setActiveWorkspace(
+                    user.activeJournalId,
+                    event.target.value,
+                  )
                     .then((nextUser) => {
                       setWorkspaceTarget(nextUser.redirectTo);
                       router.replace(nextUser.redirectTo);
@@ -195,21 +238,27 @@ export function AppShell({
                 }}
                 className="hidden w-52 md:block"
               >
-                {user.roles
-                  .filter((role) => role.active)
-                  .map((role) => (
-                    <option key={role.key} value={role.key}>
-                      {role.name}
-                    </option>
-                  ))}
+                {rolesForActiveJournal.map((role) => (
+                  <option
+                    key={`${role.journalId ?? "global"}-${role.key}`}
+                    value={role.key}
+                  >
+                    {roleDisplayName(role)}
+                  </option>
+                ))}
               </select>
+            ) : rolesForActiveJournal.length === 1 ? (
+              <div className="hidden items-center gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 md:flex">
+                <Shield size={16} />
+                {roleDisplayName(rolesForActiveJournal[0])}
+              </div>
             ) : (
               <div className="hidden items-center gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 md:flex">
                 <Shield size={16} />
-                {user.roles.find((role) => role.key === activeRole)?.name ??
-                  "No role"}
+                No role
               </div>
             )}
+
             <div className="relative">
               <button
                 className="relative grid size-10 place-items-center rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50"

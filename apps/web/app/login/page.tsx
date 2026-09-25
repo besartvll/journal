@@ -20,7 +20,7 @@ export default function LoginPage() {
 
 function LoginFallback() {
   return (
-    <AuthPanel title="Login">
+    <AuthPanel title="Welcome back" variant="login">
       <div className="h-40 animate-pulse bg-stone-100" />
     </AuthPanel>
   );
@@ -43,6 +43,13 @@ function LoginForm() {
     setLoading(true);
     try {
       const session = await login({ email, password, rememberMe: remember });
+      const journals = session.user.journals ?? [];
+
+      if (journals.length > 0) {
+        router.replace("/workspace");
+        return;
+      }
+
       const requested = params.get("redirect");
       const safeRedirect = isWorkspaceRedirectAllowed(
         requested,
@@ -51,6 +58,7 @@ function LoginForm() {
       )
         ? requested!
         : session.redirectTo;
+
       router.replace(safeRedirect);
     } catch (loginError) {
       setError(authErrorMessage(loginError));
@@ -60,7 +68,7 @@ function LoginForm() {
   }
 
   return (
-    <AuthPanel title="Login">
+    <AuthPanel title="Welcome back" variant="login">
       <form className="grid gap-4" onSubmit={onSubmit}>
         <Field label="Email">
           <input

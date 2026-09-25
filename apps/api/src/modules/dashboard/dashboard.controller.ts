@@ -14,6 +14,7 @@ export class DashboardController {
   @Get("me")
   @Permissions(
     PERMISSIONS.dashboardAdmin,
+    PERMISSIONS.dashboardRegisteredUser,
     PERMISSIONS.dashboardEditorial,
     PERMISSIONS.dashboardHandlingEditor,
     PERMISSIONS.dashboardReviewer,
@@ -50,7 +51,10 @@ export class DashboardController {
   }
 
   @Get("author")
-  @Permissions(PERMISSIONS.dashboardAuthor)
+  @Permissions(
+  PERMISSIONS.dashboardRegisteredUser,
+  PERMISSIONS.dashboardAuthor,
+   )
   author(@CurrentUser() user: RequestUser) {
     return this.dashboards.author(user);
   }

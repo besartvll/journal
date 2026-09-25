@@ -19,6 +19,14 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Dashboard",
   ),
   route(
+    "/admin/journals",
+    [ROLE_KEYS.systemAdministrator],
+    PERMISSIONS.journalsUpdate,
+    "Journals",
+    "Administration",
+    "Journals",
+  ),
+  route(
     "/admin/users",
     [ROLE_KEYS.systemAdministrator],
     PERMISSIONS.usersView,
@@ -34,15 +42,7 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Administration",
     "Roles",
   ),
-  route(
-    "/admin/settings",
-    [ROLE_KEYS.systemAdministrator],
-    PERMISSIONS.settingsView,
-    "System settings",
-    "Administration",
-    "Settings",
-  ),
-  route(
+route(
     "/admin/audit-log",
     [ROLE_KEYS.systemAdministrator, ROLE_KEYS.readOnlyAuditor],
     PERMISSIONS.auditRead,
@@ -50,6 +50,7 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Administration",
     "Audit",
   ),
+
   route(
     "/editor/dashboard",
     [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
@@ -66,6 +67,24 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Editorial",
     "Submissions",
   ),
+    route(
+      "/editor/publication",
+      [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
+      PERMISSIONS.publicationManage,
+      "Publication",
+      "Editorial",
+      "Publication",
+    ),
+
+    route(
+      "/editor/reviewer-applications",
+      [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
+      PERMISSIONS.reviewersManage,
+      "Reviewer applications",
+      "Editorial",
+      "Reviewer applications",
+    ),
+
   route(
     "/handling-editor/dashboard",
     [ROLE_KEYS.handlingEditor],
@@ -82,6 +101,7 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Editorial",
     "Assignments",
   ),
+
   route(
     "/reviewer/dashboard",
     [ROLE_KEYS.reviewer],
@@ -98,14 +118,49 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Review",
     "Assignments",
   ),
+
   route(
-    "/author/dashboard",
-    [ROLE_KEYS.author],
-    PERMISSIONS.dashboardAuthor,
-    "Author dashboard",
-    "Author",
+    "/dashboard",
+    [ROLE_KEYS.registeredUser, ROLE_KEYS.author],
+    [
+      PERMISSIONS.dashboardRegisteredUser,
+      PERMISSIONS.dashboardAuthor,
+    ],
+    "User dashboard",
+    "My workspace",
     "Dashboard",
   ),
+
+  route(
+    "/profile",
+    [
+      ROLE_KEYS.registeredUser,
+      ROLE_KEYS.systemAdministrator,
+      ROLE_KEYS.editorInChief,
+      ROLE_KEYS.managingEditor,
+      ROLE_KEYS.handlingEditor,
+      ROLE_KEYS.reviewer,
+      ROLE_KEYS.author,
+      ROLE_KEYS.productionEditor,
+      ROLE_KEYS.readOnlyAuditor,
+    ],
+    PERMISSIONS.authLogin,
+    "My profile",
+    "My workspace",
+    "Profile",
+  ),
+  route(
+    "/reviewer/apply",
+    [ROLE_KEYS.registeredUser, ROLE_KEYS.author],
+    [
+      PERMISSIONS.reviewerApplicationsReadOwn,
+      PERMISSIONS.reviewerApplicationsCreate,
+    ],
+    "Reviewer application",
+    "My workspace",
+    "Apply as reviewer",
+  ),
+
   route(
     "/production/dashboard",
     [ROLE_KEYS.productionEditor],
@@ -114,6 +169,7 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Production",
     "Dashboard",
   ),
+
   route(
     "/audit/dashboard",
     [ROLE_KEYS.readOnlyAuditor],
@@ -122,9 +178,11 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Audit",
     "Dashboard",
   ),
+
   route(
     "/manuscripts",
     [
+      ROLE_KEYS.registeredUser,
       ROLE_KEYS.editorInChief,
       ROLE_KEYS.managingEditor,
       ROLE_KEYS.handlingEditor,
@@ -143,14 +201,16 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Manuscripts",
     "Register",
   ),
+
   route(
     "/manuscripts/new",
-    [ROLE_KEYS.author],
+    [ROLE_KEYS.registeredUser, ROLE_KEYS.author],
     PERMISSIONS.manuscriptsCreate,
     "Submit manuscript",
     "Manuscripts",
     "New submission",
   ),
+
   route(
     "/editor/review-schedule",
     [
@@ -158,11 +218,15 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
       ROLE_KEYS.managingEditor,
       ROLE_KEYS.handlingEditor,
     ],
-    [PERMISSIONS.reviewsViewAssigned, PERMISSIONS.reviewersInvite],
+    [
+      PERMISSIONS.reviewsViewAssigned,
+      PERMISSIONS.reviewersInvite,
+    ],
     "Review schedule",
     "Editorial",
     "Schedule",
   ),
+
   route(
     "/editor/communications",
     [
@@ -175,6 +239,14 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Editorial",
     "Communications",
   ),
+  route(
+    "/editor/journals",
+    [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
+    PERMISSIONS.journalsManage,
+    "Journal Administration",
+    "Editorial",
+    "Journal Administration",
+  ),
 ];
 
 export type NavigationConfig = {
@@ -183,6 +255,8 @@ export type NavigationConfig = {
   route: string;
   icon:
     | "dashboard"
+    | "profile"
+    | "journals"
     | "manuscripts"
     | "submit"
     | "schedule"
@@ -245,12 +319,14 @@ export function isWorkspaceRedirectAllowed(
   ) {
     return false;
   }
+
   const pathname = requested.split(/[?#]/, 1)[0];
   const metadata = findRouteMetadata(pathname);
+
   return Boolean(
     metadata &&
-    metadata.workspace.includes(activeRoleKey as RoleKey) &&
-    hasAnyPermission(permissions, metadata.requiredPermission),
+      metadata.workspace.includes(activeRoleKey as RoleKey) &&
+      hasAnyPermission(permissions, metadata.requiredPermission),
   );
 }
 
@@ -273,16 +349,22 @@ function route(
 }
 
 function navLabel(routePath: string, title: string) {
+  if (routePath === "/profile") return "Profile";
   if (routePath.endsWith("/dashboard")) return "Dashboard";
   if (routePath === "/manuscripts/new") return "Submit";
+  if (routePath === "/reviewer/apply") return "Apply for reviewer";
+
   return title;
 }
 
 function navIcon(routePath: string): NavigationConfig["icon"] {
+  if (routePath === "/profile") return "profile";
   if (routePath.endsWith("/dashboard")) return "dashboard";
+  if (routePath === "/admin/journals" || routePath === "/editor/journals") return "journals";
   if (routePath === "/manuscripts") return "manuscripts";
-  if (routePath.includes("submissions") || routePath.includes("manuscripts"))
+  if (routePath.includes("submissions") || routePath.includes("manuscripts")) {
     return "manuscripts";
+  }
   if (routePath.includes("assignments")) return "schedule";
   if (routePath === "/manuscripts/new") return "submit";
   if (routePath.includes("review-schedule")) return "schedule";
@@ -290,5 +372,6 @@ function navIcon(routePath: string): NavigationConfig["icon"] {
   if (routePath.includes("/users")) return "users";
   if (routePath.includes("/roles")) return "roles";
   if (routePath.includes("/settings")) return "settings";
+
   return "audit";
 }

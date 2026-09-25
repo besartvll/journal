@@ -20,6 +20,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 EXPOSE 3001
 COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/prisma.config.ts ./prisma.config.ts
+COPY --from=build /app/packages/config ./packages/config
+COPY --from=build /app/packages/shared ./packages/shared
+COPY --from=build /app/packages/database ./packages/database
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/packages/database/prisma ./packages/database/prisma
 CMD ["node", "apps/api/dist/main.js"]

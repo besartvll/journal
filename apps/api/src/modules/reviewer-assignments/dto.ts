@@ -81,6 +81,36 @@ export class ReplaceReviewerDto {
   reviewDueAt?: string;
 }
 
+export class WithdrawReviewerAssignmentDto {
+  @IsString()
+  reason!: string;
+}
+export class ReviewerSelfWithdrawDto {
+  @IsString()
+  @IsIn([
+    "CONFLICT_OF_INTEREST",
+    "TIME_CONSTRAINTS",
+    "OUTSIDE_EXPERTISE",
+    "PERSONAL_CIRCUMSTANCES",
+    "UNABLE_TO_MEET_DEADLINE",
+    "OTHER",
+  ])
+  reason!:
+    | "CONFLICT_OF_INTEREST"
+    | "TIME_CONSTRAINTS"
+    | "OUTSIDE_EXPERTISE"
+    | "PERSONAL_CIRCUMSTANCES"
+    | "UNABLE_TO_MEET_DEADLINE"
+    | "OTHER";
+
+  @IsString()
+  comment!: string;
+}
+
+export class ExtendReviewerInvitationDeadlineDto {
+  @IsDateString()
+  invitationResponseDueAt!: string;
+}
 export class ReviewerResponseDto {
   @IsString()
   @IsIn(["ACCEPTED", "DECLINED"])
@@ -95,4 +125,45 @@ export class ReviewerResponseDto {
 
   @IsBoolean()
   confidentialityAgreementAccepted!: boolean;
+}
+
+export class RequestReviewDeadlineExtensionDto {
+  @IsDateString()
+  requestedDueAt!: string;
+
+  @IsString()
+  reason!: string;
+}
+
+export class ReviewDeadlineExtensionDecisionDto {
+  @IsOptional()
+  @IsString()
+  decisionNote?: string;
+}
+export class ConfirmReviewerSetDto {
+  @IsUUID()
+  manuscriptId!: string;
+
+  @IsUUID()
+  versionId!: string;
+
+  @IsUUID()
+  reviewRoundId!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsUUID("4", { each: true })
+  reviewerIds!: string[];
+
+  @IsOptional()
+  @IsDateString()
+  invitationResponseDueAt?: string;
+
+  @IsOptional()
+  @IsDateString()
+  reviewDueAt?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }

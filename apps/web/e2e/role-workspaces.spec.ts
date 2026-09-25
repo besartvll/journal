@@ -14,7 +14,7 @@ const workspaces = [
     email: "admin@example.org",
     route: "/admin/dashboard",
     heading: "System administrator dashboard",
-    menu: ["Dashboard", "Users", "Roles", "System settings", "Audit log"],
+    menu: ["Dashboard", "Users", "Roles", "Audit log"],
   },
   {
     role: "Editor-in-Chief",
@@ -47,7 +47,7 @@ const workspaces = [
   {
     role: "Author",
     email: "author@example.org",
-    route: "/author/dashboard",
+    route: "/dashboard",
     heading: "Author dashboard",
     menu: ["Dashboard", "Manuscripts", "Submit"],
   },
@@ -139,7 +139,7 @@ test("logout blocks a protected route", async ({ page }) => {
   await page.getByRole("button", { name: "Logout" }).click();
   await expect(page).toHaveURL(/\/login(?:\?redirect=.+)?$/);
 
-  await page.goto("/author/dashboard");
+  await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login\?redirect=/);
 });
 
@@ -296,3 +296,4 @@ async function login(page: import("@playwright/test").Page, email: string) {
   await page.waitForURL((url) => url.pathname === session.redirectTo);
   return session.accessToken;
 }
+

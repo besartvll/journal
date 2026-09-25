@@ -23,6 +23,7 @@ export type TransitionInput = {
   recipients?: WorkflowRecipient[];
   title?: string;
   metadata?: unknown;
+  systemContext?: "REVIEWER_CONTINUITY";
 };
 
 export type AppliedTransition = {
@@ -45,6 +46,205 @@ export class ManuscriptTransitionService {
     return result.manuscript;
   }
 
+  async applySystemRevisionContinuity(
+    tx: Prisma.TransactionClient,
+    input: {
+      manuscriptId: string;
+      reviewRoundId: string;
+      reason: string;
+      metadata?: unknown;
+    },
+  ): Promise<AppliedTransition> {
+    const manuscript = await tx.manuscript.findFirst({
+      where: {
+        id: input.manuscriptId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        manuscriptId: true,
+        status: true,
+        currentVersionId: true,
+        journalId: true,
+      },
+    });
+
+    if (!manuscript) {
+      throw new NotFoundException("Manuscript not found");
+    }
+
+    if (!manuscript.currentVersionId) {
+      throw new ConflictException(
+        "A current manuscript version is required for revision continuity",
+      );
+    }
+
+    if (manuscript.status !== "REVISION_SUBMITTED") {
+      throw new ConflictException(
+        `Automatic revision continuity requires REVISION_SUBMITTED status, found ${manuscript.status}`,
+      );
+    }
+
+    const round = await tx.reviewRound.findFirst({
+      where: {
+        id: input.reviewRoundId,
+        manuscriptId: manuscript.id,
+        versionId: manuscript.currentVersionId,
+        status: {
+          not: "CANCELLED",
+        },
+      },
+      select: {
+        id: true,
+        roundNumber: true,
+        requiredReviewCount: true,
+      },
+    });
+
+    if (!round) {
+      throw new NotFoundException(
+        "Revision review round not found",
+      );
+    }
+
+    const recordedEmails: RecordedEmail[] = [];
+
+    await tx.manuscript.update({
+      where: {
+        id: manuscript.id,
+      },
+      data: {
+        status: "REVIEWER_SELECTION",
+        updatedById: null,
+      },
+    });
+
+    await tx.manuscriptStatusHistory.create({
+      data: {
+        manuscriptId: manuscript.id,
+        versionId: manuscript.currentVersionId,
+        previousStatus: "REVISION_SUBMITTED",
+        newStatus: "REVIEWER_SELECTION",
+        changedById: null,
+        reason:
+          "Revision review continuity prepared automatically by the system.",
+      },
+    });
+
+    await tx.reviewRound.update({
+      where: {
+        id: round.id,
+      },
+      data: {
+        status: "REVIEWER_SELECTION",
+      },
+    });
+
+    recordedEmails.push(
+      ...(await this.events.record(tx, {
+        actor: null,
+        action: "workflow.revision_continuity_started",
+        entityType: "ReviewRound",
+        entityId: round.id,
+        manuscriptId: manuscript.id,
+        versionId: manuscript.currentVersionId,
+        reviewRoundId: round.id,
+        journalId: manuscript.journalId,
+        previousValues: {
+          manuscriptStatus: "REVISION_SUBMITTED",
+        },
+        newValues: {
+          manuscriptStatus: "REVIEWER_SELECTION",
+          roundNumber: round.roundNumber,
+        },
+        metadata: input.metadata,
+        title: `Revision review round ${round.roundNumber} continued automatically - ${manuscript.manuscriptId}`,
+        body: input.reason,
+        recipients: [],
+      })),
+    );
+
+    const accepted = await tx.reviewerAssignment.count({
+      where: {
+        reviewRoundId: round.id,
+        active: true,
+        invitationResponse: "ACCEPTED",
+        confidentialityAgreementAccepted: true,
+      },
+    });
+
+    if (accepted >= round.requiredReviewCount) {
+      await tx.manuscript.update({
+        where: {
+          id: manuscript.id,
+        },
+        data: {
+          status: "UNDER_REVIEW",
+          updatedById: null,
+        },
+      });
+
+      await tx.manuscriptStatusHistory.create({
+        data: {
+          manuscriptId: manuscript.id,
+          versionId: manuscript.currentVersionId,
+          previousStatus: "REVIEWER_SELECTION",
+          newStatus: "UNDER_REVIEW",
+          changedById: null,
+          reason: `${accepted} continuing Reviewers were activated automatically.`,
+        },
+      });
+
+      await tx.reviewRound.update({
+        where: {
+          id: round.id,
+        },
+        data: {
+          status: "UNDER_REVIEW",
+          startedAt: new Date(),
+        },
+      });
+
+      recordedEmails.push(
+        ...(await this.events.record(tx, {
+          actor: null,
+          action: "workflow.start_review",
+          entityType: "Manuscript",
+          entityId: manuscript.id,
+          manuscriptId: manuscript.id,
+          versionId: manuscript.currentVersionId,
+          reviewRoundId: round.id,
+          journalId: manuscript.journalId,
+          previousValues: {
+            status: "REVIEWER_SELECTION",
+          },
+          newValues: {
+            status: "UNDER_REVIEW",
+          },
+          metadata: {
+            reviewerContinuity: true,
+            acceptedReviewerCount: accepted,
+          },
+          title: `Peer review restarted automatically - ${manuscript.manuscriptId}`,
+          body: `${accepted} continuing Reviewers are ready to re-review the revised manuscript.`,
+          recipients: [],
+        })),
+      );
+    }
+
+    return {
+      manuscript: {
+        id: manuscript.id,
+        status:
+          accepted >= round.requiredReviewCount
+            ? "UNDER_REVIEW"
+            : "REVIEWER_SELECTION",
+        currentVersionId: manuscript.currentVersionId,
+      },
+      recordedEmails,
+    };
+  }
+
   async apply(
     tx: Prisma.TransactionClient,
     input: TransitionInput,
@@ -61,9 +261,19 @@ export class ManuscriptTransitionService {
       },
     });
     if (!manuscript) throw new NotFoundException("Manuscript not found");
+    const reviewerContinuityAutoStart =
+      input.action === "START_REVIEW" &&
+      input.systemContext === "REVIEWER_CONTINUITY" &&
+      ["MANAGING_EDITOR", "EDITOR_IN_CHIEF"].includes(
+        input.actor.activeRoleKey ?? "",
+      );
+
     if (
-      !input.actor.activeRoleKey ||
-      !definition.roles.includes(input.actor.activeRoleKey as never)
+      !reviewerContinuityAutoStart &&
+      (
+        !input.actor.activeRoleKey ||
+        !definition.roles.includes(input.actor.activeRoleKey as never)
+      )
     ) {
       throw new ForbiddenException(
         `The active ${input.actor.activeRoleKey ?? "unknown"} role cannot perform ${input.action}`,
@@ -229,6 +439,59 @@ export class ManuscriptTransitionService {
         throw new BadRequestException("An active Handling Editor is required");
     }
 
+    if (
+      [
+        "START_INITIAL_EDITORIAL_REVIEW",
+        "RECOMMEND_PRE_REVIEW_REJECT",
+      ].includes(input.action)
+    ) {
+      const assignment = await tx.editorAssignment.findFirst({
+        where: {
+          manuscriptId: manuscript.id,
+          editorId: input.actor.sub,
+          assignmentRole: "HANDLING_EDITOR",
+          active: true,
+        },
+      });
+
+      if (!assignment) {
+        throw new NotFoundException("Manuscript assignment not found");
+      }
+
+      if (
+        input.action === "RECOMMEND_PRE_REVIEW_REJECT" &&
+        (
+          assignment.initialEditorialRecommendation !== "REJECT" ||
+          !assignment.initialEditorialRationale ||
+          !assignment.initialEditorialRecommendedAt
+        )
+      ) {
+        throw new BadRequestException(
+          "A pre-review rejection recommendation must be recorded before transition",
+        );
+      }
+    }
+
+    if (input.action === "OVERRIDE_PRE_REVIEW_REJECT") {
+      const assignment = await tx.editorAssignment.findFirst({
+        where: {
+          manuscriptId: manuscript.id,
+          assignmentRole: "HANDLING_EDITOR",
+          active: true,
+          initialEditorialRecommendation: "REJECT",
+          initialEditorialRecommendedAt: { not: null },
+          initialEditorialResolvedAt: null,
+        },
+        orderBy: { assignedAt: "desc" },
+      });
+
+      if (!assignment) {
+        throw new BadRequestException(
+          "There is no unresolved pre-review rejection recommendation",
+        );
+      }
+    }
+
     const round = await tx.reviewRound.findFirst({
       where: {
         manuscriptId: manuscript.id,
@@ -238,6 +501,7 @@ export class ManuscriptTransitionService {
     });
     if (
       [
+        "CONFIRM_ROUND_HANDLING_EDITOR",
         "BEGIN_REVIEWER_SELECTION",
         "SEND_REVIEWER_INVITATIONS",
         "START_REVIEW",
@@ -247,6 +511,29 @@ export class ManuscriptTransitionService {
       !round
     ) {
       throw new BadRequestException("An active review round is required");
+    }
+    if (input.action === "CONFIRM_ROUND_HANDLING_EDITOR") {
+      if (!round) {
+        throw new BadRequestException(
+          "A review round is required before confirming the Handling Editor",
+        );
+      }
+
+      if (round.status !== "PREPARATION") {
+        throw new BadRequestException(
+          "The review round must be in preparation before confirming the Handling Editor",
+        );
+      }
+
+      if (
+        !round.confirmedHandlingEditorId ||
+        !round.handlingEditorConfirmedById ||
+        !round.handlingEditorConfirmedAt
+      ) {
+        throw new BadRequestException(
+          "The Handling Editor must be confirmed before reviewer selection begins",
+        );
+      }
     }
     if (input.action === "BEGIN_REVIEWER_SELECTION") {
       const assignment = await tx.editorAssignment.findFirst({
@@ -323,17 +610,18 @@ export class ManuscriptTransitionService {
       }
     }
 
+
     if (
       [
         "ACCEPT_MANUSCRIPT",
         "REQUEST_MINOR_REVISION",
         "REQUEST_MAJOR_REVISION",
-        "REJECT_MANUSCRIPT",
-      ].includes(input.action)
+      ].includes(input.action) ||
+      (input.action === "REJECT_MANUSCRIPT" && round)
     ) {
       if (!round) {
         throw new BadRequestException(
-          "A completed review round is required for a final editorial decision",
+          "A completed review round is required for this final editorial decision",
         );
       }
 
@@ -355,6 +643,26 @@ export class ManuscriptTransitionService {
       }
     }
 
+    if (input.action === "REJECT_MANUSCRIPT" && !round) {
+      const assignment = await tx.editorAssignment.findFirst({
+        where: {
+          manuscriptId: manuscript.id,
+          assignmentRole: "HANDLING_EDITOR",
+          active: true,
+          initialEditorialRecommendation: "REJECT",
+          initialEditorialRecommendedAt: { not: null },
+          initialEditorialResolvedAt: null,
+        },
+        orderBy: { assignedAt: "desc" },
+      });
+
+      if (!assignment?.initialEditorialRationale) {
+        throw new BadRequestException(
+          "A Handling Editor pre-review rejection recommendation is required",
+        );
+      }
+    }
+
     return round;
   }
 
@@ -365,7 +673,10 @@ export class ManuscriptTransitionService {
   ) {
     if (!reviewRoundId) return;
 
-    if (action === "BEGIN_REVIEWER_SELECTION") {
+    if (
+      action === "BEGIN_REVIEWER_SELECTION" ||
+      action === "CONFIRM_ROUND_HANDLING_EDITOR"
+    ) {
       await tx.reviewRound.update({
         where: { id: reviewRoundId },
         data: { status: "REVIEWER_SELECTION" },
@@ -398,3 +709,8 @@ function workflowTitle(action: WorkflowAction, reference: string | null) {
   const label = action.toLowerCase().replaceAll("_", " ");
   return `${label.charAt(0).toUpperCase()}${label.slice(1)} - ${reference ?? "manuscript"}`;
 }
+
+
+
+
+

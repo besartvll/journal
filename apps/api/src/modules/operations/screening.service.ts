@@ -111,12 +111,12 @@ export class ScreeningService {
           user,
         );
       }
-
       const authors = manuscript.authors.map(({ author }) => ({
         userId: author.userId ?? undefined,
         email: author.email,
         recipientType: "Author",
       }));
+
       const action =
         dto.outcome === "RETURN_FOR_CORRECTION"
           ? "RETURN_FOR_CORRECTION"

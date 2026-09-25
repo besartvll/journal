@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
-import { StartReviewRoundDto } from "./dto";
+import { ConfirmRoundHandlingEditorDto, StartReviewRoundDto } from "./dto";
 import { ReviewRoundsService } from "./review-rounds.service";
 
 @ApiBearerAuth()
@@ -33,4 +33,15 @@ export class ReviewRoundsController {
   ) {
     return this.rounds.start(manuscriptId, dto, user);
   }
+  @Post(":roundId/confirm-handling-editor")
+  @Permissions(PERMISSIONS.manuscriptsAssignEditor)
+  confirmHandlingEditor(
+    @Param("roundId") roundId: string,
+    @Body() dto: ConfirmRoundHandlingEditorDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.rounds.confirmHandlingEditor(roundId, dto, user);
+  }
 }
+
+
