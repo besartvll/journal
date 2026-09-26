@@ -19,6 +19,7 @@ function session(overrides: Record<string, unknown> = {}) {
     id: "session-1",
     userId: "user-1",
     activeRoleKey: "AUTHOR",
+    activeJournalId: "journal-1",
     revokedAt: null,
     expiresAt: new Date(Date.now() + 60_000),
     user: {
@@ -74,6 +75,9 @@ describe("RbacGuard", () => {
       } as never,
       {
         userSession: { findUnique: jest.fn().mockResolvedValue(session()) },
+        journal: {
+          findFirst: jest.fn().mockResolvedValue({ id: "journal-1" }),
+        },
       } as never,
     );
 
@@ -99,6 +103,9 @@ describe("RbacGuard", () => {
       } as never,
       {
         userSession: { findUnique: jest.fn().mockResolvedValue(session()) },
+        journal: {
+          findFirst: jest.fn().mockResolvedValue({ id: "journal-1" }),
+        },
       } as never,
     );
 
@@ -125,6 +132,9 @@ describe("RbacGuard", () => {
       } as never,
       {
         userSession: { findUnique: jest.fn().mockResolvedValue(current) },
+        journal: {
+          findFirst: jest.fn().mockResolvedValue({ id: "journal-1" }),
+        },
       } as never,
     );
 

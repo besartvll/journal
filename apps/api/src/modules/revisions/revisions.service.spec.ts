@@ -117,7 +117,6 @@ describe("RevisionsService", () => {
         versionNumber: 2,
         versionId: "26-JEA-0001-002",
         status: "DRAFT",
-        submittedById: "author-1",
       }),
     });
 

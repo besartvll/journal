@@ -1,5 +1,5 @@
 import { ConflictException } from "@nestjs/common";
-import JSZip = require("jszip");
+import JSZip from "jszip";
 import { StorageService } from "../../storage/storage.service";
 import { ProductionDocumentService } from "./production-document.service";
 

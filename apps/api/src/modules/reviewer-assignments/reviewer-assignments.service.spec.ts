@@ -140,6 +140,9 @@ describe("ReviewerAssignmentsService authorization", () => {
             manuscriptId: "26-JEA-0001",
             status: "REVIEWERS_INVITED",
             handlingEditorId: "editor-1",
+            journal: {
+              defaultReviewDays: 21,
+            },
           },
         }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -215,6 +218,9 @@ describe("ReviewerAssignmentsService authorization", () => {
         manuscriptId: "26-JEA-0001",
         status: "REVIEWERS_INVITED",
         handlingEditorId: "editor-1",
+        journal: {
+          defaultReviewDays: 21,
+        },
       },
     };
     const tx = {
@@ -832,7 +838,11 @@ describe("ReviewerAssignmentsService authorization", () => {
         update: jest.fn().mockResolvedValue(activatedB),
         create: jest.fn(),
         updateMany: jest.fn(),
-        count: jest.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(0),
+        count: jest
+          .fn()
+          .mockResolvedValueOnce(1)
+          .mockResolvedValueOnce(2)
+          .mockResolvedValueOnce(0),
       },
     };
 
@@ -894,7 +904,24 @@ describe("ReviewerAssignmentsService authorization", () => {
       }),
     );
 
-    expect(tx.reviewerAssignment.updateMany).not.toHaveBeenCalled();
+    expect(tx.reviewerAssignment.updateMany).toHaveBeenCalledWith({
+      where: {
+        reviewRoundId: "round-2",
+        active: true,
+        status: {
+          in: ["INVITATION_PENDING", "INVITATION_SENT"],
+        },
+        invitationResponse: "NO_RESPONSE",
+        invitationResponseDueAt: {
+          lt: expect.any(Date),
+        },
+      },
+      data: {
+        status: "NO_RESPONSE",
+        active: false,
+        declineReason: "Invitation expired without a response.",
+      },
+    });
 
     expect(transitions.apply).toHaveBeenCalledWith(
       tx,

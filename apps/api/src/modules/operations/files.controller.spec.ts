@@ -1173,6 +1173,10 @@ describe("FilesController resource authorization", () => {
       data: {
         typesetFileId: "typeset-file-1",
         typesettingCompletedAt: expect.any(Date),
+        status: "PROOFREADING",
+        proofreadFileId: null,
+        proofreadingStartedAt: null,
+        proofreadingCompletedAt: null,
       },
     });
   });
@@ -1370,6 +1374,10 @@ describe("FilesController resource authorization", () => {
       data: {
         typesetFileId: "typeset-file-1",
         typesettingCompletedAt: expect.any(Date),
+        status: "PROOFREADING",
+        proofreadFileId: null,
+        proofreadingStartedAt: null,
+        proofreadingCompletedAt: null,
       },
     });
   });

@@ -590,6 +590,9 @@ describe("ProductionService", () => {
       manuscript: {
         id: "manuscript-1",
         manuscriptId: "26-JEA-0001",
+        journal: {
+          settings: [],
+        },
       },
       acceptedSourceFile: acceptedSource,
       workingFile: null,
@@ -669,6 +672,7 @@ describe("ProductionService", () => {
           publishedAt: null,
         },
       }),
+      undefined,
     );
 
     expect(storage.putObjectBuffer).toHaveBeenCalledTimes(1);
@@ -753,6 +757,9 @@ describe("ProductionService", () => {
           manuscript: {
             id: "manuscript-1",
             manuscriptId: "26-JEA-0001",
+            journal: {
+              settings: [],
+            },
           },
           acceptedSourceFile: null,
           workingFile: existingFile,
@@ -835,6 +842,9 @@ describe("ProductionService", () => {
       manuscript: {
         id: "manuscript-1",
         manuscriptId: "26-JEA-0001",
+        journal: {
+          settings: [],
+        },
       },
       acceptedSourceFile: acceptedSource,
       workingFile: null,
@@ -929,6 +939,9 @@ describe("ProductionService", () => {
       manuscript: {
         id: "manuscript-1",
         manuscriptId: "26-JEA-0001",
+        journal: {
+          settings: [],
+        },
       },
       acceptedSourceFile: acceptedSource,
       workingFile: null,
@@ -1051,6 +1064,9 @@ describe("ProductionService", () => {
     const transaction = {
       productionRecord,
       userRole,
+      journalSetting: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
     };
 
     const prisma = {
@@ -1660,6 +1676,9 @@ describe("ProductionService", () => {
     const transaction = {
       productionRecord,
       manuscript,
+      publishedArticle: {
+        upsert: jest.fn().mockResolvedValue({}),
+      },
     };
 
     const prisma = {

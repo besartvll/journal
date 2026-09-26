@@ -1,3 +1,4 @@
+import { PERMISSIONS } from "@jms/shared";
 import { ConflictException } from "@nestjs/common";
 import { JournalsService } from "./journals.service";
 
@@ -6,7 +7,7 @@ describe("JournalsService", () => {
     sub: "user-1",
     email: "admin@example.org",
     sessionId: "session-1",
-    permissions: [],
+    permissions: [PERMISSIONS.journalsUpdate],
     roleKeys: ["SYSTEM_ADMINISTRATOR"],
     activeRoleKey: "SYSTEM_ADMINISTRATOR",
     journalIds: [],

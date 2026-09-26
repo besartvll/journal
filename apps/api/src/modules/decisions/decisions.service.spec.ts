@@ -211,7 +211,9 @@ it.each([
         decisionType,
         decisionLetter: "Please revise the manuscript.",
         includedReviewerComments: [],
-        revisionDueAt: "2026-09-23T00:00:00.000Z",
+        revisionDueAt: new Date(
+          Date.now() + 7 * 24 * 60 * 60 * 1000,
+        ).toISOString(),
       },
       {
         sub: "editor-in-chief-1",

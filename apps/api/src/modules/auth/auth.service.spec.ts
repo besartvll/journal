@@ -60,6 +60,15 @@ describe("AuthService login", () => {
         update: jest.fn().mockResolvedValue(user),
       },
       userSession: { create: jest.fn().mockResolvedValue({}) },
+      journal: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: role.journalId,
+            name: "Test Journal",
+            shortName: "TEST",
+          },
+        ]),
+      },
     };
     const jwt = { signAsync: jest.fn().mockResolvedValue("signed-token") };
     const audit = { log: jest.fn().mockResolvedValue(undefined) };
@@ -131,6 +140,9 @@ describe("AuthService login", () => {
 
   it("rejects switching to an unassigned workspace", async () => {
     const prisma = {
+      journal: {
+        findFirst: jest.fn().mockResolvedValue({ id: "journal-1" }),
+      },
       userRole: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const service = new AuthService(
@@ -183,12 +195,23 @@ describe("AuthService login", () => {
       ],
     };
     const prisma = {
+      journal: {
+        findFirst: jest.fn().mockResolvedValue({ id: role.journalId }),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: role.journalId,
+            name: "Test Journal",
+            shortName: "TEST",
+          },
+        ]),
+      },
       userRole: { findFirst: jest.fn().mockResolvedValue({ id: "role-2" }) },
       userSession: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       user: {
         findUniqueOrThrow: jest.fn().mockResolvedValue(multiRoleUser),
+        update: jest.fn().mockResolvedValue(multiRoleUser),
       },
     };
     const service = new AuthService(
@@ -218,7 +241,10 @@ describe("AuthService login", () => {
         revokedAt: null,
         expiresAt: { gt: expect.any(Date) },
       },
-      data: { activeRoleKey: "REVIEWER" },
+      data: {
+        activeRoleKey: "REVIEWER",
+        activeJournalId: role.journalId,
+      },
     });
     expect(user.activeRoleKey).toBe("REVIEWER");
     expect(user.redirectTo).toBe("/reviewer/dashboard");

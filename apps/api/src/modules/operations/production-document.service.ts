@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from "@nestjs/common";
-import JSZip = require("jszip");
+import JSZip from "jszip";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { StorageService } from "../../storage/storage.service";
@@ -524,7 +524,7 @@ function applyJeaPageLayout(
     content: string,
     closingTag: string,
   ): string => {
-    let cleaned = content
+    const cleaned = content
       .replace(/<w:headerReference\b[^>]*\/>/g, "")
       .replace(/<w:headerReference\b[\s\S]*?<\/w:headerReference>/g, "")
       .replace(/<w:footerReference\b[^>]*\/>/g, "")
@@ -1360,7 +1360,7 @@ function paragraphVisibleText(paragraphXml: string): string {
 }
 
 function isIntroductionHeading(value: string): boolean {
-  return /^(?:\d+(?:\.\d+)*[\.\s]*)?introduction[\s.:]*$/i.test(value.trim());
+  return /^(?:\d+(?:\.\d+)*[.\s]*)?introduction[\s.:]*$/i.test(value.trim());
 }
 
 function findIntroductionParagraphIndex(bodyXml: string): number {
@@ -1380,7 +1380,7 @@ function findIntroductionParagraphIndex(bodyXml: string): number {
 }
 
 function isReferencesHeading(value: string): boolean {
-  return /^(?:\d+(?:\.\d+)*[\.\s]*)?(?:references|list of references)[\s.:]*$/i.test(
+  return /^(?:\d+(?:\.\d+)*[.\s]*)?(?:references|list of references)[\s.:]*$/i.test(
     value.trim(),
   );
 }

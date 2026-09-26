@@ -1,4 +1,4 @@
-﻿import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
+import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
 import {
   findRouteMetadata,
   hasAnyPermission,
@@ -23,7 +23,10 @@ describe("workspace route and navigation metadata", () => {
     const submission = NAVIGATION.find(
       (item) => item.route === "/manuscripts/new",
     );
-    expect(submission?.workspaces).toEqual([ROLE_KEYS.author]);
+    expect(submission?.workspaces).toEqual([
+      ROLE_KEYS.registeredUser,
+      ROLE_KEYS.author,
+    ]);
     expect(
       hasAnyPermission(
         [PERMISSIONS.reviewsSubmit],
