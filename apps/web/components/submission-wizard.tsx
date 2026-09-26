@@ -405,18 +405,17 @@ export function SubmissionWizard() {
       ["Keywords", splitList(currentValues.keywords).join(", ") || "Missing"],
       ["JEL codes", currentValues.jelCodes.join(", ") || "Missing"],
       [
-          "Authors",
-          buildAuthors(currentValues)
-            .map((author, index) => {
-              const fullName =
-                `${author.firstName} ${author.lastName}`.trim();
+        "Authors",
+        buildAuthors(currentValues)
+          .map((author, index) => {
+            const fullName = `${author.firstName} ${author.lastName}`.trim();
 
-              return author.isCorresponding
-                ? `${index + 1}. ${fullName} (${author.email})`
-                : `${index + 1}. ${fullName}`;
-            })
-            .join(", "),
-        ],
+            return author.isCorresponding
+              ? `${index + 1}. ${fullName} (${author.email})`
+              : `${index + 1}. ${fullName}`;
+          })
+          .join(", "),
+      ],
       [
         "Files",
         files.length || currentExistingFiles.length
@@ -598,8 +597,7 @@ export function SubmissionWizard() {
     }));
 
     const isSingletonCategory =
-      category === "ANONYMOUS_MANUSCRIPT" ||
-      category === "TITLE_PAGE";
+      category === "ANONYMOUS_MANUSCRIPT" || category === "TITLE_PAGE";
 
     setFiles((current) =>
       isSingletonCategory
@@ -842,13 +840,11 @@ export function SubmissionWizard() {
           data-validation-field="authors"
         >
           <div>
-            <h3 className="text-lg font-semibold text-stone-900">
-              Authors
-            </h3>
+            <h3 className="text-lg font-semibold text-stone-900">Authors</h3>
 
             <p className="mt-1 text-sm text-stone-600">
-              Add all authors in the exact order in which they should appear
-              in the article. Select exactly one author as the corresponding
+              Add all authors in the exact order in which they should appear in
+              the article. Select exactly one author as the corresponding
               author.
             </p>
           </div>
@@ -888,7 +884,6 @@ export function SubmissionWizard() {
                           });
                         }}
                       />
-
                       Corresponding author
                     </label>
                   </div>
@@ -944,22 +939,15 @@ export function SubmissionWizard() {
                 </div>
 
                 <Field label="First name">
-                  <input
-                    {...register(`authors.${index}.firstName`)}
-                  />
+                  <input {...register(`authors.${index}.firstName`)} />
                 </Field>
 
                 <Field label="Last name">
-                  <input
-                    {...register(`authors.${index}.lastName`)}
-                  />
+                  <input {...register(`authors.${index}.lastName`)} />
                 </Field>
 
                 <Field label="Email">
-                  <input
-                    type="email"
-                    {...register(`authors.${index}.email`)}
-                  />
+                  <input type="email" {...register(`authors.${index}.email`)} />
                 </Field>
 
                 <Field label="Academic title">
@@ -970,15 +958,11 @@ export function SubmissionWizard() {
                 </Field>
 
                 <Field label="Affiliation">
-                  <input
-                    {...register(`authors.${index}.institution`)}
-                  />
+                  <input {...register(`authors.${index}.institution`)} />
                 </Field>
 
                 <Field label="Country">
-                  <input
-                    {...register(`authors.${index}.country`)}
-                  />
+                  <input {...register(`authors.${index}.country`)} />
                 </Field>
 
                 <div className="md:col-span-2">
@@ -1329,34 +1313,20 @@ function formValuesForDraft(manuscript: SavedManuscript): FormData {
   const authors = [...manuscript.authors]
     .sort((left, right) => left.authorOrder - right.authorOrder)
     .map((entry) => ({
-      firstName:
-        entry.firstNameSnapshot ?? entry.author.firstName ?? "",
-      lastName:
-        entry.lastNameSnapshot ?? entry.author.lastName ?? "",
-      email:
-        entry.emailSnapshot ?? entry.author.email ?? "",
+      firstName: entry.firstNameSnapshot ?? entry.author.firstName ?? "",
+      lastName: entry.lastNameSnapshot ?? entry.author.lastName ?? "",
+      email: entry.emailSnapshot ?? entry.author.email ?? "",
       institution:
         entry.institutionSnapshot ??
         entry.affiliation ??
         entry.author.institution ??
         "",
       academicTitle:
-        entry.academicTitleSnapshot ??
-        entry.author.academicTitle ??
-        "",
-      address:
-        entry.addressSnapshot ??
-        entry.author.address ??
-        "",
+        entry.academicTitleSnapshot ?? entry.author.academicTitle ?? "",
+      address: entry.addressSnapshot ?? entry.author.address ?? "",
 
-      country:
-        entry.countrySnapshot ??
-        entry.author.country ??
-        "",
-      orcid:
-        entry.orcidSnapshot ??
-        entry.author.orcid ??
-        "",
+      country: entry.countrySnapshot ?? entry.author.country ?? "",
+      orcid: entry.orcidSnapshot ?? entry.author.orcid ?? "",
       isCorresponding: entry.isCorresponding,
     }));
 
@@ -1608,9 +1578,3 @@ async function sha256(file: File) {
     .map((value) => value.toString(16).padStart(2, "0"))
     .join("");
 }
-
-
-
-
-
-

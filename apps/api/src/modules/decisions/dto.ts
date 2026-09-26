@@ -23,11 +23,7 @@ export class CreateDecisionDto {
 
   @IsString()
   @IsIn(FINAL_DECISION_TYPES)
-  decisionType!:
-    | "REJECT"
-    | "MAJOR_REVISION"
-    | "MINOR_REVISION"
-    | "ACCEPT";
+  decisionType!: "REJECT" | "MAJOR_REVISION" | "MINOR_REVISION" | "ACCEPT";
 
   @IsString()
   decisionLetter!: string;
@@ -49,9 +45,5 @@ export class PreviewDecisionLetterDto {
 
   @IsString()
   @IsIn(FINAL_DECISION_TYPES)
-  decisionType!:
-    | "REJECT"
-    | "MAJOR_REVISION"
-    | "MINOR_REVISION"
-    | "ACCEPT";
+  decisionType!: "REJECT" | "MAJOR_REVISION" | "MINOR_REVISION" | "ACCEPT";
 }

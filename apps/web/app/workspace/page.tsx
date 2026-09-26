@@ -23,7 +23,7 @@ export default function WorkspacePage() {
       : user?.activeJournalId &&
           journals.some((journal) => journal.id === user.activeJournalId)
         ? user.activeJournalId
-        : journals[0]?.id ?? "";
+        : (journals[0]?.id ?? "");
 
   const [journalId, setJournalId] = useState("");
   const [working, setWorking] = useState(false);

@@ -477,4 +477,3 @@ function sessionFixture(
     user,
   };
 }
-

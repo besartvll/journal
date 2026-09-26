@@ -113,11 +113,7 @@ export class AuthController {
 
   @Get("me")
   me(@CurrentUser() user: RequestUser) {
-    return this.auth.me(
-      user.sub,
-      user.activeRoleKey,
-      user.activeJournalId,
-    );
+    return this.auth.me(user.sub, user.activeRoleKey, user.activeJournalId);
   }
 
   @Post("workspace")
@@ -126,11 +122,7 @@ export class AuthController {
     @Body() dto: SwitchWorkspaceDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.auth.switchWorkspace(
-      user,
-      dto.roleKey,
-      dto.journalId,
-    );
+    return this.auth.switchWorkspace(user, dto.roleKey, dto.journalId);
   }
 
   @Post("logout-all")
@@ -200,9 +192,7 @@ export class AuthController {
       .map((cookie) => cookie.trim())
       .find((cookie) => cookie.startsWith(`${name}=`));
 
-    return match
-      ? decodeURIComponent(match.slice(name.length + 1))
-      : undefined;
+    return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined;
   }
 
   private cookieName() {
@@ -245,8 +235,7 @@ export class AuthController {
         process.env.JWT_REFRESH_EXPIRES_IN ??
           process.env.JWT_REFRESH_TTL ??
           "7d",
-      ) ??
-      7 * 24 * 60 * 60 * 1000
+      ) ?? 7 * 24 * 60 * 60 * 1000
     );
   }
 }

@@ -113,7 +113,11 @@ describe("FilesController resource authorization", () => {
         visibility: { in: ["REVIEWER_VISIBLE", "PUBLIC"] },
         versionId: "version-1",
         category: {
-          in: ["ANONYMOUS_MANUSCRIPT", "ANONYMOUS_SUPPLEMENTARY", "CLEAN_REVISION"],
+          in: [
+            "ANONYMOUS_MANUSCRIPT",
+            "ANONYMOUS_SUPPLEMENTARY",
+            "CLEAN_REVISION",
+          ],
         },
         processingStatus: "APPROVED",
         reviewerApprovedAt: { not: null },
@@ -156,7 +160,11 @@ describe("FilesController resource authorization", () => {
         visibility: { in: ["REVIEWER_VISIBLE", "PUBLIC"] },
         versionId: "version-1",
         category: {
-          in: ["ANONYMOUS_MANUSCRIPT", "ANONYMOUS_SUPPLEMENTARY", "CLEAN_REVISION"],
+          in: [
+            "ANONYMOUS_MANUSCRIPT",
+            "ANONYMOUS_SUPPLEMENTARY",
+            "CLEAN_REVISION",
+          ],
         },
         processingStatus: "APPROVED",
         reviewerApprovedAt: { not: null },
@@ -299,9 +307,8 @@ describe("FilesController resource authorization", () => {
       },
       manuscriptFile,
       manuscriptVersionFile,
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback({ manuscriptFile, manuscriptVersionFile }),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback({ manuscriptFile, manuscriptVersionFile }),
       ),
     };
     const storage = {
@@ -568,12 +575,11 @@ describe("FilesController resource authorization", () => {
     const prisma = {
       manuscriptFile,
       productionRecord,
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback({
-            manuscriptFile,
-            productionRecord,
-          }),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback({
+          manuscriptFile,
+          productionRecord,
+        }),
       ),
     };
 
@@ -751,12 +757,11 @@ describe("FilesController resource authorization", () => {
     const prisma = {
       manuscriptFile,
       productionRecord,
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback({
-            manuscriptFile,
-            productionRecord,
-          }),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback({
+          manuscriptFile,
+          productionRecord,
+        }),
       ),
     };
 
@@ -791,9 +796,7 @@ describe("FilesController resource authorization", () => {
           journalIds: ["journal-1"],
         },
       ),
-    ).rejects.toThrow(
-      "Production is no longer in the copyediting stage",
-    );
+    ).rejects.toThrow("Production is no longer in the copyediting stage");
 
     expect(productionRecord.updateMany).toHaveBeenCalledWith({
       where: {
@@ -868,12 +871,11 @@ describe("FilesController resource authorization", () => {
     const prisma = {
       productionRecord: productionRecordModel,
       manuscriptFile,
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback({
-            manuscriptFile,
-            productionRecord: productionRecordModel,
-          }),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback({
+          manuscriptFile,
+          productionRecord: productionRecordModel,
+        }),
       ),
     };
 
@@ -1116,12 +1118,11 @@ describe("FilesController resource authorization", () => {
     const prisma = {
       manuscriptFile,
       productionRecord,
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback({
-            manuscriptFile,
-            productionRecord,
-          }),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback({
+          manuscriptFile,
+          productionRecord,
+        }),
       ),
     };
 
@@ -1316,12 +1317,11 @@ describe("FilesController resource authorization", () => {
     const prisma = {
       manuscriptFile,
       productionRecord,
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback({
-            manuscriptFile,
-            productionRecord,
-          }),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback({
+          manuscriptFile,
+          productionRecord,
+        }),
       ),
     };
 
@@ -1428,12 +1428,11 @@ describe("FilesController resource authorization", () => {
     const prisma = {
       manuscriptFile,
       productionRecord,
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback({
-            manuscriptFile,
-            productionRecord,
-          }),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback({
+          manuscriptFile,
+          productionRecord,
+        }),
       ),
     };
 
@@ -1548,12 +1547,11 @@ describe("FilesController resource authorization", () => {
     const prisma = {
       manuscriptFile,
       productionRecord,
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback({
-            manuscriptFile,
-            productionRecord,
-          }),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback({
+          manuscriptFile,
+          productionRecord,
+        }),
       ),
     };
 

@@ -88,7 +88,9 @@ export function ProfileView() {
   const [publicationsLoading, setPublicationsLoading] = useState(true);
   const [syncingPublications, setSyncingPublications] = useState(false);
   const [publicationError, setPublicationError] = useState<string | null>(null);
-  const [publicationSuccess, setPublicationSuccess] = useState<string | null>(null);
+  const [publicationSuccess, setPublicationSuccess] = useState<string | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -140,9 +142,7 @@ export function ProfileView() {
       .catch((err) => {
         if (!cancelled) {
           setPublicationError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load publications.",
+            err instanceof Error ? err.message : "Unable to load publications.",
           );
         }
       })
@@ -162,7 +162,10 @@ export function ProfileView() {
 
     if (!orcidStatus) return;
 
-    const messages: Record<string, { type: "success" | "error"; text: string }> = {
+    const messages: Record<
+      string,
+      { type: "success" | "error"; text: string }
+    > = {
       connected: {
         type: "success",
         text: "Your ORCID iD has been connected and verified successfully.",
@@ -211,16 +214,10 @@ export function ProfileView() {
       setSuccess(null);
     }
 
-    window.history.replaceState(
-      {},
-      "",
-      window.location.pathname,
-    );
+    window.history.replaceState({}, "", window.location.pathname);
   }, []);
   function updateField(field: keyof EditableProfile, value: string) {
-    setForm((current) =>
-      current ? { ...current, [field]: value } : current,
-    );
+    setForm((current) => (current ? { ...current, [field]: value } : current));
   }
 
   function cancelEdit() {
@@ -253,9 +250,7 @@ export function ProfileView() {
       window.location.assign(payload.authorizationUrl);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to connect to ORCID.",
+        err instanceof Error ? err.message : "Unable to connect to ORCID.",
       );
       setConnectingOrcid(false);
     }
@@ -285,9 +280,7 @@ export function ProfileView() {
 
       setPublications(synchronizedPublications);
 
-      const count =
-        payload.synchronized ??
-        synchronizedPublications.length;
+      const count = payload.synchronized ?? synchronizedPublications.length;
 
       setPublicationSuccess(
         `${count} publication${count === 1 ? "" : "s"} synchronized with Crossref.`,
@@ -410,8 +403,20 @@ export function ProfileView() {
             description="Basic information associated with your account."
           >
             <div className="grid gap-5 md:grid-cols-2">
-              <Field label="First name" value={profile.firstName} editValue={form.firstName} editing={editing} onChange={(v) => updateField("firstName", v)} />
-              <Field label="Last name" value={profile.lastName} editValue={form.lastName} editing={editing} onChange={(v) => updateField("lastName", v)} />
+              <Field
+                label="First name"
+                value={profile.firstName}
+                editValue={form.firstName}
+                editing={editing}
+                onChange={(v) => updateField("firstName", v)}
+              />
+              <Field
+                label="Last name"
+                value={profile.lastName}
+                editValue={form.lastName}
+                editing={editing}
+                onChange={(v) => updateField("lastName", v)}
+              />
 
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
@@ -433,8 +438,20 @@ export function ProfileView() {
                 ) : null}
               </div>
 
-              <Field label="Phone" value={profile.phone} editValue={form.phone} editing={editing} onChange={(v) => updateField("phone", v)} />
-              <Field label="Country" value={profile.country} editValue={form.country} editing={editing} onChange={(v) => updateField("country", v)} />
+              <Field
+                label="Phone"
+                value={profile.phone}
+                editValue={form.phone}
+                editing={editing}
+                onChange={(v) => updateField("phone", v)}
+              />
+              <Field
+                label="Country"
+                value={profile.country}
+                editValue={form.country}
+                editing={editing}
+                onChange={(v) => updateField("country", v)}
+              />
             </div>
           </Section>
 
@@ -443,13 +460,45 @@ export function ProfileView() {
             description="Your current academic or professional affiliation."
           >
             <div className="grid gap-5 md:grid-cols-2">
-              <Field label="Institution" value={profile.institution} editValue={form.institution} editing={editing} onChange={(v) => updateField("institution", v)} />
-              <Field label="Department / Faculty" value={profile.department} editValue={form.department} editing={editing} onChange={(v) => updateField("department", v)} />
-              <Field label="Academic title" value={profile.academicTitle} editValue={form.academicTitle} editing={editing} onChange={(v) => updateField("academicTitle", v)} />
-              <Field label="Institutional profile" value={profile.institutionalProfileUrl} editValue={form.institutionalProfileUrl} editing={editing} type="url" onChange={(v) => updateField("institutionalProfileUrl", v)} />
+              <Field
+                label="Institution"
+                value={profile.institution}
+                editValue={form.institution}
+                editing={editing}
+                onChange={(v) => updateField("institution", v)}
+              />
+              <Field
+                label="Department / Faculty"
+                value={profile.department}
+                editValue={form.department}
+                editing={editing}
+                onChange={(v) => updateField("department", v)}
+              />
+              <Field
+                label="Academic title"
+                value={profile.academicTitle}
+                editValue={form.academicTitle}
+                editing={editing}
+                onChange={(v) => updateField("academicTitle", v)}
+              />
+              <Field
+                label="Institutional profile"
+                value={profile.institutionalProfileUrl}
+                editValue={form.institutionalProfileUrl}
+                editing={editing}
+                type="url"
+                onChange={(v) => updateField("institutionalProfileUrl", v)}
+              />
 
               <div className="md:col-span-2">
-                <Field label="Biography" value={profile.biography} editValue={form.biography} editing={editing} multiline onChange={(v) => updateField("biography", v)} />
+                <Field
+                  label="Biography"
+                  value={profile.biography}
+                  editValue={form.biography}
+                  editing={editing}
+                  multiline
+                  onChange={(v) => updateField("biography", v)}
+                />
               </div>
             </div>
           </Section>
@@ -472,211 +521,262 @@ export function ProfileView() {
                     className="mt-2 w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
                   />
                 ) : (
-                    <div className="mt-2 space-y-3">
-                      <div className="flex flex-wrap items-center gap-2 text-sm text-stone-950">
-                        {profile.orcid ? (
-                          <a
-                            href={`https://orcid.org/${profile.orcid}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-moss hover:underline"
-                          >
-                            {profile.orcid}
-                            <ExternalLink size={13} />
-                          </a>
-                        ) : (
-                          <span>Not provided</span>
-                        )}
+                  <div className="mt-2 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-stone-950">
+                      {profile.orcid ? (
+                        <a
+                          href={`https://orcid.org/${profile.orcid}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-moss hover:underline"
+                        >
+                          {profile.orcid}
+                          <ExternalLink size={13} />
+                        </a>
+                      ) : (
+                        <span>Not provided</span>
+                      )}
 
-                        {profile.orcidVerified ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                            <CheckCircle2 size={13} />
-                            Connected & verified
-                          </span>
-                        ) : profile.orcid ? (
-                          <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
-                            Unverified
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-stone-100 px-2 py-1 text-xs font-semibold text-stone-600">
-                            Not connected
-                          </span>
-                        )}
-                      </div>
-
-                      {!profile.orcidVerified ? (
-                        <div>
-                          <button
-                            type="button"
-                            onClick={connectOrcid}
-                            disabled={connectingOrcid}
-                            className="inline-flex items-center justify-center rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-800 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {connectingOrcid
-                              ? "Connecting to ORCID..."
-                              : "Connect ORCID"}
-                          </button>
-
-                          <p className="mt-2 max-w-xl text-xs leading-5 text-stone-500">
-                            Authenticate with ORCID to verify ownership of this ORCID iD.
-                          </p>
-                        </div>
-                      ) : null}
+                      {profile.orcidVerified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+                          <CheckCircle2 size={13} />
+                          Connected & verified
+                        </span>
+                      ) : profile.orcid ? (
+                        <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
+                          Unverified
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-stone-100 px-2 py-1 text-xs font-semibold text-stone-600">
+                          Not connected
+                        </span>
+                      )}
                     </div>
+
+                    {!profile.orcidVerified ? (
+                      <div>
+                        <button
+                          type="button"
+                          onClick={connectOrcid}
+                          disabled={connectingOrcid}
+                          className="inline-flex items-center justify-center rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-800 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {connectingOrcid
+                            ? "Connecting to ORCID..."
+                            : "Connect ORCID"}
+                        </button>
+
+                        <p className="mt-2 max-w-xl text-xs leading-5 text-stone-500">
+                          Authenticate with ORCID to verify ownership of this
+                          ORCID iD.
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
                 )}
               </div>
 
-              <Field label="Scopus Author ID" value={profile.scopusAuthorId} editValue={form.scopusAuthorId} editing={editing} onChange={(v) => updateField("scopusAuthorId", v)} />
-              <Field label="Web of Science ResearcherID" value={profile.wosResearcherId} editValue={form.wosResearcherId} editing={editing} onChange={(v) => updateField("wosResearcherId", v)} />
-              <Field label="Google Scholar" value={profile.googleScholarUrl} editValue={form.googleScholarUrl} editing={editing} type="url" onChange={(v) => updateField("googleScholarUrl", v)} />
-              <Field label="ResearchGate" value={profile.researchGateUrl} editValue={form.researchGateUrl} editing={editing} type="url" onChange={(v) => updateField("researchGateUrl", v)} />
-              <Field label="Semantic Scholar" value={profile.semanticScholarUrl} editValue={form.semanticScholarUrl} editing={editing} type="url" onChange={(v) => updateField("semanticScholarUrl", v)} />
-              <Field label="OpenAlex Author ID" value={profile.openAlexAuthorId} editValue={form.openAlexAuthorId} editing={editing} onChange={(v) => updateField("openAlexAuthorId", v)} />
-              <Field label="SSRN profile" value={profile.ssrnProfileUrl} editValue={form.ssrnProfileUrl} editing={editing} type="url" onChange={(v) => updateField("ssrnProfileUrl", v)} />
-              <Field label="RePEc Author ID" value={profile.repecAuthorId} editValue={form.repecAuthorId} editing={editing} onChange={(v) => updateField("repecAuthorId", v)} />
+              <Field
+                label="Scopus Author ID"
+                value={profile.scopusAuthorId}
+                editValue={form.scopusAuthorId}
+                editing={editing}
+                onChange={(v) => updateField("scopusAuthorId", v)}
+              />
+              <Field
+                label="Web of Science ResearcherID"
+                value={profile.wosResearcherId}
+                editValue={form.wosResearcherId}
+                editing={editing}
+                onChange={(v) => updateField("wosResearcherId", v)}
+              />
+              <Field
+                label="Google Scholar"
+                value={profile.googleScholarUrl}
+                editValue={form.googleScholarUrl}
+                editing={editing}
+                type="url"
+                onChange={(v) => updateField("googleScholarUrl", v)}
+              />
+              <Field
+                label="ResearchGate"
+                value={profile.researchGateUrl}
+                editValue={form.researchGateUrl}
+                editing={editing}
+                type="url"
+                onChange={(v) => updateField("researchGateUrl", v)}
+              />
+              <Field
+                label="Semantic Scholar"
+                value={profile.semanticScholarUrl}
+                editValue={form.semanticScholarUrl}
+                editing={editing}
+                type="url"
+                onChange={(v) => updateField("semanticScholarUrl", v)}
+              />
+              <Field
+                label="OpenAlex Author ID"
+                value={profile.openAlexAuthorId}
+                editValue={form.openAlexAuthorId}
+                editing={editing}
+                onChange={(v) => updateField("openAlexAuthorId", v)}
+              />
+              <Field
+                label="SSRN profile"
+                value={profile.ssrnProfileUrl}
+                editValue={form.ssrnProfileUrl}
+                editing={editing}
+                type="url"
+                onChange={(v) => updateField("ssrnProfileUrl", v)}
+              />
+              <Field
+                label="RePEc Author ID"
+                value={profile.repecAuthorId}
+                editValue={form.repecAuthorId}
+                editing={editing}
+                onChange={(v) => updateField("repecAuthorId", v)}
+              />
             </div>
           </Section>
-            <Section
-              title="Publications"
-              description="Publications retrieved from Crossref using the ORCID iD associated with your scholarly profile."
-            >
-              <div className="space-y-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-stone-950">
-                      {publicationsLoading
-                        ? "Loading publications..."
-                        : `${publications.length} publication${publications.length === 1 ? "" : "s"}`}
-                    </p>
+          <Section
+            title="Publications"
+            description="Publications retrieved from Crossref using the ORCID iD associated with your scholarly profile."
+          >
+            <div className="space-y-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-medium text-stone-950">
+                    {publicationsLoading
+                      ? "Loading publications..."
+                      : `${publications.length} publication${publications.length === 1 ? "" : "s"}`}
+                  </p>
 
-                    <p className="mt-1 text-xs leading-5 text-stone-500">
-                      Synchronize publication metadata associated with your ORCID iD from Crossref.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={syncPublications}
-                    disabled={
-                      syncingPublications ||
-                      publicationsLoading ||
-                      !profile.orcid
-                    }
-                    className="inline-flex items-center justify-center rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {syncingPublications
-                      ? "Syncing with Crossref..."
-                      : "Sync with Crossref"}
-                  </button>
+                  <p className="mt-1 text-xs leading-5 text-stone-500">
+                    Synchronize publication metadata associated with your ORCID
+                    iD from Crossref.
+                  </p>
                 </div>
 
-                {!profile.orcid ? (
-                  <div className="border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                    Add an ORCID iD to your profile before synchronizing publications.
-                  </div>
-                ) : null}
-
-                {publicationSuccess ? (
-                  <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    {publicationSuccess}
-                  </div>
-                ) : null}
-
-                {publicationError ? (
-                  <div className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                    {publicationError}
-                  </div>
-                ) : null}
-
-                {!publicationsLoading &&
-                publications.length === 0 &&
-                profile.orcid ? (
-                  <div className="border border-stone-200 bg-stone-50 px-4 py-5">
-                    <p className="text-sm font-medium text-stone-900">
-                      No publications synchronized yet.
-                    </p>
-                    <p className="mt-1 text-sm text-stone-500">
-                      Select Sync with Crossref to retrieve publications associated with your ORCID iD.
-                    </p>
-                  </div>
-                ) : null}
-
-                {publications.length > 0 ? (
-                  <div className="divide-y divide-stone-200 border border-stone-200">
-                    {publications.map((publication) => (
-                      <article
-                        key={publication.id}
-                        className="px-5 py-4"
-                      >
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                          <div className="min-w-0">
-                            <h4 className="text-sm font-semibold leading-6 text-stone-950">
-                              {publication.title}
-                            </h4>
-
-                            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-stone-600">
-                              {publication.journalName ? (
-                                <span>{publication.journalName}</span>
-                              ) : null}
-
-                              {publication.publicationYear ? (
-                                <span>· {publication.publicationYear}</span>
-                              ) : null}
-
-                              {publication.volume ? (
-                                <span>· Vol. {publication.volume}</span>
-                              ) : null}
-
-                              {publication.issue ? (
-                                <span>({publication.issue})</span>
-                              ) : null}
-
-                              {publication.pages ? (
-                                <span>· {publication.pages}</span>
-                              ) : null}
-                            </div>
-
-                            {publication.publisher ? (
-                              <p className="mt-1 text-xs text-stone-500">
-                                {publication.publisher}
-                              </p>
-                            ) : null}
-
-                            {publication.doi ? (
-                              <a
-                                href={`https://doi.org/${publication.doi}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-moss hover:underline"
-                              >
-                                DOI: {publication.doi}
-                                <ExternalLink size={12} />
-                              </a>
-                            ) : null}
-                          </div>
-
-                          <div className="flex shrink-0 flex-wrap gap-2">
-                            <span className="rounded-full bg-stone-100 px-2 py-1 text-xs font-semibold text-stone-600">
-                              Crossref
-                            </span>
-
-                            {publication.verifiedByOrcid ? (
-                              <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                                Verified ORCID
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
-                                ORCID match
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={syncPublications}
+                  disabled={
+                    syncingPublications || publicationsLoading || !profile.orcid
+                  }
+                  className="inline-flex items-center justify-center rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {syncingPublications
+                    ? "Syncing with Crossref..."
+                    : "Sync with Crossref"}
+                </button>
               </div>
-            </Section>
+
+              {!profile.orcid ? (
+                <div className="border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  Add an ORCID iD to your profile before synchronizing
+                  publications.
+                </div>
+              ) : null}
+
+              {publicationSuccess ? (
+                <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                  {publicationSuccess}
+                </div>
+              ) : null}
+
+              {publicationError ? (
+                <div className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                  {publicationError}
+                </div>
+              ) : null}
+
+              {!publicationsLoading &&
+              publications.length === 0 &&
+              profile.orcid ? (
+                <div className="border border-stone-200 bg-stone-50 px-4 py-5">
+                  <p className="text-sm font-medium text-stone-900">
+                    No publications synchronized yet.
+                  </p>
+                  <p className="mt-1 text-sm text-stone-500">
+                    Select Sync with Crossref to retrieve publications
+                    associated with your ORCID iD.
+                  </p>
+                </div>
+              ) : null}
+
+              {publications.length > 0 ? (
+                <div className="divide-y divide-stone-200 border border-stone-200">
+                  {publications.map((publication) => (
+                    <article key={publication.id} className="px-5 py-4">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-semibold leading-6 text-stone-950">
+                            {publication.title}
+                          </h4>
+
+                          <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-stone-600">
+                            {publication.journalName ? (
+                              <span>{publication.journalName}</span>
+                            ) : null}
+
+                            {publication.publicationYear ? (
+                              <span>· {publication.publicationYear}</span>
+                            ) : null}
+
+                            {publication.volume ? (
+                              <span>· Vol. {publication.volume}</span>
+                            ) : null}
+
+                            {publication.issue ? (
+                              <span>({publication.issue})</span>
+                            ) : null}
+
+                            {publication.pages ? (
+                              <span>· {publication.pages}</span>
+                            ) : null}
+                          </div>
+
+                          {publication.publisher ? (
+                            <p className="mt-1 text-xs text-stone-500">
+                              {publication.publisher}
+                            </p>
+                          ) : null}
+
+                          {publication.doi ? (
+                            <a
+                              href={`https://doi.org/${publication.doi}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-moss hover:underline"
+                            >
+                              DOI: {publication.doi}
+                              <ExternalLink size={12} />
+                            </a>
+                          ) : null}
+                        </div>
+
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          <span className="rounded-full bg-stone-100 px-2 py-1 text-xs font-semibold text-stone-600">
+                            Crossref
+                          </span>
+
+                          {publication.verifiedByOrcid ? (
+                            <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+                              Verified ORCID
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
+                              ORCID match
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </Section>
         </div>
       ) : null}
     </AppShell>

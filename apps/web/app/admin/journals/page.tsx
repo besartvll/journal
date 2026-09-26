@@ -175,9 +175,7 @@ export default function JournalsAdminPage() {
           : {}),
         ...(form.issn.trim() ? { issn: form.issn.trim() } : {}),
         ...(form.eIssn.trim() ? { eIssn: form.eIssn.trim() } : {}),
-        ...(form.publisher.trim()
-          ? { publisher: form.publisher.trim() }
-          : {}),
+        ...(form.publisher.trim() ? { publisher: form.publisher.trim() } : {}),
         ...(form.website.trim() ? { website: form.website.trim() } : {}),
         contactEmail: form.contactEmail.trim(),
         ...(form.editorialOfficeAddress.trim()
@@ -409,13 +407,13 @@ export default function JournalsAdminPage() {
 
                           {canUpdate ? (
                             <button
-                            type="button"
-                            disabled={working}
-                            onClick={() => openEdit(journal)}
-                            className="rounded-md border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-                          >
-                            Edit
-                          </button>
+                              type="button"
+                              disabled={working}
+                              onClick={() => openEdit(journal)}
+                              className="rounded-md border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                            >
+                              Edit
+                            </button>
                           ) : null}
                         </>
                       ) : null}
@@ -521,9 +519,7 @@ export default function JournalsAdminPage() {
                   value={form.issn}
                   disabled={working}
                   placeholder="0000-0000"
-                  onChange={(event) =>
-                    updateField("issn", event.target.value)
-                  }
+                  onChange={(event) => updateField("issn", event.target.value)}
                 />
               </Field>
 
@@ -532,9 +528,7 @@ export default function JournalsAdminPage() {
                   value={form.eIssn}
                   disabled={working}
                   placeholder="0000-0000"
-                  onChange={(event) =>
-                    updateField("eIssn", event.target.value)
-                  }
+                  onChange={(event) => updateField("eIssn", event.target.value)}
                 />
               </Field>
 
@@ -582,10 +576,7 @@ export default function JournalsAdminPage() {
                     value={form.editorialOfficeAddress}
                     disabled={working}
                     onChange={(event) =>
-                      updateField(
-                        "editorialOfficeAddress",
-                        event.target.value,
-                      )
+                      updateField("editorialOfficeAddress", event.target.value)
                     }
                   />
                 </Field>

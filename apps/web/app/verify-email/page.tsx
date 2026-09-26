@@ -9,22 +9,12 @@ import {
   MailCheck,
   RotateCcw,
 } from "lucide-react";
-import {
-  FormEvent,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import { Button, Field } from "@jms/ui";
 import { AuthPanel } from "../../components/auth-panel";
 import { apiJson } from "../../lib/api-client";
 
-type VerificationState =
-  | "waiting"
-  | "verifying"
-  | "verified"
-  | "error";
+type VerificationState = "waiting" | "verifying" | "verified" | "error";
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
@@ -47,13 +37,10 @@ function VerifyEmailContent() {
     setState("verifying");
     setMessage(null);
 
-    apiJson<{ ok: boolean; verified: boolean }>(
-      "/auth/verify-email",
-      {
-        method: "POST",
-        body: JSON.stringify({ token }),
-      },
-    )
+    apiJson<{ ok: boolean; verified: boolean }>("/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    })
       .then(() => {
         setState("verified");
       })
@@ -83,13 +70,10 @@ function VerifyEmailContent() {
     setResending(true);
 
     try {
-      await apiJson<{ ok: boolean }>(
-        "/auth/resend-verification",
-        {
-          method: "POST",
-          body: JSON.stringify({ email }),
-        },
-      );
+      await apiJson<{ ok: boolean }>("/auth/resend-verification", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      });
 
       setResendSuccess(true);
     } catch (resendError) {
@@ -137,9 +121,8 @@ function VerifyEmailContent() {
             </p>
 
             <p className="mt-2 leading-6 text-stone-600">
-              Your JEA account is now activated. You can sign in using
-              the email address and password you provided during
-              registration.
+              Your JEA account is now activated. You can sign in using the email
+              address and password you provided during registration.
             </p>
           </div>
 
@@ -173,8 +156,8 @@ function VerifyEmailContent() {
             </p>
 
             <p className="mt-2 leading-6 text-stone-600">
-              The verification link may be invalid, expired, or already
-              used. You can request a new verification email below.
+              The verification link may be invalid, expired, or already used.
+              You can request a new verification email below.
             </p>
           </div>
         ) : (
@@ -184,10 +167,9 @@ function VerifyEmailContent() {
             </p>
 
             <p className="mt-2 leading-6 text-stone-600">
-              We have sent a verification link to your email address.
-              Please open that message and select{" "}
-              <strong>Verify Email Address</strong> to activate your
-              account.
+              We have sent a verification link to your email address. Please
+              open that message and select <strong>Verify Email Address</strong>{" "}
+              to activate your account.
             </p>
 
             <p className="mt-2 text-xs leading-5 text-stone-500">
@@ -204,8 +186,8 @@ function VerifyEmailContent() {
 
         {resendSuccess ? (
           <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-            If an eligible unverified account exists for this email
-            address, a new verification message has been sent.
+            If an eligible unverified account exists for this email address, a
+            new verification message has been sent.
           </p>
         ) : null}
 

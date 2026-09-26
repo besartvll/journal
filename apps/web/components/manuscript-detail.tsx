@@ -119,8 +119,8 @@ type ProductionRecordView = {
   volumeId: string | null;
   issueId: string | null;
   pageRange: string | null;
-    publicUrl: string | null;
-  };
+  publicUrl: string | null;
+};
 
 type AuthorProofView = {
   productionRecordId: string;
@@ -244,11 +244,7 @@ type ReviewerCandidate = {
       reviewerCode: string | null;
       reviewerLabel: string | null;
       matchType: "EXACT" | "SUBCATEGORY" | "MAIN_CATEGORY" | "NONE";
-      expertiseLevel:
-        | "HIGH"
-        | "MODERATE"
-        | "WORKING_KNOWLEDGE"
-        | null;
+      expertiseLevel: "HIGH" | "MODERATE" | "WORKING_KNOWLEDGE" | null;
       verified: boolean;
       points: number;
       maximumPoints: number;
@@ -403,7 +399,8 @@ export function ManuscriptDetail({
   const [manuscript, setManuscript] = useState<Manuscript | null>(null);
   const [files, setFiles] = useState<ManuscriptFile[]>([]);
   const [screenings, setScreenings] = useState<ScreeningRecord[]>([]);
-  const [productionRecord, setProductionRecord] = useState<ProductionRecordView | null>(null);
+  const [productionRecord, setProductionRecord] =
+    useState<ProductionRecordView | null>(null);
   const [authorProof, setAuthorProof] = useState<AuthorProofView | null>(null);
   const [assignments, setAssignments] = useState<EditorAssignment[]>([]);
   const [editorialReviewRounds, setEditorialReviewRounds] = useState<
@@ -413,14 +410,12 @@ export function ManuscriptDetail({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const isAuthorWorkspace =
-  activeRole === ROLE_KEYS.registeredUser ||
-  activeRole === ROLE_KEYS.author;
+    activeRole === ROLE_KEYS.registeredUser || activeRole === ROLE_KEYS.author;
 
-const isEditorialWorkspace =
+  const isEditorialWorkspace =
     activeRole === ROLE_KEYS.managingEditor ||
     activeRole === ROLE_KEYS.editorInChief;
-  const isProductionWorkspace =
-    activeRole === ROLE_KEYS.productionEditor;
+  const isProductionWorkspace = activeRole === ROLE_KEYS.productionEditor;
   const canScreen =
     isEditorialWorkspace && hasPermission(PERMISSIONS.manuscriptsScreen);
   const canAssign =
@@ -441,7 +436,7 @@ const isEditorialWorkspace =
           loadedScreenings,
           loadedAssignments,
           loadedReviewRounds,
-            productionRecords,
+          productionRecords,
         ] = await Promise.all([
           authFetch(`/files/manuscript/${manuscriptId}`).then(
             parseResponse<ManuscriptFile[]>,
@@ -455,38 +450,32 @@ const isEditorialWorkspace =
           authFetch(`/review-rounds/manuscript/${manuscriptId}`).then(
             parseResponse<ReviewRound[]>,
           ),
-            authFetch("/production").then(
-              parseResponse<ProductionRecordView[]>,
-            ),
+          authFetch("/production").then(parseResponse<ProductionRecordView[]>),
         ]);
         setFiles(loadedFiles);
         setAuthorProof(null);
         setProductionRecord(
-            productionRecords.find(
-              (record) => record.manuscriptId === manuscriptId,
-            ) ?? null,
-          );
+          productionRecords.find(
+            (record) => record.manuscriptId === manuscriptId,
+          ) ?? null,
+        );
         setAuthorProof(null);
         setScreenings(loadedScreenings);
         setAssignments(loadedAssignments);
         setEditorialReviewRounds(loadedReviewRounds);
       } else if (isProductionWorkspace) {
-        const [loadedFiles, productionRecords] =
-          await Promise.all([
-            authFetch(`/files/manuscript/${manuscriptId}`).then(
-              parseResponse<ManuscriptFile[]>,
-            ),
-            authFetch("/production").then(
-              parseResponse<ProductionRecordView[]>,
-            ),
-          ]);
+        const [loadedFiles, productionRecords] = await Promise.all([
+          authFetch(`/files/manuscript/${manuscriptId}`).then(
+            parseResponse<ManuscriptFile[]>,
+          ),
+          authFetch("/production").then(parseResponse<ProductionRecordView[]>),
+        ]);
 
         setFiles(loadedFiles);
         setAuthorProof(null);
         setProductionRecord(
           productionRecords.find(
-            (record) =>
-              record.manuscriptId === manuscriptId,
+            (record) => record.manuscriptId === manuscriptId,
           ) ?? null,
         );
         setScreenings([]);
@@ -501,18 +490,15 @@ const isEditorialWorkspace =
 
         if (
           isAuthorWorkspace &&
-          [
-            "PROOFS_SENT",
-            "READY_FOR_PUBLICATION",
-            "PUBLISHED",
-          ].includes(loadedManuscript.status)
+          ["PROOFS_SENT", "READY_FOR_PUBLICATION", "PUBLISHED"].includes(
+            loadedManuscript.status,
+          )
         ) {
-          const loadedAuthorProof =
-            await parseResponse<AuthorProofView>(
-              await authFetch(
-                `/production/manuscript/${manuscriptId}/author-proof`,
-              ),
-            );
+          const loadedAuthorProof = await parseResponse<AuthorProofView>(
+            await authFetch(
+              `/production/manuscript/${manuscriptId}/author-proof`,
+            ),
+          );
 
           setAuthorProof(loadedAuthorProof);
         } else {
@@ -526,7 +512,14 @@ const isEditorialWorkspace =
     } finally {
       setLoading(false);
     }
-  }, [accessToken, authFetch, isAuthorWorkspace, isEditorialWorkspace, isProductionWorkspace, manuscriptId]);
+  }, [
+    accessToken,
+    authFetch,
+    isAuthorWorkspace,
+    isEditorialWorkspace,
+    isProductionWorkspace,
+    manuscriptId,
+  ]);
 
   useEffect(() => {
     void load();
@@ -557,7 +550,9 @@ const isEditorialWorkspace =
               className="inline-flex w-fit items-center gap-2 text-sm font-medium text-moss hover:underline"
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              {isAuthorWorkspace ? "Back to My manuscripts" : "Back to Manuscript register"}
+              {isAuthorWorkspace
+                ? "Back to My manuscripts"
+                : "Back to Manuscript register"}
             </Link>
           </nav>
           <header className="border-b border-stone-200 pb-5">
@@ -621,29 +616,29 @@ const isEditorialWorkspace =
               onSuccess={setSuccess}
             />
           ) : null}
-{isEditorialWorkspace &&
-            productionRecord &&
-            ["READY", "PUBLISHED"].includes(productionRecord.status) ? (
-              <FinalPublicationPanel
-                manuscript={manuscript}
-                production={productionRecord}
-                files={files}
-                reload={load}
-                onSuccess={setSuccess}
-              />
-            ) : null}
+          {isEditorialWorkspace &&
+          productionRecord &&
+          ["READY", "PUBLISHED"].includes(productionRecord.status) ? (
+            <FinalPublicationPanel
+              manuscript={manuscript}
+              production={productionRecord}
+              files={files}
+              reload={load}
+              onSuccess={setSuccess}
+            />
+          ) : null}
 
           {isAuthorWorkspace && authorProof ? (
-              <AuthorProofPanel
-                manuscript={manuscript}
-                proof={authorProof}
-                reload={load}
-                onSuccess={setSuccess}
-              />
-            ) : null}
+            <AuthorProofPanel
+              manuscript={manuscript}
+              proof={authorProof}
+              reload={load}
+              onSuccess={setSuccess}
+            />
+          ) : null}
 
-            {isAuthorWorkspace ? (
-              <AuthorRevisionPanel
+          {isAuthorWorkspace ? (
+            <AuthorRevisionPanel
               manuscript={manuscript}
               reload={load}
               onSuccess={setSuccess}
@@ -705,8 +700,7 @@ function PublicationPlacementPanel({
 }) {
   const { authFetch, hasPermission } = useAuth();
 
-  const canManagePublication =
-    hasPermission(PERMISSIONS.publicationManage);
+  const canManagePublication = hasPermission(PERMISSIONS.publicationManage);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -747,9 +741,7 @@ function PublicationPlacementPanel({
 
     let cancelled = false;
 
-    authFetch(
-      `/production/manuscript/${manuscript.id}/publication-options`,
-    )
+    authFetch(`/production/manuscript/${manuscript.id}/publication-options`)
       .then((response) =>
         parseResponse<{
           journal: {
@@ -796,16 +788,11 @@ function PublicationPlacementPanel({
     ) ?? null;
 
   const selectedIssue =
-    selectedVolume?.issues.find(
-      (issue) => issue.id === placement.issueId,
-    ) ?? null;
+    selectedVolume?.issues.find((issue) => issue.id === placement.issueId) ??
+    null;
 
   async function savePlacement() {
-    if (
-      busy ||
-      !canManagePublication ||
-      production.doi
-    ) {
+    if (busy || !canManagePublication || production.doi) {
       return;
     }
 
@@ -907,11 +894,7 @@ function PublicationPlacementPanel({
           Issue
           <select
             value={placement.issueId}
-            disabled={
-              busy ||
-              Boolean(production.doi) ||
-              !selectedVolume
-            }
+            disabled={busy || Boolean(production.doi) || !selectedVolume}
             onChange={(event) =>
               setPlacement((current) => ({
                 ...current,
@@ -958,9 +941,7 @@ function PublicationPlacementPanel({
           {selectedVolume
             ? `Volume ${selectedVolume.number} (${selectedVolume.year})`
             : ""}
-          {selectedIssue
-            ? ` · Issue ${selectedIssue.number}`
-            : ""}
+          {selectedIssue ? ` · Issue ${selectedIssue.number}` : ""}
         </div>
       ) : null}
 
@@ -969,16 +950,10 @@ function PublicationPlacementPanel({
           <Button
             type="button"
             variant="secondary"
-            disabled={
-              busy ||
-              !placement.volumeId ||
-              !placement.issueId
-            }
+            disabled={busy || !placement.volumeId || !placement.issueId}
             onClick={() => void savePlacement()}
           >
-            {busy
-              ? "Saving..."
-              : "Save Placement & Allocate DOI"}
+            {busy ? "Saving..." : "Save Placement & Allocate DOI"}
           </Button>
         </div>
       ) : null}
@@ -1047,9 +1022,7 @@ function FinalPublicationPanel({
   useEffect(() => {
     let cancelled = false;
 
-    authFetch(
-      `/production/manuscript/${manuscript.id}/publication-options`,
-    )
+    authFetch(`/production/manuscript/${manuscript.id}/publication-options`)
       .then((response) =>
         parseResponse<{
           journal: {
@@ -1091,9 +1064,8 @@ function FinalPublicationPanel({
   }, [authFetch, manuscript.id]);
 
   const finalProof = production.finalApprovedProofFileId
-    ? files.find(
-        (file) => file.id === production.finalApprovedProofFileId,
-      ) ?? null
+    ? (files.find((file) => file.id === production.finalApprovedProofFileId) ??
+      null)
     : null;
 
   const selectedVolume =
@@ -1102,9 +1074,8 @@ function FinalPublicationPanel({
     ) ?? null;
 
   const selectedIssue =
-    selectedVolume?.issues.find(
-      (issue) => issue.id === metadata.issueId,
-    ) ?? null;
+    selectedVolume?.issues.find((issue) => issue.id === metadata.issueId) ??
+    null;
 
   async function openFinalProof() {
     if (!finalProof || busyFileId) return;
@@ -1134,10 +1105,7 @@ function FinalPublicationPanel({
   }
 
   async function savePublicationMetadata() {
-    if (
-      metadataBusy ||
-      !hasPermission(PERMISSIONS.publicationManage)
-    ) {
+    if (metadataBusy || !hasPermission(PERMISSIONS.publicationManage)) {
       return;
     }
 
@@ -1158,8 +1126,7 @@ function FinalPublicationPanel({
               volumeId: metadata.volumeId || undefined,
               issueId: metadata.issueId || undefined,
               pageRange: metadata.pageRange.trim(),
-              publicUrl:
-                metadata.publicUrl.trim() || undefined,
+              publicUrl: metadata.publicUrl.trim() || undefined,
             }),
           },
         ),
@@ -1193,12 +1160,9 @@ function FinalPublicationPanel({
 
     try {
       await parseResponse(
-        await authFetch(
-          `/production/manuscript/${manuscript.id}/publish`,
-          {
-            method: "POST",
-          },
-        ),
+        await authFetch(`/production/manuscript/${manuscript.id}/publish`, {
+          method: "POST",
+        }),
       );
 
       onSuccess("The manuscript has been published successfully.");
@@ -1289,16 +1253,13 @@ function FinalPublicationPanel({
           {production.readyForPublicationAt ? (
             <p className="mt-2 text-sm text-stone-700">
               Ready for publication:{" "}
-              {new Date(
-                production.readyForPublicationAt,
-              ).toLocaleString()}
+              {new Date(production.readyForPublicationAt).toLocaleString()}
             </p>
           ) : null}
 
           {production.publishedAt ? (
             <p className="mt-2 text-sm font-medium text-emerald-800">
-              Published:{" "}
-              {new Date(production.publishedAt).toLocaleString()}
+              Published: {new Date(production.publishedAt).toLocaleString()}
             </p>
           ) : null}
 
@@ -1350,7 +1311,7 @@ function FinalPublicationPanel({
               {production.doi ?? "Not allocated"}
             </div>
           </div>
-<label className="text-sm font-medium text-stone-700">
+          <label className="text-sm font-medium text-stone-700">
             Volume
             <select
               value={metadata.volumeId}
@@ -1434,9 +1395,7 @@ function FinalPublicationPanel({
             {selectedVolume
               ? `Volume ${selectedVolume.number} (${selectedVolume.year})`
               : ""}
-            {selectedIssue
-              ? ` · Issue ${selectedIssue.number}`
-              : ""}
+            {selectedIssue ? ` · Issue ${selectedIssue.number}` : ""}
           </div>
         ) : null}
 
@@ -1448,9 +1407,7 @@ function FinalPublicationPanel({
               disabled={metadataBusy}
               onClick={() => void savePublicationMetadata()}
             >
-              {metadataBusy
-                ? "Saving..."
-                : "Save Publication Metadata"}
+              {metadataBusy ? "Saving..." : "Save Publication Metadata"}
             </Button>
           </div>
         ) : null}
@@ -1494,50 +1451,31 @@ function ProductionWorkflowPanel({
   const [proofUploadBusy, setProofUploadBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canManage =
-    hasPermission(PERMISSIONS.productionManage);
+  const canManage = hasPermission(PERMISSIONS.productionManage);
 
-  const workingFile =
-    production?.workingFileId
-      ? files.find(
-          (file) => file.id === production.workingFileId,
-        ) ?? null
-      : null;
+  const workingFile = production?.workingFileId
+    ? (files.find((file) => file.id === production.workingFileId) ?? null)
+    : null;
 
-  const copyeditedFile =
-    production?.copyeditedFileId
-      ? files.find(
-          (file) => file.id === production.copyeditedFileId,
-        ) ?? null
-      : null;
+  const copyeditedFile = production?.copyeditedFileId
+    ? (files.find((file) => file.id === production.copyeditedFileId) ?? null)
+    : null;
 
-  const typesetFile =
-    production?.typesetFileId
-      ? files.find(
-          (file) => file.id === production.typesetFileId,
-        ) ?? null
-      : null;
-  const proofreadFile =
-    production?.proofreadFileId
-      ? files.find(
-          (file) => file.id === production.proofreadFileId,
-        ) ?? null
-      : null;
-  const proofFile =
-    production?.proofFileId
-      ? files.find(
-          (file) => file.id === production.proofFileId,
-        ) ?? null
-      : null;
+  const typesetFile = production?.typesetFileId
+    ? (files.find((file) => file.id === production.typesetFileId) ?? null)
+    : null;
+  const proofreadFile = production?.proofreadFileId
+    ? (files.find((file) => file.id === production.proofreadFileId) ?? null)
+    : null;
+  const proofFile = production?.proofFileId
+    ? (files.find((file) => file.id === production.proofFileId) ?? null)
+    : null;
 
-  const authorAnnotatedProofFile =
-    production?.authorAnnotatedProofFileId
-      ? files.find(
-          (file) =>
-            file.id ===
-            production.authorAnnotatedProofFileId,
-        ) ?? null
-      : null;
+  const authorAnnotatedProofFile = production?.authorAnnotatedProofFileId
+    ? (files.find(
+        (file) => file.id === production.authorAnnotatedProofFileId,
+      ) ?? null)
+    : null;
 
   const stages = [
     {
@@ -1578,8 +1516,7 @@ function ProductionWorkflowPanel({
     },
   ];
 
-  let currentStage =
-    stages.findIndex((stage) => !stage.complete);
+  let currentStage = stages.findIndex((stage) => !stage.complete);
 
   if (currentStage < 0) {
     currentStage = stages.length - 1;
@@ -1594,17 +1531,12 @@ function ProductionWorkflowPanel({
 
     try {
       await parseResponse(
-        await authFetch(
-          `/production/manuscript/${manuscript.id}/start`,
-          {
-            method: "POST",
-          },
-        ),
+        await authFetch(`/production/manuscript/${manuscript.id}/start`, {
+          method: "POST",
+        }),
       );
 
-      onSuccess(
-        "Production has been started for this manuscript.",
-      );
+      onSuccess("Production has been started for this manuscript.");
 
       await reload();
     } catch (reason) {
@@ -2004,12 +1936,9 @@ function ProductionWorkflowPanel({
 
     try {
       await parseResponse(
-        await authFetch(
-          `/production/manuscript/${manuscript.id}/send-proofs`,
-          {
-            method: "POST",
-          },
-        ),
+        await authFetch(`/production/manuscript/${manuscript.id}/send-proofs`, {
+          method: "POST",
+        }),
       );
 
       onSuccess(
@@ -2047,9 +1976,7 @@ function ProductionWorkflowPanel({
         ),
       );
 
-      onSuccess(
-        "The manuscript has been marked ready for publication.",
-      );
+      onSuccess("The manuscript has been marked ready for publication.");
 
       await reload();
     } catch (reason) {
@@ -2072,17 +1999,12 @@ function ProductionWorkflowPanel({
 
     try {
       await parseResponse(
-        await authFetch(
-          `/production/manuscript/${manuscript.id}/publish`,
-          {
-            method: "POST",
-          },
-        ),
+        await authFetch(`/production/manuscript/${manuscript.id}/publish`, {
+          method: "POST",
+        }),
       );
 
-      onSuccess(
-        "The manuscript has been published successfully.",
-      );
+      onSuccess("The manuscript has been published successfully.");
 
       await reload();
     } catch (reason) {
@@ -2131,7 +2053,8 @@ function ProductionWorkflowPanel({
             Production Workflow
           </h3>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-stone-600">
-            Manage the accepted manuscript through copyediting, typesetting, proof review, final approval, and publication.
+            Manage the accepted manuscript through copyediting, typesetting,
+            proof review, final approval, and publication.
           </p>
         </div>
 
@@ -2149,36 +2072,38 @@ function ProductionWorkflowPanel({
       ) : null}
 
       {!production ? (
-          <div className="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-stone-950">
-                  Ready to start production
-                </p>
+        <div className="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-stone-950">
+                Ready to start production
+              </p>
 
-                <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-600">
-                  This manuscript has been accepted and is ready to enter the production workflow. Starting production will create the production record and enable copyediting, typesetting, proof review, and publication steps.
-                </p>
-              </div>
-
-              {canManage && manuscript.status === "ACCEPTED" ? (
-                <Button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void startProduction()}
-                >
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                  {busy ? "Starting..." : "Start Production"}
-                </Button>
-              ) : null}
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-600">
+                This manuscript has been accepted and is ready to enter the
+                production workflow. Starting production will create the
+                production record and enable copyediting, typesetting, proof
+                review, and publication steps.
+              </p>
             </div>
+
+            {canManage && manuscript.status === "ACCEPTED" ? (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => void startProduction()}
+              >
+                <CheckCircle2 size={16} aria-hidden="true" />
+                {busy ? "Starting..." : "Start Production"}
+              </Button>
+            ) : null}
           </div>
-        ) : (
+        </div>
+      ) : (
         <>
           <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {stages.map((stage, index) => {
-              const active =
-                index === currentStage && !stage.complete;
+              const active = index === currentStage && !stage.complete;
 
               return (
                 <li
@@ -2304,14 +2229,10 @@ function ProductionWorkflowPanel({
                   <Button
                     type="button"
                     disabled={busy}
-                    onClick={() =>
-                      void prepareForCopyediting()
-                    }
+                    onClick={() => void prepareForCopyediting()}
                   >
                     <Play size={16} aria-hidden="true" />
-                    {busy
-                      ? "Preparing..."
-                      : "Prepare for Copyediting"}
+                    {busy ? "Preparing..." : "Prepare for Copyediting"}
                   </Button>
                 ) : null}
               </div>
@@ -2351,7 +2272,8 @@ function ProductionWorkflowPanel({
                     </>
                   ) : (
                     <p className="mt-1 text-sm text-stone-600">
-                      A finalized copyedited manuscript is required before typesetting can begin.
+                      A finalized copyedited manuscript is required before
+                      typesetting can begin.
                     </p>
                   )}
                 </div>
@@ -2414,329 +2336,328 @@ function ProductionWorkflowPanel({
                 ) : null}
               </div>
             </div>
-          <div className="mt-4 rounded-lg border border-stone-200 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <FileText
-                  size={20}
-                  className="mt-0.5 shrink-0 text-stone-700"
-                  aria-hidden="true"
-                />
+            <div className="mt-4 rounded-lg border border-stone-200 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <FileText
+                    size={20}
+                    className="mt-0.5 shrink-0 text-stone-700"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <h4 className="text-sm font-semibold text-stone-950">
+                      Proofreading
+                    </h4>
+
+                    {proofreadFile ? (
+                      <>
+                        <p className="mt-1 text-sm text-stone-600">
+                          Proofread Manuscript
+                        </p>
+                        <p className="mt-1 text-sm font-medium text-stone-900">
+                          {proofreadFile.originalFilename}
+                        </p>
+                      </>
+                    ) : production.status === "PROOFREADING" ? (
+                      <p className="mt-1 text-sm text-stone-600">
+                        Review and correct the typeset manuscript for language
+                        and editorial errors, then upload the proofread DOC or
+                        DOCX file.
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm text-stone-600">
+                        A finalized typeset manuscript is required before
+                        proofreading can begin.
+                      </p>
+                    )}
+
+                    {production.proofreadingCompletedAt ? (
+                      <p className="mt-1 text-xs text-stone-500">
+                        Completed{" "}
+                        {new Date(
+                          production.proofreadingCompletedAt,
+                        ).toLocaleString()}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {production.status === "PROOFREADING" &&
+                  production.typesetFileId &&
+                  !production.proofreadFileId &&
+                  !production.proofreadingCompletedAt &&
+                  canManage ? (
+                    <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-stone-300 bg-white px-3 text-sm font-medium text-stone-900 hover:bg-stone-50">
+                      <FileText size={15} aria-hidden="true" />
+                      {proofreadUploadBusy
+                        ? "Uploading..."
+                        : "Upload Proofread Manuscript"}
+
+                      <input
+                        type="file"
+                        accept=".doc,.docx"
+                        className="sr-only"
+                        disabled={proofreadUploadBusy}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.currentTarget.value = "";
+
+                          if (file) {
+                            void uploadProofreadManuscript(file);
+                          }
+                        }}
+                      />
+                    </label>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            <div className="mt-4 rounded-lg border border-stone-200 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <FileText
+                    size={20}
+                    className="mt-0.5 shrink-0 text-stone-700"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <h4 className="text-sm font-semibold text-stone-950">
+                      Proof & Author Review
+                    </h4>
+
+                    {proofFile ? (
+                      <>
+                        <p className="mt-1 text-sm font-medium text-stone-900">
+                          {proofFile.originalFilename}
+                        </p>
+                        <p className="mt-1 text-xs text-stone-500">
+                          Author status:{" "}
+                          {formatStatus(production.authorProofStatus)}
+                        </p>
+                      </>
+                    ) : production.status === "CORRECTIONS_RECEIVED" ? (
+                      <p className="mt-1 text-sm text-stone-600">
+                        The author requested corrections. Prepare and upload a
+                        corrected PDF proof.
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm text-stone-600">
+                        Prepare and upload the final PDF proof from the
+                        proofread manuscript before sending it to the author.
+                      </p>
+                    )}
+
+                    {production.proofsSentAt ? (
+                      <p className="mt-1 text-xs text-stone-500">
+                        Last sent{" "}
+                        {new Date(production.proofsSentAt).toLocaleString()}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {((production.status === "PROOFREADING" &&
+                    production.proofreadFileId &&
+                    production.proofreadingCompletedAt) ||
+                    production.status === "CORRECTIONS_RECEIVED") &&
+                  production.typesetFileId &&
+                  canManage ? (
+                    <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-stone-300 bg-white px-3 text-sm font-medium text-stone-900 hover:bg-stone-50">
+                      <FileText size={15} aria-hidden="true" />
+                      {proofUploadBusy
+                        ? "Uploading..."
+                        : production.status === "CORRECTIONS_RECEIVED"
+                          ? "Upload Corrected Proof"
+                          : "Upload Proof PDF"}
+
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        className="sr-only"
+                        disabled={proofUploadBusy}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.currentTarget.value = "";
+
+                          if (file) {
+                            void uploadProductionProof(file);
+                          }
+                        }}
+                      />
+                    </label>
+                  ) : null}
+
+                  {proofFile ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busyFileId === proofFile.id}
+                      onClick={() => void openFile(proofFile)}
+                    >
+                      <Download size={15} aria-hidden="true" />
+                      {busyFileId === proofFile.id ? "Opening" : "Open Proof"}
+                    </Button>
+                  ) : null}
+
+                  {production.status === "PROOFS" &&
+                  production.proofFileId &&
+                  production.authorProofStatus === "NOT_SENT" &&
+                  canManage ? (
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void sendProofToAuthor()}
+                    >
+                      <Send size={16} aria-hidden="true" />
+                      {busy
+                        ? "Sending..."
+                        : production.proofCorrectionsFileId
+                          ? "Send Corrected Proof"
+                          : "Send Proof to Author"}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+
+              {production.authorProofStatus === "AWAITING_AUTHOR" ? (
+                <div className="mt-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                  Waiting for the submitting author to approve the proof or
+                  request corrections.
+                </div>
+              ) : null}
+
+              {production.authorProofStatus === "CORRECTIONS_REQUESTED" ? (
+                <div className="mt-4 rounded-md border border-yellow-200 bg-yellow-50 p-4 text-yellow-950">
+                  <p className="text-sm font-semibold">
+                    The author requested proof corrections.
+                  </p>
+
+                  {production.authorCorrectionNotes ? (
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide">
+                        Correction notes
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm leading-6">
+                        {production.authorCorrectionNotes}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {authorAnnotatedProofFile ? (
+                    <div className="mt-3 rounded-md border border-yellow-200 bg-white p-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide">
+                        Annotated proof
+                      </p>
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FileText
+                            size={17}
+                            className="shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-sm font-medium">
+                            {authorAnnotatedProofFile.originalFilename}
+                          </span>
+                        </div>
+
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={busyFileId === authorAnnotatedProofFile.id}
+                          onClick={() =>
+                            void openFile(authorAnnotatedProofFile)
+                          }
+                        >
+                          <Download size={15} aria-hidden="true" />
+                          {busyFileId === authorAnnotatedProofFile.id
+                            ? "Opening..."
+                            : "Open Annotated Proof"}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <p className="mt-3 text-sm">
+                    Prepare and upload a corrected PDF proof, then send it to
+                    the author for another review.
+                  </p>
+                </div>
+              ) : null}
+
+              {production.authorProofStatus === "APPROVED" ? (
+                <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                  The author approved the current proof.
+                </div>
+              ) : null}
+            </div>
+
+            <div className="mt-4 rounded-lg border border-stone-200 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h4 className="text-sm font-semibold text-stone-950">
-                    Proofreading
+                    Final Approval & Publication
                   </h4>
 
-                  {proofreadFile ? (
-                    <>
-                      <p className="mt-1 text-sm text-stone-600">
-                        Proofread Manuscript
-                      </p>
-                      <p className="mt-1 text-sm font-medium text-stone-900">
-                        {proofreadFile.originalFilename}
-                      </p>
-                    </>
-                  ) : production.status === "PROOFREADING" ? (
-                    <p className="mt-1 text-sm text-stone-600">
-                      Review and correct the typeset manuscript for language and editorial errors,
-                      then upload the proofread DOC or DOCX file.
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-sm text-stone-600">
-                      A finalized typeset manuscript is required before proofreading can begin.
-                    </p>
-                  )}
+                  <p className="mt-1 text-sm text-stone-600">
+                    Confirm the author-approved proof as final before
+                    publication.
+                  </p>
 
-                  {production.proofreadingCompletedAt ? (
+                  {production.readyForPublicationAt ? (
                     <p className="mt-1 text-xs text-stone-500">
-                      Completed{" "}
+                      Ready for publication{" "}
                       {new Date(
-                        production.proofreadingCompletedAt,
+                        production.readyForPublicationAt,
                       ).toLocaleString()}
                     </p>
                   ) : null}
-                </div>
-              </div>
 
-              <div className="flex flex-wrap gap-2">
-                {production.status === "PROOFREADING" &&
-                production.typesetFileId &&
-                !production.proofreadFileId &&
-                !production.proofreadingCompletedAt &&
-                canManage ? (
-                  <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-stone-300 bg-white px-3 text-sm font-medium text-stone-900 hover:bg-stone-50">
-                    <FileText size={15} aria-hidden="true" />
-                    {proofreadUploadBusy
-                      ? "Uploading..."
-                      : "Upload Proofread Manuscript"}
-
-                    <input
-                      type="file"
-                      accept=".doc,.docx"
-                      className="sr-only"
-                      disabled={proofreadUploadBusy}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        event.currentTarget.value = "";
-
-                        if (file) {
-                          void uploadProofreadManuscript(file);
-                        }
-                      }}
-                    />
-                  </label>
-                ) : null}
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 rounded-lg border border-stone-200 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <FileText
-                  size={20}
-                  className="mt-0.5 shrink-0 text-stone-700"
-                  aria-hidden="true"
-                />
-                <div>
-                  <h4 className="text-sm font-semibold text-stone-950">
-                    Proof & Author Review
-                  </h4>
-
-                  {proofFile ? (
-                    <>
-                      <p className="mt-1 text-sm font-medium text-stone-900">
-                        {proofFile.originalFilename}
-                      </p>
-                      <p className="mt-1 text-xs text-stone-500">
-                        Author status: {formatStatus(production.authorProofStatus)}
-                      </p>
-                    </>
-                  ) : production.status === "CORRECTIONS_RECEIVED" ? (
-                    <p className="mt-1 text-sm text-stone-600">
-                      The author requested corrections. Prepare and upload a corrected PDF proof.
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-sm text-stone-600">
-                      Prepare and upload the final PDF proof from the proofread manuscript before sending it to the author.
-                    </p>
-                  )}
-
-                  {production.proofsSentAt ? (
-                    <p className="mt-1 text-xs text-stone-500">
-                      Last sent{" "}
-                      {new Date(production.proofsSentAt).toLocaleString()}
+                  {production.publishedAt ? (
+                    <p className="mt-1 text-xs font-medium text-emerald-800">
+                      Published{" "}
+                      {new Date(production.publishedAt).toLocaleString()}
                     </p>
                   ) : null}
                 </div>
-              </div>
 
-              <div className="flex flex-wrap gap-2">
-                {((production.status === "PROOFREADING" &&
-                  production.proofreadFileId &&
-                  production.proofreadingCompletedAt) ||
-                  production.status === "CORRECTIONS_RECEIVED") &&
-                production.typesetFileId &&
-                canManage ? (
-                  <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-stone-300 bg-white px-3 text-sm font-medium text-stone-900 hover:bg-stone-50">
-                    <FileText size={15} aria-hidden="true" />
-                    {proofUploadBusy
-                      ? "Uploading..."
-                      : production.status === "CORRECTIONS_RECEIVED"
-                        ? "Upload Corrected Proof"
-                        : "Upload Proof PDF"}
+                <div className="flex flex-wrap gap-2">
+                  {production.status === "PROOFS" &&
+                  production.authorProofStatus === "APPROVED" &&
+                  canManage ? (
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void markReadyForPublication()}
+                    >
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      {busy ? "Processing..." : "Mark Ready for Publication"}
+                    </Button>
+                  ) : null}
 
-                    <input
-                      type="file"
-                      accept=".pdf,application/pdf"
-                      className="sr-only"
-                      disabled={proofUploadBusy}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        event.currentTarget.value = "";
-
-                        if (file) {
-                          void uploadProductionProof(file);
-                        }
-                      }}
-                    />
-                  </label>
-                ) : null}
-
-                {proofFile ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={busyFileId === proofFile.id}
-                    onClick={() => void openFile(proofFile)}
-                  >
-                    <Download size={15} aria-hidden="true" />
-                    {busyFileId === proofFile.id
-                      ? "Opening"
-                      : "Open Proof"}
-                  </Button>
-                ) : null}
-
-                {production.status === "PROOFS" &&
-                production.proofFileId &&
-                production.authorProofStatus === "NOT_SENT" &&
-                canManage ? (
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void sendProofToAuthor()}
-                  >
-                    <Send size={16} aria-hidden="true" />
-                    {busy
-                      ? "Sending..."
-                      : production.proofCorrectionsFileId
-                        ? "Send Corrected Proof"
-                        : "Send Proof to Author"}
-                  </Button>
-                ) : null}
+                  {production.status === "READY" &&
+                  hasPermission(PERMISSIONS.publicationManage) ? (
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void publishManuscript()}
+                    >
+                      <Send size={16} aria-hidden="true" />
+                      {busy ? "Publishing..." : "Publish Manuscript"}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             </div>
-
-            {production.authorProofStatus === "AWAITING_AUTHOR" ? (
-              <div className="mt-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-                Waiting for the submitting author to approve the proof or request corrections.
-              </div>
-            ) : null}
-
-            {production.authorProofStatus === "CORRECTIONS_REQUESTED" ? (
-              <div className="mt-4 rounded-md border border-yellow-200 bg-yellow-50 p-4 text-yellow-950">
-                <p className="text-sm font-semibold">
-                  The author requested proof corrections.
-                </p>
-
-                {production.authorCorrectionNotes ? (
-                  <div className="mt-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide">
-                      Correction notes
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6">
-                      {production.authorCorrectionNotes}
-                    </p>
-                  </div>
-                ) : null}
-
-                {authorAnnotatedProofFile ? (
-                  <div className="mt-3 rounded-md border border-yellow-200 bg-white p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide">
-                      Annotated proof
-                    </p>
-
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <FileText
-                          size={17}
-                          className="shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="truncate text-sm font-medium">
-                          {authorAnnotatedProofFile.originalFilename}
-                        </span>
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={
-                          busyFileId === authorAnnotatedProofFile.id
-                        }
-                        onClick={() =>
-                          void openFile(authorAnnotatedProofFile)
-                        }
-                      >
-                        <Download size={15} aria-hidden="true" />
-                        {busyFileId === authorAnnotatedProofFile.id
-                          ? "Opening..."
-                          : "Open Annotated Proof"}
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-
-                <p className="mt-3 text-sm">
-                  Prepare and upload a corrected PDF proof, then send it to the author for another review.
-                </p>
-              </div>
-            ) : null}
-
-            {production.authorProofStatus === "APPROVED" ? (
-              <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-                The author approved the current proof.
-              </div>
-            ) : null}
-          </div>
-
-          <div className="mt-4 rounded-lg border border-stone-200 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h4 className="text-sm font-semibold text-stone-950">
-                  Final Approval & Publication
-                </h4>
-
-                <p className="mt-1 text-sm text-stone-600">
-                  Confirm the author-approved proof as final before publication.
-                </p>
-
-                {production.readyForPublicationAt ? (
-                  <p className="mt-1 text-xs text-stone-500">
-                    Ready for publication{" "}
-                    {new Date(
-                      production.readyForPublicationAt,
-                    ).toLocaleString()}
-                  </p>
-                ) : null}
-
-                {production.publishedAt ? (
-                  <p className="mt-1 text-xs font-medium text-emerald-800">
-                    Published{" "}
-                    {new Date(
-                      production.publishedAt,
-                    ).toLocaleString()}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {production.status === "PROOFS" &&
-                production.authorProofStatus === "APPROVED" &&
-                canManage ? (
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void markReadyForPublication()}
-                  >
-                    <CheckCircle2 size={16} aria-hidden="true" />
-                    {busy
-                      ? "Processing..."
-                      : "Mark Ready for Publication"}
-                  </Button>
-                ) : null}
-
-                {production.status === "READY" &&
-                hasPermission(PERMISSIONS.publicationManage) ? (
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void publishManuscript()}
-                  >
-                    <Send size={16} aria-hidden="true" />
-                    {busy
-                      ? "Publishing..."
-                      : "Publish Manuscript"}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          </div>
           </div>
         </>
       )}
     </section>
   );
-}function AuthorProofPanel({
+}
+function AuthorProofPanel({
   manuscript,
   proof,
   reload,
@@ -2751,14 +2672,10 @@ function ProductionWorkflowPanel({
 
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
-  const [showCorrections, setShowCorrections] =
-    useState(false);
-  const [correctionNotes, setCorrectionNotes] =
-    useState("");
-  const [annotatedUploadBusy, setAnnotatedUploadBusy] =
-    useState(false);
-  const [annotatedOpening, setAnnotatedOpening] =
-    useState(false);
+  const [showCorrections, setShowCorrections] = useState(false);
+  const [correctionNotes, setCorrectionNotes] = useState("");
+  const [annotatedUploadBusy, setAnnotatedUploadBusy] = useState(false);
+  const [annotatedOpening, setAnnotatedOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function openProof() {
@@ -2769,9 +2686,7 @@ function ProductionWorkflowPanel({
 
     try {
       const payload = await parseResponse<{ url: string }>(
-        await authFetch(
-          `/files/${proof.proofFileId}/signed-url`,
-        ),
+        await authFetch(`/files/${proof.proofFileId}/signed-url`),
       );
 
       const link = document.createElement("a");
@@ -2791,10 +2706,7 @@ function ProductionWorkflowPanel({
   }
 
   async function openAnnotatedProof() {
-    if (
-      annotatedOpening ||
-      !proof.authorAnnotatedProofFileId
-    ) {
+    if (annotatedOpening || !proof.authorAnnotatedProofFileId) {
       return;
     }
 
@@ -2831,9 +2743,7 @@ function ProductionWorkflowPanel({
       file.type !== "application/pdf" &&
       !file.name.toLowerCase().endsWith(".pdf")
     ) {
-      setError(
-        "Please select a PDF file containing your proof annotations.",
-      );
+      setError("Please select a PDF file containing your proof annotations.");
       return;
     }
 
@@ -2866,19 +2776,14 @@ function ProductionWorkflowPanel({
         ),
       );
 
-      const uploaded = await fetch(
-        initiated.uploadUrl,
-        {
-          method: "PUT",
-          headers: initiated.headers,
-          body: file,
-        },
-      );
+      const uploaded = await fetch(initiated.uploadUrl, {
+        method: "PUT",
+        headers: initiated.headers,
+        body: file,
+      });
 
       if (!uploaded.ok) {
-        throw new Error(
-          `Upload failed for ${file.name}.`,
-        );
+        throw new Error(`Upload failed for ${file.name}.`);
       }
 
       await parseResponse(
@@ -2893,9 +2798,7 @@ function ProductionWorkflowPanel({
         ),
       );
 
-      onSuccess(
-        "Annotated proof PDF uploaded successfully.",
-      );
+      onSuccess("Annotated proof PDF uploaded successfully.");
 
       await reload();
     } catch (reason) {
@@ -2909,9 +2812,7 @@ function ProductionWorkflowPanel({
     }
   }
 
-  async function respond(
-    response: "APPROVE" | "REQUEST_CORRECTIONS",
-  ) {
+  async function respond(response: "APPROVE" | "REQUEST_CORRECTIONS") {
     if (busy || annotatedUploadBusy) return;
 
     const notes = correctionNotes.trim();
@@ -2939,8 +2840,7 @@ function ProductionWorkflowPanel({
             method: "POST",
             body: JSON.stringify({
               response,
-              ...(response === "REQUEST_CORRECTIONS" &&
-              notes
+              ...(response === "REQUEST_CORRECTIONS" && notes
                 ? {
                     correctionNotes: notes,
                   }
@@ -2992,8 +2892,7 @@ function ProductionWorkflowPanel({
           tone={
             proof.authorProofStatus === "APPROVED"
               ? "green"
-              : proof.authorProofStatus ===
-                  "CORRECTIONS_REQUESTED"
+              : proof.authorProofStatus === "CORRECTIONS_REQUESTED"
                 ? "yellow"
                 : "blue"
           }
@@ -3023,10 +2922,7 @@ function ProductionWorkflowPanel({
               </p>
 
               <p className="mt-1 text-xs text-stone-500">
-                Sent{" "}
-                {new Date(
-                  proof.proofsSentAt,
-                ).toLocaleString()}
+                Sent {new Date(proof.proofsSentAt).toLocaleString()}
               </p>
             </div>
           </div>
@@ -3037,10 +2933,7 @@ function ProductionWorkflowPanel({
             disabled={opening}
             onClick={() => void openProof()}
           >
-            <Download
-              size={15}
-              aria-hidden="true"
-            />
+            <Download size={15} aria-hidden="true" />
             {opening ? "Opening..." : "Open Proof"}
           </Button>
         </div>
@@ -3050,10 +2943,7 @@ function ProductionWorkflowPanel({
         <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
           <p className="text-sm font-medium text-emerald-900">
             Proof approved on{" "}
-            {new Date(
-              proof.authorProofApprovedAt,
-            ).toLocaleString()}
-            .
+            {new Date(proof.authorProofApprovedAt).toLocaleString()}.
           </p>
         </div>
       ) : null}
@@ -3070,8 +2960,7 @@ function ProductionWorkflowPanel({
         </div>
       ) : null}
 
-      {proof.authorAnnotatedProofFile &&
-      !proof.canRespond ? (
+      {proof.authorAnnotatedProofFile && !proof.canRespond ? (
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">
             Annotated proof
@@ -3079,27 +2968,17 @@ function ProductionWorkflowPanel({
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-medium text-amber-950">
-              {
-                proof.authorAnnotatedProofFile
-                  .originalFilename
-              }
+              {proof.authorAnnotatedProofFile.originalFilename}
             </p>
 
             <Button
               type="button"
               variant="secondary"
               disabled={annotatedOpening}
-              onClick={() =>
-                void openAnnotatedProof()
-              }
+              onClick={() => void openAnnotatedProof()}
             >
-              <Download
-                size={15}
-                aria-hidden="true"
-              />
-              {annotatedOpening
-                ? "Opening..."
-                : "Open Annotated Proof"}
+              <Download size={15} aria-hidden="true" />
+              {annotatedOpening ? "Opening..." : "Open Annotated Proof"}
             </Button>
           </div>
         </div>
@@ -3115,20 +2994,12 @@ function ProductionWorkflowPanel({
                   className="mt-2"
                   rows={6}
                   value={correctionNotes}
-                  disabled={
-                    busy || annotatedUploadBusy
-                  }
+                  disabled={busy || annotatedUploadBusy}
                   placeholder="Optionally describe the corrections that should be made to the proof."
-                  onChange={(event) =>
-                    setCorrectionNotes(
-                      event.target.value,
-                    )
-                  }
+                  onChange={(event) => setCorrectionNotes(event.target.value)}
                 />
-
                 <span className="mt-1 block text-xs font-normal text-stone-500">
-                  You may provide correction notes,
-                  an annotated PDF, or both.
+                  You may provide correction notes, an annotated PDF, or both.
                 </span>
               </label>
 
@@ -3138,9 +3009,8 @@ function ProductionWorkflowPanel({
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-stone-500">
-                  Upload the proof with comments or
-                  annotations showing the requested
-                  production corrections.
+                  Upload the proof with comments or annotations showing the
+                  requested production corrections.
                 </p>
 
                 {proof.authorAnnotatedProofFile ? (
@@ -3153,11 +3023,7 @@ function ProductionWorkflowPanel({
                       />
 
                       <span className="truncate text-sm font-medium text-stone-900">
-                        {
-                          proof
-                            .authorAnnotatedProofFile
-                            .originalFilename
-                        }
+                        {proof.authorAnnotatedProofFile.originalFilename}
                       </span>
                     </div>
 
@@ -3165,27 +3031,17 @@ function ProductionWorkflowPanel({
                       type="button"
                       variant="secondary"
                       disabled={annotatedOpening}
-                      onClick={() =>
-                        void openAnnotatedProof()
-                      }
+                      onClick={() => void openAnnotatedProof()}
                     >
-                      <Download
-                        size={15}
-                        aria-hidden="true"
-                      />
-                      {annotatedOpening
-                        ? "Opening..."
-                        : "Open Annotated Proof"}
+                      <Download size={15} aria-hidden="true" />
+                      {annotatedOpening ? "Opening..." : "Open Annotated Proof"}
                     </Button>
                   </div>
                 ) : null}
 
                 <div className="mt-3">
                   <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-stone-300 bg-white px-3 text-sm font-medium text-stone-900 hover:bg-stone-50">
-                    <FileText
-                      size={15}
-                      aria-hidden="true"
-                    />
+                    <FileText size={15} aria-hidden="true" />
 
                     {annotatedUploadBusy
                       ? "Uploading..."
@@ -3197,21 +3053,14 @@ function ProductionWorkflowPanel({
                       type="file"
                       accept=".pdf,application/pdf"
                       className="sr-only"
-                      disabled={
-                        busy ||
-                        annotatedUploadBusy
-                      }
+                      disabled={busy || annotatedUploadBusy}
                       onChange={(event) => {
-                        const file =
-                          event.target.files?.[0];
+                        const file = event.target.files?.[0];
 
-                        event.currentTarget.value =
-                          "";
+                        event.currentTarget.value = "";
 
                         if (file) {
-                          void uploadAnnotatedProof(
-                            file,
-                          );
+                          void uploadAnnotatedProof(file);
                         }
                       }}
                     />
@@ -3227,26 +3076,17 @@ function ProductionWorkflowPanel({
                 <Button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    void respond("APPROVE")
-                  }
+                  onClick={() => void respond("APPROVE")}
                 >
-                  <CheckCircle2
-                    size={16}
-                    aria-hidden="true"
-                  />
-                  {busy
-                    ? "Submitting..."
-                    : "Approve Proof"}
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  {busy ? "Submitting..." : "Approve Proof"}
                 </Button>
 
                 <Button
                   type="button"
                   variant="secondary"
                   disabled={busy}
-                  onClick={() =>
-                    setShowCorrections(true)
-                  }
+                  onClick={() => setShowCorrections(true)}
                 >
                   Request Corrections
                 </Button>
@@ -3261,28 +3101,17 @@ function ProductionWorkflowPanel({
                     (!correctionNotes.trim() &&
                       !proof.authorAnnotatedProofFileId)
                   }
-                  onClick={() =>
-                    void respond(
-                      "REQUEST_CORRECTIONS",
-                    )
-                  }
+                  onClick={() => void respond("REQUEST_CORRECTIONS")}
                 >
-                  <Send
-                    size={16}
-                    aria-hidden="true"
-                  />
+                  <Send size={16} aria-hidden="true" />
 
-                  {busy
-                    ? "Submitting..."
-                    : "Submit Corrections"}
+                  {busy ? "Submitting..." : "Submit Corrections"}
                 </Button>
 
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={
-                    busy || annotatedUploadBusy
-                  }
+                  disabled={busy || annotatedUploadBusy}
                   onClick={() => {
                     setShowCorrections(false);
                     setCorrectionNotes("");
@@ -3296,15 +3125,13 @@ function ProductionWorkflowPanel({
           </div>
 
           <p className="mt-3 text-xs leading-5 text-stone-500">
-            Only the submitting author can submit
-            the final proof response.
+            Only the submitting author can submit the final proof response.
           </p>
         </div>
       ) : (
         <p className="mt-4 text-xs leading-5 text-stone-500">
-          The proof is available for review. Only
-          the submitting author can submit the final
-          response.
+          The proof is available for review. Only the submitting author can
+          submit the final response.
         </p>
       )}
     </section>
@@ -3368,7 +3195,8 @@ function AuthorRevisionPanel({
   const [startingRevision, setStartingRevision] = useState(false);
   const [revisionFiles, setRevisionFiles] = useState<ManuscriptFile[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
-  const [uploadingCategory, setUploadingCategory] = useState<RevisionUploadCategory | null>(null);
+  const [uploadingCategory, setUploadingCategory] =
+    useState<RevisionUploadCategory | null>(null);
   const [submittingRevision, setSubmittingRevision] = useState(false);
   const [revisionError, setRevisionError] = useState<string | null>(null);
 
@@ -3734,11 +3562,14 @@ function AuthorRevisionPanel({
             Editorial Decision
           </p>
           <h3 className="mt-1 text-lg font-semibold text-stone-950">
-            {decision ? formatStatus(decision.decisionType) : "Revision Requested"}
+            {decision
+              ? formatStatus(decision.decisionType)
+              : "Revision Requested"}
           </h3>
           {decision?.decisionDate ? (
             <p className="mt-1 text-sm text-stone-600">
-              Decision date: {new Date(decision.decisionDate).toLocaleDateString()}
+              Decision date:{" "}
+              {new Date(decision.decisionDate).toLocaleDateString()}
             </p>
           ) : null}
         </div>
@@ -3756,7 +3587,9 @@ function AuthorRevisionPanel({
       </div>
 
       {loadingDecision ? (
-        <p className="mt-4 text-sm text-stone-600">Loading editorial decision...</p>
+        <p className="mt-4 text-sm text-stone-600">
+          Loading editorial decision...
+        </p>
       ) : null}
 
       {revisionError ? (
@@ -3768,7 +3601,9 @@ function AuthorRevisionPanel({
       {decision ? (
         <>
           <div className="mt-5 border-t border-amber-200 pt-5">
-            <h4 className="text-sm font-semibold text-stone-950">Decision Letter</h4>
+            <h4 className="text-sm font-semibold text-stone-950">
+              Decision Letter
+            </h4>
             <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-700">
               {decision.decisionLetter}
             </div>
@@ -3780,7 +3615,8 @@ function AuthorRevisionPanel({
                 Reviewer Comments
               </h4>
               <p className="mt-1 text-xs text-stone-500">
-                Reviewer identities and confidential editorial comments are not disclosed.
+                Reviewer identities and confidential editorial comments are not
+                disclosed.
               </p>
 
               <div className="mt-3 grid gap-4">
@@ -3815,7 +3651,10 @@ function AuthorRevisionPanel({
                     Prepare Revised Submission
                   </h4>
                   <p className="mt-2 text-sm leading-6 text-stone-600">
-                    Upload the revised manuscript together with a point-by-point response explaining how the reviewer comments available in the manuscript system and any editorial requirements have been addressed.
+                    Upload the revised manuscript together with a point-by-point
+                    response explaining how the reviewer comments available in
+                    the manuscript system and any editorial requirements have
+                    been addressed.
                   </p>
 
                   {filesLoading ? (
@@ -3863,11 +3702,15 @@ function AuthorRevisionPanel({
                       <div className="text-sm text-stone-600">
                         <p>
                           Clean revised manuscript:{" "}
-                          <strong>{cleanRevision ? "Ready" : "Required"}</strong>
+                          <strong>
+                            {cleanRevision ? "Ready" : "Required"}
+                          </strong>
                         </p>
                         <p className="mt-1">
                           Response to reviewers and editors:{" "}
-                          <strong>{responseLetter ? "Ready" : "Required"}</strong>
+                          <strong>
+                            {responseLetter ? "Ready" : "Required"}
+                          </strong>
                         </p>
                       </div>
 
@@ -3923,13 +3766,15 @@ function FinalEditorialDecisionPanel({
   const [decisionLetter, setDecisionLetter] = useState("");
   const [decisionLetterLoading, setDecisionLetterLoading] = useState(false);
   const [revisionDueDate, setRevisionDueDate] = useState("");
-  const [defaultRevisionDays, setDefaultRevisionDays] = useState<number | null>(null);
+  const [defaultRevisionDays, setDefaultRevisionDays] = useState<number | null>(
+    null,
+  );
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reviewPayloads, setReviewPayloads] = useState<EditorialReviewPayload[]>(
-    [],
-  );
+  const [reviewPayloads, setReviewPayloads] = useState<
+    EditorialReviewPayload[]
+  >([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewsError, setReviewsError] = useState<string | null>(null);
 
@@ -3979,9 +3824,7 @@ function FinalEditorialDecisionPanel({
       cancelled = true;
     };
   }, [authFetch, canMakeFinalDecision, manuscript.journalId]);
-  async function loadDecisionLetterPreview(
-    nextDecisionType: string,
-  ) {
+  async function loadDecisionLetterPreview(nextDecisionType: string) {
     if (!nextDecisionType) {
       setDecisionLetter("");
       return;
@@ -4015,20 +3858,16 @@ function FinalEditorialDecisionPanel({
     }
   }
 
-
   useEffect(() => {
     const isRevisionDecision =
-      decisionType === "MINOR_REVISION" ||
-      decisionType === "MAJOR_REVISION";
+      decisionType === "MINOR_REVISION" || decisionType === "MAJOR_REVISION";
 
     if (!isRevisionDecision || revisionDueDate || !defaultRevisionDays) {
       return;
     }
 
     const suggestedDueDate = new Date();
-    suggestedDueDate.setDate(
-      suggestedDueDate.getDate() + defaultRevisionDays,
-    );
+    suggestedDueDate.setDate(suggestedDueDate.getDate() + defaultRevisionDays);
 
     const year = suggestedDueDate.getFullYear();
     const month = String(suggestedDueDate.getMonth() + 1).padStart(2, "0");
@@ -4063,9 +3902,9 @@ function FinalEditorialDecisionPanel({
       try {
         const payloads = await Promise.all(
           completedAssignments.map((assignment) =>
-            authFetch(
-              `/review-reports/assignment/${assignment.id}`,
-            ).then(parseResponse<EditorialReviewPayload>),
+            authFetch(`/review-reports/assignment/${assignment.id}`).then(
+              parseResponse<EditorialReviewPayload>,
+            ),
           ),
         );
 
@@ -4115,8 +3954,7 @@ function FinalEditorialDecisionPanel({
   }
 
   const revisionDecision =
-    decisionType === "MINOR_REVISION" ||
-    decisionType === "MAJOR_REVISION";
+    decisionType === "MINOR_REVISION" || decisionType === "MAJOR_REVISION";
 
   const currentVersionRecord =
     manuscript.versions.find(
@@ -4492,13 +4330,9 @@ function FinalEditorialDecisionPanel({
               onChange={(event) => {
                 const value = event.target.value;
                 setDecisionType(value);
-                  void loadDecisionLetterPreview(value);
+                void loadDecisionLetterPreview(value);
 
-
-                if (
-                  value !== "MINOR_REVISION" &&
-                  value !== "MAJOR_REVISION"
-                ) {
+                if (value !== "MINOR_REVISION" && value !== "MAJOR_REVISION") {
                   setRevisionDueDate("");
                 }
               }}
@@ -4514,16 +4348,23 @@ function FinalEditorialDecisionPanel({
           <label className="text-sm font-medium text-stone-700">
             Decision Letter
             <p className="mb-1 mt-1 text-xs font-normal text-stone-500">
-                The official decision letter is generated automatically from the manuscript, journal, author, and Managing Editor data. You may edit the text before submitting the final decision. Reviewer comments remain available to the author(s) in the manuscript system.
-              </p>
-
+              The official decision letter is generated automatically from the
+              manuscript, journal, author, and Managing Editor data. You may
+              edit the text before submitting the final decision. Reviewer
+              comments remain available to the author(s) in the manuscript
+              system.
+            </p>
             <textarea
               className="mt-1"
               rows={10}
               value={decisionLetter}
               disabled={busy || decisionLetterLoading}
               onChange={(event) => setDecisionLetter(event.target.value)}
-              placeholder={decisionLetterLoading ? "Generating official decision letter..." : "Select a final decision to generate the letter..."}
+              placeholder={
+                decisionLetterLoading
+                  ? "Generating official decision letter..."
+                  : "Select a final decision to generate the letter..."
+              }
             />
           </label>
 
@@ -4533,7 +4374,8 @@ function FinalEditorialDecisionPanel({
               {defaultRevisionDays ? (
                 <p className="mb-1 mt-1 text-xs font-normal text-stone-500">
                   Suggested from Journal Settings: {defaultRevisionDays} days.
-                  You may adjust this date when editorial circumstances require it.
+                  You may adjust this date when editorial circumstances require
+                  it.
                 </p>
               ) : null}
               <input
@@ -4552,7 +4394,6 @@ function FinalEditorialDecisionPanel({
               Optional internal editorial notes. These are not part of the
               author decision letter.
             </p>
-
             <textarea
               className="mt-1"
               rows={4}
@@ -4932,10 +4773,12 @@ function EditorialActions({
               Automatic editorial continuity
             </h3>
             <p className="mt-1 text-sm text-stone-600">
-              Handling Editor continuity is managed automatically for revised review rounds.
+              Handling Editor continuity is managed automatically for revised
+              review rounds.
             </p>
             <p className="mt-2 text-sm text-stone-600">
-              This round is in a legacy preparation state. No Handling Editor confirmation is required.
+              This round is in a legacy preparation state. No Handling Editor
+              confirmation is required.
             </p>
           </div>
 
@@ -5364,8 +5207,9 @@ function HandlingEditorActions({
   const [query, setQuery] = useState("");
   const [reviewerId, setReviewerId] = useState("");
   const [selectedReviewerIds, setSelectedReviewerIds] = useState<string[]>([]);
-  const [selectedReviewerCandidates, setSelectedReviewerCandidates] =
-    useState<ReviewerCandidate[]>([]);
+  const [selectedReviewerCandidates, setSelectedReviewerCandidates] = useState<
+    ReviewerCandidate[]
+  >([]);
   const [replacementReason, setReplacementReason] = useState("");
   const [invitationDeadlineDates, setInvitationDeadlineDates] = useState<
     Record<string, string>
@@ -5530,9 +5374,7 @@ function HandlingEditorActions({
   function addReviewerToSet() {
     if (!reviewerId) return;
 
-    const candidate = reviewers.find(
-      (reviewer) => reviewer.id === reviewerId,
-    );
+    const candidate = reviewers.find((reviewer) => reviewer.id === reviewerId);
 
     if (!candidate) return;
 
@@ -5697,10 +5539,9 @@ function HandlingEditorActions({
 
     if (!confirmed) return;
 
-    await mutateAssignment(
-      `/reviewer-assignments/${assignmentId}/withdraw`,
-      { reason: replacementReason.trim() },
-    );
+    await mutateAssignment(`/reviewer-assignments/${assignmentId}/withdraw`, {
+      reason: replacementReason.trim(),
+    });
   }
 
   async function openSubmittedReview(assignmentId: string) {
@@ -5756,7 +5597,8 @@ function HandlingEditorActions({
           Initial editorial review
         </h3>
         <p className="mt-1 text-sm text-stone-600">
-          Start the initial editorial assessment before proceeding to peer review.
+          Start the initial editorial assessment before proceeding to peer
+          review.
         </p>
         {error ? (
           <div className="mt-3">
@@ -5872,9 +5714,7 @@ function HandlingEditorActions({
             <Button
               type="button"
               disabled={
-                busy ||
-                !reviewerId ||
-                selectedReviewerIds.includes(reviewerId)
+                busy || !reviewerId || selectedReviewerIds.includes(reviewerId)
               }
               onClick={() => void invite()}
             >
@@ -5883,9 +5723,7 @@ function HandlingEditorActions({
           )}
         </div>
       ) : null}
-      {round &&
-      round.roundNumber >= 2 &&
-      selectedReviewerCandidates.length ? (
+      {round && round.roundNumber >= 2 && selectedReviewerCandidates.length ? (
         <div className="mt-4 space-y-2">
           {selectedReviewerCandidates.map((reviewer) => (
             <div
@@ -5961,182 +5799,200 @@ function HandlingEditorActions({
                       </StatusBadge>
                     </td>
                     <td className="px-4 py-3">
-  {pendingDeadlineExtension(assignment) ? (
-    <div className="min-w-72 rounded-md border border-amber-200 bg-amber-50 p-3">
-      <p className="font-medium text-stone-900">
-        Deadline extension request
-      </p>
+                      {pendingDeadlineExtension(assignment) ? (
+                        <div className="min-w-72 rounded-md border border-amber-200 bg-amber-50 p-3">
+                          <p className="font-medium text-stone-900">
+                            Deadline extension request
+                          </p>
 
-      <dl className="mt-2 space-y-1 text-xs text-stone-700">
-        <div>
-          <dt className="inline font-medium">Current due date: </dt>
-          <dd className="inline">
-            {new Date(
-              pendingDeadlineExtension(assignment)!.currentDueAt,
-            ).toLocaleDateString()}
-          </dd>
-        </div>
+                          <dl className="mt-2 space-y-1 text-xs text-stone-700">
+                            <div>
+                              <dt className="inline font-medium">
+                                Current due date:{" "}
+                              </dt>
+                              <dd className="inline">
+                                {new Date(
+                                  pendingDeadlineExtension(assignment)!
+                                    .currentDueAt,
+                                ).toLocaleDateString()}
+                              </dd>
+                            </div>
 
-        <div>
-          <dt className="inline font-medium">Requested due date: </dt>
-          <dd className="inline">
-            {new Date(
-              pendingDeadlineExtension(assignment)!.requestedDueAt,
-            ).toLocaleDateString()}
-          </dd>
-        </div>
+                            <div>
+                              <dt className="inline font-medium">
+                                Requested due date:{" "}
+                              </dt>
+                              <dd className="inline">
+                                {new Date(
+                                  pendingDeadlineExtension(assignment)!
+                                    .requestedDueAt,
+                                ).toLocaleDateString()}
+                              </dd>
+                            </div>
 
-        <div>
-          <dt className="inline font-medium">Reason: </dt>
-          <dd className="inline">
-            {pendingDeadlineExtension(assignment)!.reason}
-          </dd>
-        </div>
-      </dl>
+                            <div>
+                              <dt className="inline font-medium">Reason: </dt>
+                              <dd className="inline">
+                                {pendingDeadlineExtension(assignment)!.reason}
+                              </dd>
+                            </div>
+                          </dl>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() =>
-            void mutateAssignment(
-              `/reviewer-assignments/${assignment.id}/deadline-extension/${pendingDeadlineExtension(assignment)!.id}/reject`,
-              {},
-            )
-          }
-        >
-          Reject
-        </Button>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <Button
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() =>
+                                void mutateAssignment(
+                                  `/reviewer-assignments/${assignment.id}/deadline-extension/${pendingDeadlineExtension(assignment)!.id}/reject`,
+                                  {},
+                                )
+                              }
+                            >
+                              Reject
+                            </Button>
 
-        <Button
-          disabled={busy}
-          onClick={() =>
-            void mutateAssignment(
-              `/reviewer-assignments/${assignment.id}/deadline-extension/${pendingDeadlineExtension(assignment)!.id}/approve`,
-              {},
-            )
-          }
-        >
-          Approve
-        </Button>
-      </div>
-    </div>
-  ) : assignment.status === "COMPLETED" ? (
-    <Button
-      variant="secondary"
-      disabled={busy || reviewLoadingId === assignment.id}
-      onClick={() => void openSubmittedReview(assignment.id)}
-    >
-      <Eye size={15} />{" "}
-      {reviewLoadingId === assignment.id
-        ? "Loading..."
-        : "View review"}
-    </Button>
-  ) : assignment.status === "INVITATION_SENT" &&
-    assignment.invitationResponseDueAt &&
-    new Date(assignment.invitationResponseDueAt) < new Date() ? (
-    <div className="min-w-72 space-y-2">
-      <p className="text-xs font-medium text-amber-700">
-        Invitation response deadline has passed.
-      </p>
+                            <Button
+                              disabled={busy}
+                              onClick={() =>
+                                void mutateAssignment(
+                                  `/reviewer-assignments/${assignment.id}/deadline-extension/${pendingDeadlineExtension(assignment)!.id}/approve`,
+                                  {},
+                                )
+                              }
+                            >
+                              Approve
+                            </Button>
+                          </div>
+                        </div>
+                      ) : assignment.status === "COMPLETED" ? (
+                        <Button
+                          variant="secondary"
+                          disabled={busy || reviewLoadingId === assignment.id}
+                          onClick={() =>
+                            void openSubmittedReview(assignment.id)
+                          }
+                        >
+                          <Eye size={15} />{" "}
+                          {reviewLoadingId === assignment.id
+                            ? "Loading..."
+                            : "View review"}
+                        </Button>
+                      ) : assignment.status === "INVITATION_SENT" &&
+                        assignment.invitationResponseDueAt &&
+                        new Date(assignment.invitationResponseDueAt) <
+                          new Date() ? (
+                        <div className="min-w-72 space-y-2">
+                          <p className="text-xs font-medium text-amber-700">
+                            Invitation response deadline has passed.
+                          </p>
 
-      <input
-        type="date"
-        value={invitationDeadlineDates[assignment.id] ?? ""}
-        min={new Date().toISOString().slice(0, 10)}
-        disabled={busy}
-        onChange={(event) =>
-          setInvitationDeadlineDates((current) => ({
-            ...current,
-            [assignment.id]: event.target.value,
-          }))
-        }
-        className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
-        aria-label={`New invitation deadline for ${assignment.reviewerName}`}
-      />
+                          <input
+                            type="date"
+                            value={invitationDeadlineDates[assignment.id] ?? ""}
+                            min={new Date().toISOString().slice(0, 10)}
+                            disabled={busy}
+                            onChange={(event) =>
+                              setInvitationDeadlineDates((current) => ({
+                                ...current,
+                                [assignment.id]: event.target.value,
+                              }))
+                            }
+                            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+                            aria-label={`New invitation deadline for ${assignment.reviewerName}`}
+                          />
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          disabled={busy || !invitationDeadlineDates[assignment.id]}
-          onClick={() => void extendInvitationDeadline(assignment.id)}
-        >
-          Extend invitation
-        </Button>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="secondary"
+                              disabled={
+                                busy || !invitationDeadlineDates[assignment.id]
+                              }
+                              onClick={() =>
+                                void extendInvitationDeadline(assignment.id)
+                              }
+                            >
+                              Extend invitation
+                            </Button>
 
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => void expire(assignment.id)}
-        >
-          <RefreshCw size={15} /> Expire
-        </Button>
-      </div>
-    </div>
-  ) : assignment.status === "NO_RESPONSE" ? (
-    <div className="min-w-72 space-y-2">
-      <p className="text-xs font-medium text-stone-600">
-        Reviewer did not respond before the invitation deadline.
-      </p>
+                            <Button
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() => void expire(assignment.id)}
+                            >
+                              <RefreshCw size={15} /> Expire
+                            </Button>
+                          </div>
+                        </div>
+                      ) : assignment.status === "NO_RESPONSE" ? (
+                        <div className="min-w-72 space-y-2">
+                          <p className="text-xs font-medium text-stone-600">
+                            Reviewer did not respond before the invitation
+                            deadline.
+                          </p>
 
-      <input
-        type="date"
-        value={invitationDeadlineDates[assignment.id] ?? ""}
-        min={new Date().toISOString().slice(0, 10)}
-        disabled={busy}
-        onChange={(event) =>
-          setInvitationDeadlineDates((current) => ({
-            ...current,
-            [assignment.id]: event.target.value,
-          }))
-        }
-        className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
-        aria-label={`New invitation deadline for ${assignment.reviewerName}`}
-      />
+                          <input
+                            type="date"
+                            value={invitationDeadlineDates[assignment.id] ?? ""}
+                            min={new Date().toISOString().slice(0, 10)}
+                            disabled={busy}
+                            onChange={(event) =>
+                              setInvitationDeadlineDates((current) => ({
+                                ...current,
+                                [assignment.id]: event.target.value,
+                              }))
+                            }
+                            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm"
+                            aria-label={`New invitation deadline for ${assignment.reviewerName}`}
+                          />
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          disabled={busy || !invitationDeadlineDates[assignment.id]}
-          onClick={() => void extendInvitationDeadline(assignment.id)}
-        >
-          Extend invitation
-        </Button>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="secondary"
+                              disabled={
+                                busy || !invitationDeadlineDates[assignment.id]
+                              }
+                              onClick={() =>
+                                void extendInvitationDeadline(assignment.id)
+                              }
+                            >
+                              Extend invitation
+                            </Button>
 
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => void replace(assignment.id)}
-        >
-          <RefreshCw size={15} /> Replace
-        </Button>
-      </div>
-    </div>
-  ) : ["DECLINED", "DRAFT"].includes(assignment.status) ? (
-    <Button
-      variant="secondary"
-      disabled={busy}
-      onClick={() => void replace(assignment.id)}
-    >
-      <RefreshCw size={15} /> Replace
-    </Button>
-  ) : [
-      "INVITATION_PENDING",
-      "INVITATION_SENT",
-      "ACCEPTED",
-      "REVIEW_IN_PROGRESS",
-      "DUE_SOON",
-      "OVERDUE",
-    ].includes(assignment.status) ? (
-    <Button
-      variant="secondary"
-      disabled={busy}
-      onClick={() => void withdrawReviewer(assignment.id)}
-    >
-      Withdraw Reviewer
-    </Button>
-  ) : null}
-</td>
+                            <Button
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() => void replace(assignment.id)}
+                            >
+                              <RefreshCw size={15} /> Replace
+                            </Button>
+                          </div>
+                        </div>
+                      ) : ["DECLINED", "DRAFT"].includes(assignment.status) ? (
+                        <Button
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => void replace(assignment.id)}
+                        >
+                          <RefreshCw size={15} /> Replace
+                        </Button>
+                      ) : [
+                          "INVITATION_PENDING",
+                          "INVITATION_SENT",
+                          "ACCEPTED",
+                          "REVIEW_IN_PROGRESS",
+                          "DUE_SOON",
+                          "OVERDUE",
+                        ].includes(assignment.status) ? (
+                        <Button
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => void withdrawReviewer(assignment.id)}
+                        >
+                          Withdraw Reviewer
+                        </Button>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -6158,36 +6014,39 @@ function HandlingEditorActions({
       round.status === "REVIEWER_SELECTION" ? (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-5">
           <p className="text-sm text-stone-600">
+            {
+              round.assignments.filter(
+                (assignment) =>
+                  assignment.active &&
+                  !["DECLINED", "CANCELLED", "COMPLETED"].includes(
+                    assignment.status,
+                  ),
+              ).length
+            }{" "}
+            active + {selectedReviewerIds.length} selected ={" "}
             {round.assignments.filter(
-                (assignment) =>
-                  assignment.active &&
-                  !["DECLINED", "CANCELLED", "COMPLETED"].includes(
-                    assignment.status,
-                  ),
-              ).length} active + {selectedReviewerIds.length} selected ={" "}
-              {round.assignments.filter(
-                (assignment) =>
-                  assignment.active &&
-                  !["DECLINED", "CANCELLED", "COMPLETED"].includes(
-                    assignment.status,
-                  ),
-              ).length + selectedReviewerIds.length} of{" "}
-              {round.requiredReviewCount} required Reviewers
+              (assignment) =>
+                assignment.active &&
+                !["DECLINED", "CANCELLED", "COMPLETED"].includes(
+                  assignment.status,
+                ),
+            ).length + selectedReviewerIds.length}{" "}
+            of {round.requiredReviewCount} required Reviewers
           </p>
 
           <Button
             type="button"
             disabled={
               busy ||
-                round.assignments.filter(
-                  (assignment) =>
-                    assignment.active &&
-                    !["DECLINED", "CANCELLED", "COMPLETED"].includes(
-                      assignment.status,
-                    ),
-                ).length +
-                  selectedReviewerIds.length <
-                  round.requiredReviewCount
+              round.assignments.filter(
+                (assignment) =>
+                  assignment.active &&
+                  !["DECLINED", "CANCELLED", "COMPLETED"].includes(
+                    assignment.status,
+                  ),
+              ).length +
+                selectedReviewerIds.length <
+                round.requiredReviewCount
             }
             onClick={() => void confirmReviewerSet()}
           >
@@ -6203,7 +6062,8 @@ function HandlingEditorActions({
               Handling Editor Recommendation
             </h3>
             <p className="mt-1 text-sm text-stone-600">
-              Review the completed peer-review report(s) and submit your editorial recommendation to the Managing Editor.
+              Review the completed peer-review report(s) and submit your
+              editorial recommendation to the Managing Editor.
             </p>
           </div>
 
@@ -6214,13 +6074,17 @@ function HandlingEditorActions({
                 className="mt-1"
                 value={editorialRecommendation}
                 disabled={busy}
-                onChange={(event) => setEditorialRecommendation(event.target.value)}
+                onChange={(event) =>
+                  setEditorialRecommendation(event.target.value)
+                }
               >
                 <option value="">Select recommendation</option>
                 <option value="ACCEPT">Accept</option>
                 <option value="MINOR_REVISION">Minor Revision</option>
                 <option value="MAJOR_REVISION">Major Revision</option>
-                <option value="RESUBMIT_FOR_REVIEW">Reject and Resubmit for Review</option>
+                <option value="RESUBMIT_FOR_REVIEW">
+                  Reject and Resubmit for Review
+                </option>
                 <option value="REJECT">Reject</option>
               </select>
             </label>
@@ -6228,7 +6092,9 @@ function HandlingEditorActions({
             <label className="text-sm font-medium text-stone-700">
               Rationale
               <p className="mb-1 mt-1 text-xs font-normal text-stone-500">
-                Summarize the editorial reasoning, taking into account the reviewer assessments, the scientific significance of the issues raised, and the manuscript's publication potential.
+                Summarize the editorial reasoning, taking into account the
+                reviewer assessments, the scientific significance of the issues
+                raised, and the manuscript's publication potential.
               </p>
               <textarea
                 className="mt-1"
@@ -6244,9 +6110,7 @@ function HandlingEditorActions({
             <Button
               type="button"
               disabled={
-                busy ||
-                !editorialRecommendation ||
-                !editorialRationale.trim()
+                busy || !editorialRecommendation || !editorialRationale.trim()
               }
               onClick={() => void submitEditorialRecommendation()}
             >
@@ -6286,7 +6150,8 @@ function HandlingEditorActions({
                 Rationale
               </dt>
               <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-stone-700">
-                {round.handlingEditorRationale?.trim() || "No rationale recorded."}
+                {round.handlingEditorRationale?.trim() ||
+                  "No rationale recorded."}
               </dd>
             </div>
 
@@ -6301,7 +6166,8 @@ function HandlingEditorActions({
           </dl>
 
           <p className="mt-4 border-t border-stone-200 pt-4 text-xs text-stone-500">
-            This recommendation has been submitted to the editorial decision stage and is read-only.
+            This recommendation has been submitted to the editorial decision
+            stage and is read-only.
           </p>
         </section>
       ) : null}
@@ -6371,7 +6237,10 @@ function SubmittedReviewPanel({
             </thead>
             <tbody>
               {criteria.map((item) => (
-                <tr key={item.index} className="border-t border-stone-100 align-top">
+                <tr
+                  key={item.index}
+                  className="border-t border-stone-100 align-top"
+                >
                   <td className="px-3 py-3 font-medium text-stone-800">
                     {item.index + 1}. {editorialEvaluationCriteria[item.index]}
                   </td>
@@ -6583,14 +6452,10 @@ function Timeline({
       : [];
 
   const entries = [...statusEntries, ...detailedEditorialEntries].sort(
-    (a, b) =>
-      new Date(b.changedAt).getTime() - new Date(a.changedAt).getTime(),
+    (a, b) => new Date(b.changedAt).getTime() - new Date(a.changedAt).getTime(),
   );
 
-  function visibleReason(
-    status: string,
-    originalReason: string | null,
-  ) {
+  function visibleReason(status: string, originalReason: string | null) {
     if (activeRole === ROLE_KEYS.managingEditor) {
       return originalReason ?? "Workflow status updated";
     }
@@ -6671,20 +6536,3 @@ function Timeline({
     </section>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

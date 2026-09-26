@@ -233,5 +233,3 @@ function statusTone(status: string) {
   if (status.includes("REVIEW") || status.includes("REVISION")) return "blue";
   return "neutral";
 }
-
-

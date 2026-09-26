@@ -4,12 +4,7 @@ import { ReviewerApplicationsService } from "./reviewer-applications.service";
 import { ReviewersController } from "./reviewers.controller";
 
 @Module({
-  controllers: [
-    ReviewersController,
-    ReviewerApplicationsController,
-  ],
-  providers: [
-    ReviewerApplicationsService,
-  ],
+  controllers: [ReviewersController, ReviewerApplicationsController],
+  providers: [ReviewerApplicationsService],
 })
 export class ReviewersModule {}

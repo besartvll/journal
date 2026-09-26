@@ -38,17 +38,17 @@ describe("role permission matrix", () => {
   });
 
   it("restricts final publication to editorial leadership", () => {
-    expect(
-      ROLE_PERMISSION_MATRIX[ROLE_KEYS.productionEditor],
-    ).not.toContain(PERMISSIONS.publicationManage);
+    expect(ROLE_PERMISSION_MATRIX[ROLE_KEYS.productionEditor]).not.toContain(
+      PERMISSIONS.publicationManage,
+    );
 
-    expect(
-      ROLE_PERMISSION_MATRIX[ROLE_KEYS.managingEditor],
-    ).toContain(PERMISSIONS.publicationManage);
+    expect(ROLE_PERMISSION_MATRIX[ROLE_KEYS.managingEditor]).toContain(
+      PERMISSIONS.publicationManage,
+    );
 
-    expect(
-      ROLE_PERMISSION_MATRIX[ROLE_KEYS.editorInChief],
-    ).toContain(PERMISSIONS.publicationManage);
+    expect(ROLE_PERMISSION_MATRIX[ROLE_KEYS.editorInChief]).toContain(
+      PERMISSIONS.publicationManage,
+    );
   });
   it.each([
     [ROLE_KEYS.systemAdministrator, "/admin/dashboard"],
@@ -89,4 +89,3 @@ describe("role permission matrix", () => {
     ).toBe("/access-pending");
   });
 });
-

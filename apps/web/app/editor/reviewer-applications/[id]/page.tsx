@@ -7,9 +7,5 @@ export default async function ReviewerApplicationDetailPage({
 }) {
   const { id } = await params;
 
-  return (
-    <ReviewerApplicationEditorialDetail
-      applicationId={id}
-    />
-  );
+  return <ReviewerApplicationEditorialDetail applicationId={id} />;
 }

@@ -480,9 +480,9 @@ describe("Phase 2 editorial workflow", () => {
     expect(recommended.reviewRounds[0].handlingEditorRationale).toBe(
       "The completed peer reviews support acceptance of the manuscript.",
     );
-    expect(
-      recommended.reviewRounds[0].handlingEditorRecommendedById,
-    ).toBe(handlingEditor.userId);
+    expect(recommended.reviewRounds[0].handlingEditorRecommendedById).toBe(
+      handlingEditor.userId,
+    );
     expect(
       recommended.reviewRounds[0].handlingEditorRecommendedAt,
     ).not.toBeNull();
@@ -522,18 +522,15 @@ describe("Phase 2 editorial workflow", () => {
     expect(decidedManuscript.latestDecisionId).toBe(finalDecisionId);
     expect(decidedManuscript.decisionDate).not.toBeNull();
 
-    const finalDecision =
-      await prisma.editorialDecision.findUniqueOrThrow({
-        where: { id: finalDecisionId },
-      });
+    const finalDecision = await prisma.editorialDecision.findUniqueOrThrow({
+      where: { id: finalDecisionId },
+    });
 
     expect(finalDecision.manuscriptId).toBe(manuscriptId);
     expect(finalDecision.versionId).toBe(versionId);
     expect(finalDecision.decisionType).toBe("ACCEPT");
     expect(finalDecision.decisionMakerId).toBe(editorInChief.userId);
-    expect(finalDecision.editorInChiefApprovalId).toBe(
-      editorInChief.userId,
-    );
+    expect(finalDecision.editorInChiefApprovalId).toBe(editorInChief.userId);
     expect(finalDecision.handlingEditorRecommendation).toBe("ACCEPT");
 
     expect(

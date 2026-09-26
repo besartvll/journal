@@ -856,9 +856,7 @@ export class ManuscriptsService {
               emailSnapshot: entry.email.toLowerCase(),
               orcidSnapshot: orcid,
               institutionSnapshot: entry.institution,
-              academicTitleSnapshot: normalizeOptionalText(
-                entry.academicTitle,
-              ),
+              academicTitleSnapshot: normalizeOptionalText(entry.academicTitle),
               addressSnapshot: normalizeOptionalText(entry.address),
               countrySnapshot: entry.country,
             },

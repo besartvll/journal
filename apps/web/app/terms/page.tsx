@@ -24,10 +24,9 @@ export default function TermsPage() {
               1. Purpose and scope
             </h2>
             <p className="mt-2">
-              These Terms of Use govern access to and use of the JEA
-              Journal Management System operated for the Journal of
-              Economy and its Applications and published by Ilirias
-              Research Institute.
+              These Terms of Use govern access to and use of the JEA Journal
+              Management System operated for the Journal of Economy and its
+              Applications and published by Ilirias Research Institute.
             </p>
           </section>
 
@@ -37,9 +36,9 @@ export default function TermsPage() {
             </h2>
             <p className="mt-2">
               Users must provide accurate information, maintain the
-              confidentiality of their account credentials, and promptly
-              update information that becomes inaccurate. Accounts are
-              personal and should not be shared with other individuals.
+              confidentiality of their account credentials, and promptly update
+              information that becomes inaccurate. Accounts are personal and
+              should not be shared with other individuals.
             </p>
           </section>
 
@@ -50,8 +49,8 @@ export default function TermsPage() {
             <p className="mt-2">
               The system may be used for scholarly publishing activities,
               including manuscript submission, editorial assessment, peer
-              review, revision, production, publication administration,
-              and related journal communications.
+              review, revision, production, publication administration, and
+              related journal communications.
             </p>
           </section>
 
@@ -61,10 +60,10 @@ export default function TermsPage() {
             </h2>
             <p className="mt-2">
               Users are responsible for the accuracy and integrity of the
-              information and materials they submit. Users must not
-              impersonate another person, provide misleading authorship
-              information, manipulate the editorial process, or use the
-              system for fraudulent or unlawful purposes.
+              information and materials they submit. Users must not impersonate
+              another person, provide misleading authorship information,
+              manipulate the editorial process, or use the system for fraudulent
+              or unlawful purposes.
             </p>
           </section>
 
@@ -74,9 +73,9 @@ export default function TermsPage() {
             </h2>
             <p className="mt-2">
               Editorial and peer-review materials that are designated or
-              reasonably understood to be confidential must not be
-              disclosed or used outside the purposes of the journal's
-              editorial and peer-review process.
+              reasonably understood to be confidential must not be disclosed or
+              used outside the purposes of the journal's editorial and
+              peer-review process.
             </p>
           </section>
 
@@ -85,11 +84,10 @@ export default function TermsPage() {
               6. Intellectual property
             </h2>
             <p className="mt-2">
-              Submission of a manuscript through the system does not, by
-              itself, transfer copyright or ownership of the submitted
-              work. Publication rights and licensing arrangements are
-              governed separately by the journal's applicable publishing
-              policies and agreements.
+              Submission of a manuscript through the system does not, by itself,
+              transfer copyright or ownership of the submitted work. Publication
+              rights and licensing arrangements are governed separately by the
+              journal's applicable publishing policies and agreements.
             </p>
           </section>
 
@@ -100,8 +98,8 @@ export default function TermsPage() {
             <p className="mt-2">
               Users acknowledge that the system may send operational
               communications necessary for account security, manuscript
-              processing, peer review, editorial decisions, production,
-              and publication.
+              processing, peer review, editorial decisions, production, and
+              publication.
             </p>
           </section>
 
@@ -110,10 +108,9 @@ export default function TermsPage() {
               8. Acceptable use
             </h2>
             <p className="mt-2">
-              Users must not attempt unauthorized access, interfere with
-              system operation, upload malicious content, misuse other
-              users' information, or circumvent security or access
-              controls.
+              Users must not attempt unauthorized access, interfere with system
+              operation, upload malicious content, misuse other users'
+              information, or circumvent security or access controls.
             </p>
           </section>
 
@@ -122,10 +119,10 @@ export default function TermsPage() {
               9. Account restriction
             </h2>
             <p className="mt-2">
-              Access may be restricted or suspended where reasonably
-              necessary to protect system security, research integrity,
-              journal operations, other users, or compliance with
-              applicable policies and law.
+              Access may be restricted or suspended where reasonably necessary
+              to protect system security, research integrity, journal
+              operations, other users, or compliance with applicable policies
+              and law.
             </p>
           </section>
 
@@ -134,11 +131,11 @@ export default function TermsPage() {
               10. Changes to these Terms
             </h2>
             <p className="mt-2">
-              These Terms may be updated when operational, legal, or
-              publishing requirements change. Material revisions will be
-              identified by a new version and effective date. Where
-              appropriate, users may be required to accept a revised
-              version before continuing to use the system.
+              These Terms may be updated when operational, legal, or publishing
+              requirements change. Material revisions will be identified by a
+              new version and effective date. Where appropriate, users may be
+              required to accept a revised version before continuing to use the
+              system.
             </p>
           </section>
 
@@ -147,15 +144,18 @@ export default function TermsPage() {
               11. Contact
             </h2>
             <p className="mt-2">
-              Questions concerning these Terms may be directed to the
-              Editorial Office of the Journal of Economy and its
-              Applications at editorial-office@ilirias.com.
+              Questions concerning these Terms may be directed to the Editorial
+              Office of the Journal of Economy and its Applications at
+              editorial-office@ilirias.com.
             </p>
           </section>
         </div>
 
         <div className="mt-10 border-t border-stone-200 pt-6">
-          <Link className="font-medium text-moss hover:underline" href="/register">
+          <Link
+            className="font-medium text-moss hover:underline"
+            href="/register"
+          >
             Return to registration
           </Link>
         </div>

@@ -331,25 +331,23 @@ async function main() {
   const multiRoleUser = users.get("multi.role@example.org")!;
 
   const registeredUserRole = await prisma.role.findUniqueOrThrow({
-      where: { key: ROLE_KEYS.registeredUser },
+    where: { key: ROLE_KEYS.registeredUser },
   });
 
-   const allUsers = await prisma.user.findMany({
-      select: { id: true },
+  const allUsers = await prisma.user.findMany({
+    select: { id: true },
   });
 
-   for (const user of allUsers) {
-      const existingRegisteredUserAssignment =
-        await prisma.userRole.findFirst({
-          where: {
-            userId: user.id,
-            roleId: registeredUserRole.id,
-            journalId: null,
-          },
-      });
+  for (const user of allUsers) {
+    const existingRegisteredUserAssignment = await prisma.userRole.findFirst({
+      where: {
+        userId: user.id,
+        roleId: registeredUserRole.id,
+        journalId: null,
+      },
+    });
 
-  const existingPrimaryAssignment =
-    await prisma.userRole.findFirst({
+    const existingPrimaryAssignment = await prisma.userRole.findFirst({
       where: {
         userId: user.id,
         active: true,
@@ -360,31 +358,31 @@ async function main() {
       },
     });
 
-  if (existingRegisteredUserAssignment) {
-    await prisma.userRole.update({
-      where: {
-        id: existingRegisteredUserAssignment.id,
-      },
-      data: {
-        active: true,
-        primary:
-          !existingPrimaryAssignment ||
-          existingPrimaryAssignment.id ===
-            existingRegisteredUserAssignment.id,
-      },
-    });
-  } else {
-    await prisma.userRole.create({
-      data: {
-        userId: user.id,
-        roleId: registeredUserRole.id,
-        journalId: null,
-        active: true,
-        primary: !existingPrimaryAssignment,
-      },
-    });
+    if (existingRegisteredUserAssignment) {
+      await prisma.userRole.update({
+        where: {
+          id: existingRegisteredUserAssignment.id,
+        },
+        data: {
+          active: true,
+          primary:
+            !existingPrimaryAssignment ||
+            existingPrimaryAssignment.id ===
+              existingRegisteredUserAssignment.id,
+        },
+      });
+    } else {
+      await prisma.userRole.create({
+        data: {
+          userId: user.id,
+          roleId: registeredUserRole.id,
+          journalId: null,
+          active: true,
+          primary: !existingPrimaryAssignment,
+        },
+      });
+    }
   }
-}
 
   const reviewerRole = await prisma.role.findUniqueOrThrow({
     where: { key: ROLE_KEYS.reviewer },
@@ -475,7 +473,12 @@ async function main() {
       institution: "University of Mannheim",
       country: "Germany",
       expertise: ["international economics", "trade economics", "econometrics"],
-      keywords: ["international trade", "exports", "imports", "economic growth"],
+      keywords: [
+        "international trade",
+        "exports",
+        "imports",
+        "economic growth",
+      ],
       maximumActiveReviews: 4,
       currentActiveReviews: 0,
       invitationAcceptanceRate: 88.0,
@@ -498,8 +501,17 @@ async function main() {
       email: "reviewer3@example.org",
       institution: "University of Bologna",
       country: "Italy",
-      expertise: ["development economics", "public economics", "labour economics"],
-      keywords: ["economic development", "institutions", "employment", "productivity"],
+      expertise: [
+        "development economics",
+        "public economics",
+        "labour economics",
+      ],
+      keywords: [
+        "economic development",
+        "institutions",
+        "employment",
+        "productivity",
+      ],
       maximumActiveReviews: 3,
       currentActiveReviews: 0,
       invitationAcceptanceRate: 76.0,
@@ -522,8 +534,17 @@ async function main() {
       email: "reviewer4@example.org",
       institution: "University of Pristina",
       country: "Kosovo",
-      expertise: ["macroeconomics", "financial economics", "European integration"],
-      keywords: ["inflation", "financial markets", "Western Balkans", "European Union"],
+      expertise: [
+        "macroeconomics",
+        "financial economics",
+        "European integration",
+      ],
+      keywords: [
+        "inflation",
+        "financial markets",
+        "Western Balkans",
+        "European Union",
+      ],
       maximumActiveReviews: 5,
       currentActiveReviews: 0,
       invitationAcceptanceRate: 91.0,

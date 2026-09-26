@@ -17,11 +17,7 @@ import {
 } from "class-validator";
 import { Type } from "class-transformer";
 
-const expertiseLevels = [
-  "HIGH",
-  "MODERATE",
-  "WORKING_KNOWLEDGE",
-] as const;
+const expertiseLevels = ["HIGH", "MODERATE", "WORKING_KNOWLEDGE"] as const;
 
 const MAX_CV_BYTES = 20 * 1024 * 1024;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i;

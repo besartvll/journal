@@ -207,9 +207,7 @@ function reviewerAssignmentActionLabel(assignment: ReviewerAssignment) {
 
   if (assignment.invitationResponse === "ACCEPTED") {
     if (
-      ["REVIEW_COMPLETED", "COMPLETED", "SUBMITTED"].includes(
-        assignment.status,
-      )
+      ["REVIEW_COMPLETED", "COMPLETED", "SUBMITTED"].includes(assignment.status)
     ) {
       return "View submitted review";
     }
@@ -380,7 +378,7 @@ export function ReviewerAssignmentDetail({
             <InvitationResponse assignment={assignment} reload={load} />
           ) : null}
           {accepted ? <AnonymousFiles assignment={assignment} /> : null}
-{accepted ? (
+          {accepted ? (
             <ReviewForm assignment={assignment} reload={load} />
           ) : null}
           {assignment.invitationResponse === "DECLINED" ? (
@@ -570,10 +568,7 @@ function InvitationResponse({
     }
   }
 
-  const canAccept =
-    !busy &&
-    declarationAccepted &&
-    hasConflict === "NO";
+  const canAccept = !busy && declarationAccepted && hasConflict === "NO";
   const canDecline =
     !busy &&
     Boolean(declineReason) &&
@@ -597,15 +592,41 @@ function InvitationResponse({
       ) : null}
 
       <div className="mt-4 rounded-md border border-stone-200 bg-stone-50 p-4 text-sm text-stone-700">
-        <p className="font-medium text-stone-900">By confirming, you declare that:</p>
+        <p className="font-medium text-stone-900">
+          By confirming, you declare that:
+        </p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>no personal, professional, institutional, supervisory, financial, academic, commercial, or legal relationship compromises your impartiality;</li>
-          <li>you have not previously advised on this manuscript in a way that compromises independence;</li>
-          <li>you are not aware of any other actual, potential, or perceived conflict;</li>
-          <li>you will keep the manuscript, supplementary files, and editorial correspondence confidential;</li>
-          <li>you will not contact the authors directly or share, reproduce, distribute, or use unpublished material without authorization;</li>
-          <li>you will not upload manuscript content, data, tables, figures, supplementary material, or confidential review comments to public or external generative-AI tools;</li>
-          <li>you will securely handle and dispose of downloaded confidential material, and confidentiality continues after completion of the review.</li>
+          <li>
+            no personal, professional, institutional, supervisory, financial,
+            academic, commercial, or legal relationship compromises your
+            impartiality;
+          </li>
+          <li>
+            you have not previously advised on this manuscript in a way that
+            compromises independence;
+          </li>
+          <li>
+            you are not aware of any other actual, potential, or perceived
+            conflict;
+          </li>
+          <li>
+            you will keep the manuscript, supplementary files, and editorial
+            correspondence confidential;
+          </li>
+          <li>
+            you will not contact the authors directly or share, reproduce,
+            distribute, or use unpublished material without authorization;
+          </li>
+          <li>
+            you will not upload manuscript content, data, tables, figures,
+            supplementary material, or confidential review comments to public or
+            external generative-AI tools;
+          </li>
+          <li>
+            you will securely handle and dispose of downloaded confidential
+            material, and confidentiality continues after completion of the
+            review.
+          </li>
         </ul>
 
         <label className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-stone-800">
@@ -617,12 +638,12 @@ function InvitationResponse({
           />
           <span>I confirm and agree</span>
         </label>
-
       </div>
 
       <fieldset className="mt-4">
         <legend className="text-sm font-medium text-stone-800">
-          Do you have any actual, potential, or perceived conflict of interest to disclose?
+          Do you have any actual, potential, or perceived conflict of interest
+          to disclose?
         </legend>
         <div className="mt-2 flex gap-5 text-sm text-stone-700">
           <label className="flex items-center gap-2">
@@ -659,7 +680,9 @@ function InvitationResponse({
       ) : null}
 
       <div className="mt-5 rounded-md border border-stone-200 p-4">
-        <h4 className="text-sm font-semibold text-stone-900">Decline assignment</h4>
+        <h4 className="text-sm font-semibold text-stone-900">
+          Decline assignment
+        </h4>
         <label className="mt-3 block text-sm font-medium text-stone-700">
           Reason
           <select
@@ -669,15 +692,23 @@ function InvitationResponse({
           >
             <option value="">Select a reason</option>
             <option value="CONFLICT_OF_INTEREST">Conflict of interest</option>
-            <option value="INSUFFICIENT_EXPERTISE">Insufficient expertise</option>
-            <option value="UNABLE_TO_MEET_DEADLINE">Unable to meet deadline</option>
-            <option value="WORKLOAD_AVAILABILITY">Workload / availability</option>
+            <option value="INSUFFICIENT_EXPERTISE">
+              Insufficient expertise
+            </option>
+            <option value="UNABLE_TO_MEET_DEADLINE">
+              Unable to meet deadline
+            </option>
+            <option value="WORKLOAD_AVAILABILITY">
+              Workload / availability
+            </option>
             <option value="OTHER">Other</option>
           </select>
         </label>
         {declineReason ? (
           <label className="mt-3 block text-sm font-medium text-stone-700">
-            {declineReason === "OTHER" ? "Explanation" : "Additional explanation (optional)"}
+            {declineReason === "OTHER"
+              ? "Explanation"
+              : "Additional explanation (optional)"}
             <textarea
               className="mt-1"
               rows={3}
@@ -702,7 +733,9 @@ function InvitationResponse({
       </div>
       {hasConflict === "YES" ? (
         <p className="mt-2 text-xs text-amber-700">
-          An assignment with a disclosed conflict cannot be accepted. Please decline the invitation so the Editorial Office can arrange a replacement Reviewer.
+          An assignment with a disclosed conflict cannot be accepted. Please
+          decline the invitation so the Editorial Office can arrange a
+          replacement Reviewer.
         </p>
       ) : null}
     </section>
@@ -822,7 +855,10 @@ function emptyCriteria(): CriterionState[] {
   return evaluationCriteria.map(() => ({ rating: "", comment: "" }));
 }
 
-function serializeCriteria(criteria: CriterionState[], indexes: readonly number[]) {
+function serializeCriteria(
+  criteria: CriterionState[],
+  indexes: readonly number[],
+) {
   return JSON.stringify(
     indexes.map((index) => ({
       index,
@@ -861,9 +897,15 @@ function hydrateCriteria(report: ReviewReport): CriterionState[] {
 }
 
 function splitAuthorComments(value: string) {
-  const majorMatch = value.match(/\[MAJOR COMMENTS\]\n([\s\S]*?)(?=\n\n\[MINOR COMMENTS\]|$)/);
-  const minorMatch = value.match(/\[MINOR COMMENTS\]\n([\s\S]*?)(?=\n\n\[RECOMMENDATION RATIONALE\]|$)/);
-  const rationaleMatch = value.match(/\[RECOMMENDATION RATIONALE\]\n([\s\S]*)$/);
+  const majorMatch = value.match(
+    /\[MAJOR COMMENTS\]\n([\s\S]*?)(?=\n\n\[MINOR COMMENTS\]|$)/,
+  );
+  const minorMatch = value.match(
+    /\[MINOR COMMENTS\]\n([\s\S]*?)(?=\n\n\[RECOMMENDATION RATIONALE\]|$)/,
+  );
+  const rationaleMatch = value.match(
+    /\[RECOMMENDATION RATIONALE\]\n([\s\S]*)$/,
+  );
   return {
     major: majorMatch?.[1]?.trim() ?? (value && !majorMatch ? value : ""),
     minor: minorMatch?.[1]?.trim() ?? "",
@@ -871,7 +913,11 @@ function splitAuthorComments(value: string) {
   };
 }
 
-function combineAuthorComments(major: string, minor: string, rationale: string) {
+function combineAuthorComments(
+  major: string,
+  minor: string,
+  rationale: string,
+) {
   return [
     `[MAJOR COMMENTS]\n${major.trim()}`,
     `[MINOR COMMENTS]\n${minor.trim()}`,
@@ -892,10 +938,7 @@ function ReviewerWithdrawal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSubmit =
-    Boolean(reason) &&
-    Boolean(comment.trim()) &&
-    !busy;
+  const canSubmit = Boolean(reason) && Boolean(comment.trim()) && !busy;
 
   async function withdrawReview() {
     if (!reason) {
@@ -1145,17 +1188,25 @@ function ReviewForm({
     const missingRatings = criteria
       .map((item, index) => (!item.rating ? index + 1 : null))
       .filter(Boolean);
-    if (!preliminaryConfirmed) return "Confirm the preliminary reviewer declarations.";
-    if (missingRatings.length) return `Rate all evaluation criteria. Missing: ${missingRatings.join(", ")}.`;
+    if (!preliminaryConfirmed)
+      return "Confirm the preliminary reviewer declarations.";
+    if (missingRatings.length)
+      return `Rate all evaluation criteria. Missing: ${missingRatings.join(", ")}.`;
     const weakWithoutComment = criteria
-      .map((item, index) => item.rating === "WEAK" && !item.comment.trim() ? index + 1 : null)
+      .map((item, index) =>
+        item.rating === "WEAK" && !item.comment.trim() ? index + 1 : null,
+      )
       .filter(Boolean);
-    if (weakWithoutComment.length) return `Add comments for Weak ratings: ${weakWithoutComment.join(", ")}.`;
-    if (!String(report.overallAssessment ?? "").trim()) return "Complete the Overall Assessment.";
+    if (weakWithoutComment.length)
+      return `Add comments for Weak ratings: ${weakWithoutComment.join(", ")}.`;
+    if (!String(report.overallAssessment ?? "").trim())
+      return "Complete the Overall Assessment.";
     if (!majorComments.trim()) return "Complete the Major Comments section.";
     if (!report.recommendation) return "Select an Editorial Recommendation.";
-    if (!recommendationRationale.trim()) return "Provide the rationale for the recommendation.";
-    if (!completionConfirmed) return "Confirm the Review Completion declaration.";
+    if (!recommendationRationale.trim())
+      return "Provide the rationale for the recommendation.";
+    if (!completionConfirmed)
+      return "Confirm the Review Completion declaration.";
     return null;
   }
 
@@ -1254,7 +1305,9 @@ function ReviewForm({
       setExtensionOpen(false);
       setRequestedDueDate("");
       setExtensionReason("");
-      setMessage("Deadline extension request submitted to the Handling Editor.");
+      setMessage(
+        "Deadline extension request submitted to the Handling Editor.",
+      );
       await reload();
     } catch (reason) {
       setError(
@@ -1352,9 +1405,7 @@ function ReviewForm({
           {assignment.deadlineExtensionRequests.some(
             (request) => request.status === "PENDING",
           ) ? (
-            <StatusBadge tone="yellow">
-              Extension request pending
-            </StatusBadge>
+            <StatusBadge tone="yellow">Extension request pending</StatusBadge>
           ) : null}
 
           {locked ? (
@@ -1395,16 +1446,13 @@ function ReviewForm({
                 min={
                   assignment.reviewDueAt
                     ? new Date(
-                        new Date(assignment.reviewDueAt).getTime() +
-                          86_400_000,
+                        new Date(assignment.reviewDueAt).getTime() + 86_400_000,
                       )
                         .toISOString()
                         .slice(0, 10)
                     : undefined
                 }
-                onChange={(event) =>
-                  setRequestedDueDate(event.target.value)
-                }
+                onChange={(event) => setRequestedDueDate(event.target.value)}
               />
             </label>
           </div>
@@ -1438,29 +1486,49 @@ function ReviewForm({
           </div>
         </section>
       ) : null}
-      {error ? <div className="mt-3"><ErrorNotice message={error} /></div> : null}
-      {message ? <p className="mt-3 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
+      {error ? (
+        <div className="mt-3">
+          <ErrorNotice message={error} />
+        </div>
+      ) : null}
+      {message ? (
+        <p className="mt-3 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          {message}
+        </p>
+      ) : null}
 
       <fieldset disabled={locked || busy} className="mt-5 space-y-6">
         <section className="rounded-md border border-stone-200 p-4">
-          <h4 className="font-semibold text-stone-900">Preliminary declarations</h4>
+          <h4 className="font-semibold text-stone-900">
+            Preliminary declarations
+          </h4>
           <p className="mt-2 text-sm text-stone-600">
             By confirming, I declare that:
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-stone-600">
             <li>
-              I have appropriate expertise to evaluate this manuscript objectively and competently.
+              I have appropriate expertise to evaluate this manuscript
+              objectively and competently.
             </li>
             <li>
-              No actual, potential, or perceived conflict of interest prevents me from conducting an independent review.
+              No actual, potential, or perceived conflict of interest prevents
+              me from conducting an independent review.
             </li>
             <li>
-              I have not uploaded and will not upload confidential manuscript or review material to public or external generative-AI platforms.
+              I have not uploaded and will not upload confidential manuscript or
+              review material to public or external generative-AI platforms.
             </li>
           </ul>
 
           <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
-            <input type="checkbox" className="mt-0.5 size-4 w-auto shrink-0" checked={preliminaryConfirmed} onChange={(event) => setPreliminaryConfirmed(event.target.checked)} />
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 w-auto shrink-0"
+              checked={preliminaryConfirmed}
+              onChange={(event) =>
+                setPreliminaryConfirmed(event.target.checked)
+              }
+            />
             <span>I confirm the preliminary reviewer declarations above.</span>
           </label>
         </section>
@@ -1468,7 +1536,8 @@ function ReviewForm({
         <section>
           <h4 className="font-semibold text-stone-900">Evaluation criteria</h4>
           <p className="mt-1 text-sm text-stone-600">
-            Select one rating for each criterion. A comment is required whenever a criterion is rated Weak.
+            Select one rating for each criterion. A comment is required whenever
+            a criterion is rated Weak.
           </p>
           <div className="mt-3 overflow-x-auto border border-stone-200">
             <table className="w-full min-w-[900px] text-sm">
@@ -1481,16 +1550,45 @@ function ReviewForm({
               </thead>
               <tbody>
                 {evaluationCriteria.map((criterion, index) => (
-                  <tr key={criterion} className="border-t border-stone-100 align-top">
-                    <td className="px-3 py-3 font-medium text-stone-800">{index + 1}. {criterion}</td>
+                  <tr
+                    key={criterion}
+                    className="border-t border-stone-100 align-top"
+                  >
+                    <td className="px-3 py-3 font-medium text-stone-800">
+                      {index + 1}. {criterion}
+                    </td>
                     <td className="px-3 py-3">
-                      <select value={criteria[index]?.rating ?? ""} onChange={(event) => updateCriterion(index, { rating: event.target.value as Rating })}>
+                      <select
+                        value={criteria[index]?.rating ?? ""}
+                        onChange={(event) =>
+                          updateCriterion(index, {
+                            rating: event.target.value as Rating,
+                          })
+                        }
+                      >
                         <option value="">Select</option>
-                        {ratingLabels.map((rating) => <option key={rating.value} value={rating.value}>{rating.label}</option>)}
+                        {ratingLabels.map((rating) => (
+                          <option key={rating.value} value={rating.value}>
+                            {rating.label}
+                          </option>
+                        ))}
                       </select>
                     </td>
                     <td className="px-3 py-3">
-                      <textarea rows={2} value={criteria[index]?.comment ?? ""} onChange={(event) => updateCriterion(index, { comment: event.target.value })} placeholder={criteria[index]?.rating === "WEAK" ? "Required for a Weak rating" : "Optional comment"} />
+                      <textarea
+                        rows={2}
+                        value={criteria[index]?.comment ?? ""}
+                        onChange={(event) =>
+                          updateCriterion(index, {
+                            comment: event.target.value,
+                          })
+                        }
+                        placeholder={
+                          criteria[index]?.rating === "WEAK"
+                            ? "Required for a Weak rating"
+                            : "Optional comment"
+                        }
+                      />
                     </td>
                   </tr>
                 ))}
@@ -1498,81 +1596,200 @@ function ReviewForm({
             </table>
           </div>
           <div className="mt-3 grid gap-1 text-xs text-stone-500 md:grid-cols-2">
-            <p><strong>Excellent:</strong> Fully meets or exceeds expected academic standards.</p>
-            <p><strong>Good:</strong> Meets the expected standard, with only limited improvement required.</p>
-            <p><strong>Adequate:</strong> Generally acceptable, but revision is required.</p>
-            <p><strong>Weak:</strong> Substantial deficiencies must be addressed.</p>
-            <p><strong>N/A:</strong> The criterion is not applicable to the manuscript.</p>
+            <p>
+              <strong>Excellent:</strong> Fully meets or exceeds expected
+              academic standards.
+            </p>
+            <p>
+              <strong>Good:</strong> Meets the expected standard, with only
+              limited improvement required.
+            </p>
+            <p>
+              <strong>Adequate:</strong> Generally acceptable, but revision is
+              required.
+            </p>
+            <p>
+              <strong>Weak:</strong> Substantial deficiencies must be addressed.
+            </p>
+            <p>
+              <strong>N/A:</strong> The criterion is not applicable to the
+              manuscript.
+            </p>
           </div>
         </section>
 
         <label className="block text-sm font-medium text-stone-700">
           Overall Assessment
-          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">Provide a concise and balanced assessment of the purpose, contribution, strengths, limitations, and publication potential.</p>
-          <textarea rows={6} value={String(report.overallAssessment ?? "")} onChange={(event) => setReport((current) => ({ ...current, overallAssessment: event.target.value }))} />
+          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">
+            Provide a concise and balanced assessment of the purpose,
+            contribution, strengths, limitations, and publication potential.
+          </p>
+          <textarea
+            rows={6}
+            value={String(report.overallAssessment ?? "")}
+            onChange={(event) =>
+              setReport((current) => ({
+                ...current,
+                overallAssessment: event.target.value,
+              }))
+            }
+          />
         </label>
 
         <label className="block text-sm font-medium text-stone-700">
           Major Comments
-          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">Identify substantive theoretical, methodological, empirical, interpretative, ethical, or structural issues. Number comments and explain the required revision or clarification.</p>
-          <textarea rows={8} value={majorComments} onChange={(event) => setMajorComments(event.target.value)} />
+          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">
+            Identify substantive theoretical, methodological, empirical,
+            interpretative, ethical, or structural issues. Number comments and
+            explain the required revision or clarification.
+          </p>
+          <textarea
+            rows={8}
+            value={majorComments}
+            onChange={(event) => setMajorComments(event.target.value)}
+          />
         </label>
 
         <label className="block text-sm font-medium text-stone-700">
           Minor Comments
-          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">List limited corrections or improvements and identify the relevant page, section, table, figure, or line whenever possible.</p>
-          <textarea rows={6} value={minorComments} onChange={(event) => setMinorComments(event.target.value)} />
+          <p className="mb-1 mt-1 text-xs font-normal text-stone-500">
+            List limited corrections or improvements and identify the relevant
+            page, section, table, figure, or line whenever possible.
+          </p>
+          <textarea
+            rows={6}
+            value={minorComments}
+            onChange={(event) => setMinorComments(event.target.value)}
+          />
         </label>
 
         <label className="block rounded-md border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-stone-700">
           Confidential Comments to the Editor
-          <span className="ml-2 text-xs font-semibold uppercase text-amber-800">Editorial Office only | not for authors</span>
-          <p className="mb-1 mt-2 text-xs font-normal text-stone-600">Use this section only for confidential concerns such as plagiarism, duplicate publication, data manipulation, authorship, undisclosed conflicts, AI misuse, fabricated references, or serious ethical concerns.</p>
-          <textarea rows={6} value={String(report.confidentialCommentsToEditor ?? "")} onChange={(event) => setReport((current) => ({ ...current, confidentialCommentsToEditor: event.target.value }))} />
+          <span className="ml-2 text-xs font-semibold uppercase text-amber-800">
+            Editorial Office only | not for authors
+          </span>
+          <p className="mb-1 mt-2 text-xs font-normal text-stone-600">
+            Use this section only for confidential concerns such as plagiarism,
+            duplicate publication, data manipulation, authorship, undisclosed
+            conflicts, AI misuse, fabricated references, or serious ethical
+            concerns.
+          </p>
+          <textarea
+            rows={6}
+            value={String(report.confidentialCommentsToEditor ?? "")}
+            onChange={(event) =>
+              setReport((current) => ({
+                ...current,
+                confidentialCommentsToEditor: event.target.value,
+              }))
+            }
+          />
         </label>
 
         <section className="rounded-md border border-stone-200 p-4">
-          <h4 className="font-semibold text-stone-900">Editorial Recommendation</h4>
+          <h4 className="font-semibold text-stone-900">
+            Editorial Recommendation
+          </h4>
           <label className="mt-3 block text-sm font-medium text-stone-700">
             Recommendation
-            <select className="mt-1" value={report.recommendation ?? ""} onChange={(event) => setReport((current) => ({ ...current, recommendation: event.target.value }))}>
+            <select
+              className="mt-1"
+              value={report.recommendation ?? ""}
+              onChange={(event) =>
+                setReport((current) => ({
+                  ...current,
+                  recommendation: event.target.value,
+                }))
+              }
+            >
               <option value="">Select one recommendation</option>
-              <option value="ACCEPT">Accept | suitable for publication without substantive revision</option>
-              <option value="MINOR_REVISION">Minor Revision | limited corrections</option>
-              <option value="MAJOR_REVISION">Major Revision | substantial changes required</option>
-              <option value="RESUBMIT_FOR_REVIEW">Reject and Resubmit | fundamentally reworked manuscript may be reconsidered</option>
-              <option value="REJECT">Reject | major limitations cannot reasonably be addressed</option>
+              <option value="ACCEPT">
+                Accept | suitable for publication without substantive revision
+              </option>
+              <option value="MINOR_REVISION">
+                Minor Revision | limited corrections
+              </option>
+              <option value="MAJOR_REVISION">
+                Major Revision | substantial changes required
+              </option>
+              <option value="RESUBMIT_FOR_REVIEW">
+                Reject and Resubmit | fundamentally reworked manuscript may be
+                reconsidered
+              </option>
+              <option value="REJECT">
+                Reject | major limitations cannot reasonably be addressed
+              </option>
             </select>
           </label>
           <label className="mt-3 block text-sm font-medium text-stone-700">
             Rationale for Recommendation
-            <textarea rows={5} value={recommendationRationale} onChange={(event) => setRecommendationRationale(event.target.value)} />
+            <textarea
+              rows={5}
+              value={recommendationRationale}
+              onChange={(event) =>
+                setRecommendationRationale(event.target.value)
+              }
+            />
           </label>
         </section>
 
         <label className="text-sm font-medium text-stone-700">
           Anonymous annotated file (optional)
-          <input className="mt-1" type="file" accept=".pdf,.doc,.docx,.txt" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAnnotation(file); }} />
+          <input
+            className="mt-1"
+            type="file"
+            accept=".pdf,.doc,.docx,.txt"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void uploadAnnotation(file);
+            }}
+          />
         </label>
 
         <section className="rounded-md border border-stone-200 p-4">
           <h4 className="font-semibold text-stone-900">Review Completion</h4>
-          <p className="mt-2 text-sm text-stone-600">By submitting, you confirm that the review was prepared independently, objectively, constructively, and solely on academic and ethical grounds; that the assessment and recommendation are your own; that the recommendation is consistent with the review; and that confidential manuscript material was not shared with unauthorized persons, services, or public/external AI platforms.</p>
+          <p className="mt-2 text-sm text-stone-600">
+            By submitting, you confirm that the review was prepared
+            independently, objectively, constructively, and solely on academic
+            and ethical grounds; that the assessment and recommendation are your
+            own; that the recommendation is consistent with the review; and that
+            confidential manuscript material was not shared with unauthorized
+            persons, services, or public/external AI platforms.
+          </p>
           <label className="mt-3 flex items-start gap-2 text-sm text-stone-700">
-            <input type="checkbox" className="mt-0.5 size-4 w-auto shrink-0" checked={completionConfirmed} onChange={(event) => setCompletionConfirmed(event.target.checked)} />
-            <span>I confirm and approve the completed review and the declarations above.</span>
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 w-auto shrink-0"
+              checked={completionConfirmed}
+              onChange={(event) => setCompletionConfirmed(event.target.checked)}
+            />
+            <span>
+              I confirm and approve the completed review and the declarations
+              above.
+            </span>
           </label>
         </section>
       </fieldset>
 
       {!locked ? (
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={busy} onClick={() => void save(true)}><Save size={16} /> Save draft</Button>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void save(true)}
+          >
+            <Save size={16} /> Save draft
+          </Button>
           <ReviewerWithdrawal assignment={assignment} />
-          <Button disabled={busy} onClick={() => void save(false)}><Send size={16} /> Submit Final Review</Button>
+          <Button disabled={busy} onClick={() => void save(false)}>
+            <Send size={16} /> Submit Final Review
+          </Button>
         </div>
       ) : (
-        <p className="mt-4 text-sm text-stone-600">This review has been submitted and is read-only unless reopened by an authorized editor.</p>
+        <p className="mt-4 text-sm text-stone-600">
+          This review has been submitted and is read-only unless reopened by an
+          authorized editor.
+        </p>
       )}
     </section>
   );

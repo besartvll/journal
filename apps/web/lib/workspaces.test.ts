@@ -54,4 +54,3 @@ describe("workspace route and navigation metadata", () => {
     ).toBe(false);
   });
 });
-

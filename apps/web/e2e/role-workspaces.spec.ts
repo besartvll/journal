@@ -296,4 +296,3 @@ async function login(page: import("@playwright/test").Page, email: string) {
   await page.waitForURL((url) => url.pathname === session.redirectTo);
   return session.accessToken;
 }
-

@@ -64,10 +64,7 @@ export class ReviewerApplicationsService {
     });
   }
 
-  async create(
-    dto: CreateReviewerApplicationDto,
-    user: RequestUser,
-  ) {
+  async create(dto: CreateReviewerApplicationDto, user: RequestUser) {
     const account = await this.prisma.user.findFirst({
       where: {
         id: user.sub,
@@ -135,24 +132,18 @@ export class ReviewerApplicationsService {
     });
   }
 
-  async getOwn(
-    applicationId: string,
-    user: RequestUser,
-  ) {
-    const application =
-      await this.prisma.reviewerApplication.findFirst({
-        where: {
-          id: applicationId,
-          userId: user.sub,
-          deletedAt: null,
-        },
-        include: this.applicationInclude(),
-      });
+  async getOwn(applicationId: string, user: RequestUser) {
+    const application = await this.prisma.reviewerApplication.findFirst({
+      where: {
+        id: applicationId,
+        userId: user.sub,
+        deletedAt: null,
+      },
+      include: this.applicationInclude(),
+    });
 
     if (!application) {
-      throw new NotFoundException(
-        "Reviewer application not found",
-      );
+      throw new NotFoundException("Reviewer application not found");
     }
 
     return application;
@@ -163,8 +154,7 @@ export class ReviewerApplicationsService {
     dto: UpdateReviewerApplicationDto,
     user: RequestUser,
   ) {
-    const application =
-      await this.assertOwnerCanEdit(applicationId, user);
+    const application = await this.assertOwnerCanEdit(applicationId, user);
 
     const firstName =
       dto.firstName !== undefined
@@ -172,23 +162,16 @@ export class ReviewerApplicationsService {
         : application.firstName;
 
     const lastName =
-      dto.lastName !== undefined
-        ? dto.lastName.trim()
-        : application.lastName;
+      dto.lastName !== undefined ? dto.lastName.trim() : application.lastName;
 
     return this.prisma.reviewerApplication.update({
       where: {
         id: application.id,
       },
       data: {
-        ...(dto.firstName !== undefined
-          ? { firstName }
-          : {}),
-        ...(dto.lastName !== undefined
-          ? { lastName }
-          : {}),
-        ...(dto.firstName !== undefined ||
-        dto.lastName !== undefined
+        ...(dto.firstName !== undefined ? { firstName } : {}),
+        ...(dto.lastName !== undefined ? { lastName } : {}),
+        ...(dto.firstName !== undefined || dto.lastName !== undefined
           ? {
               fullName: `${firstName} ${lastName}`.trim(),
             }
@@ -208,9 +191,7 @@ export class ReviewerApplicationsService {
           : {}),
         ...(dto.highestAcademicDegree !== undefined
           ? {
-              highestAcademicDegree: cleanOptional(
-                dto.highestAcademicDegree,
-              ),
+              highestAcademicDegree: cleanOptional(dto.highestAcademicDegree),
             }
           : {}),
         ...(dto.institutionalProfileUrl !== undefined
@@ -220,36 +201,26 @@ export class ReviewerApplicationsService {
               ),
             }
           : {}),
-        ...(dto.orcid !== undefined
-          ? { orcid: cleanOptional(dto.orcid) }
-          : {}),
+        ...(dto.orcid !== undefined ? { orcid: cleanOptional(dto.orcid) } : {}),
         ...(dto.scopusAuthorId !== undefined
           ? {
-              scopusAuthorId: cleanOptional(
-                dto.scopusAuthorId,
-              ),
+              scopusAuthorId: cleanOptional(dto.scopusAuthorId),
             }
           : {}),
         ...(dto.wosResearcherId !== undefined
           ? {
-              wosResearcherId: cleanOptional(
-                dto.wosResearcherId,
-              ),
+              wosResearcherId: cleanOptional(dto.wosResearcherId),
             }
           : {}),
         ...(dto.googleScholarUrl !== undefined
           ? {
-              googleScholarUrl: cleanOptional(
-                dto.googleScholarUrl,
-              ),
+              googleScholarUrl: cleanOptional(dto.googleScholarUrl),
             }
           : {}),
 
         ...(dto.researchInterests !== undefined
           ? {
-              researchInterests: cleanArray(
-                dto.researchInterests,
-              ),
+              researchInterests: cleanArray(dto.researchInterests),
             }
           : {}),
         ...(dto.keywords !== undefined
@@ -257,28 +228,23 @@ export class ReviewerApplicationsService {
           : {}),
         ...(dto.journalsReviewed !== undefined
           ? {
-              journalsReviewed: cleanArray(
-                dto.journalsReviewed,
-              ),
+              journalsReviewed: cleanArray(dto.journalsReviewed),
             }
           : {}),
 
         ...(dto.yearsResearchExperience !== undefined
           ? {
-              yearsResearchExperience:
-                dto.yearsResearchExperience,
+              yearsResearchExperience: dto.yearsResearchExperience,
             }
           : {}),
         ...(dto.peerReviewedPublications !== undefined
           ? {
-              peerReviewedPublications:
-                dto.peerReviewedPublications,
+              peerReviewedPublications: dto.peerReviewedPublications,
             }
           : {}),
         ...(dto.previousReviewExperience !== undefined
           ? {
-              previousReviewExperience:
-                dto.previousReviewExperience,
+              previousReviewExperience: dto.previousReviewExperience,
             }
           : {}),
         ...(dto.biography !== undefined
@@ -289,26 +255,22 @@ export class ReviewerApplicationsService {
 
         ...(dto.conflictOfInterestAccepted !== undefined
           ? {
-              conflictOfInterestAccepted:
-                dto.conflictOfInterestAccepted,
+              conflictOfInterestAccepted: dto.conflictOfInterestAccepted,
             }
           : {}),
         ...(dto.confidentialityAccepted !== undefined
           ? {
-              confidentialityAccepted:
-                dto.confidentialityAccepted,
+              confidentialityAccepted: dto.confidentialityAccepted,
             }
           : {}),
         ...(dto.responsibleAiAccepted !== undefined
           ? {
-              responsibleAiAccepted:
-                dto.responsibleAiAccepted,
+              responsibleAiAccepted: dto.responsibleAiAccepted,
             }
           : {}),
         ...(dto.informationAccuracyConfirmed !== undefined
           ? {
-              informationAccuracyConfirmed:
-                dto.informationAccuracyConfirmed,
+              informationAccuracyConfirmed: dto.informationAccuracyConfirmed,
             }
           : {}),
       },
@@ -321,34 +283,22 @@ export class ReviewerApplicationsService {
     dto: UpdateReviewerApplicationPublicationsDto,
     user: RequestUser,
   ) {
-    const application =
-      await this.assertOwnerCanEdit(applicationId, user);
+    const application = await this.assertOwnerCanEdit(applicationId, user);
 
-    const normalized = dto.representativePublications.map(
-      (publication) => ({
-        title: publication.title.trim(),
-        journal: publication.journal.trim(),
-        year: publication.year,
-        doi:
-          publication.doi !== undefined
-            ? cleanOptional(publication.doi)
-            : null,
-        url:
-          publication.url !== undefined
-            ? cleanOptional(publication.url)
-            : null,
-      }),
-    );
+    const normalized = dto.representativePublications.map((publication) => ({
+      title: publication.title.trim(),
+      journal: publication.journal.trim(),
+      year: publication.year,
+      doi:
+        publication.doi !== undefined ? cleanOptional(publication.doi) : null,
+      url:
+        publication.url !== undefined ? cleanOptional(publication.url) : null,
+    }));
 
     const duplicateDois = normalized
-      .map(
-        (publication) =>
-          publication.doi?.toLowerCase() ?? null,
-      )
+      .map((publication) => publication.doi?.toLowerCase() ?? null)
       .filter((doi): doi is string => Boolean(doi))
-      .filter(
-        (doi, index, all) => all.indexOf(doi) !== index,
-      );
+      .filter((doi, index, all) => all.indexOf(doi) !== index);
 
     if (duplicateDois.length) {
       throw new BadRequestException(
@@ -380,33 +330,24 @@ export class ReviewerApplicationsService {
     dto: UpdateReviewerApplicationJelCodesDto,
     user: RequestUser,
   ) {
-    const application =
-      await this.assertOwnerCanEdit(applicationId, user);
+    const application = await this.assertOwnerCanEdit(applicationId, user);
 
     const duplicateIds = dto.jelCodes
       .map((entry) => entry.jelCodeId)
-      .filter(
-        (id, index, all) =>
-          all.indexOf(id) !== index,
-      );
+      .filter((id, index, all) => all.indexOf(id) !== index);
 
     if (duplicateIds.length) {
-      throw new BadRequestException(
-        "Each JEL code can only be selected once",
-      );
+      throw new BadRequestException("Each JEL code can only be selected once");
     }
 
     if (dto.jelCodes.length) {
-      const validCount =
-        await this.prisma.jelCode.count({
-          where: {
-            id: {
-              in: dto.jelCodes.map(
-                (entry) => entry.jelCodeId,
-              ),
-            },
+      const validCount = await this.prisma.jelCode.count({
+        where: {
+          id: {
+            in: dto.jelCodes.map((entry) => entry.jelCodeId),
           },
-        });
+        },
+      });
 
       if (validCount !== dto.jelCodes.length) {
         throw new BadRequestException(
@@ -427,8 +368,7 @@ export class ReviewerApplicationsService {
           data: dto.jelCodes.map((entry) => ({
             applicationId: application.id,
             jelCodeId: entry.jelCodeId,
-            expertiseLevel:
-              entry.expertiseLevel as ReviewerExpertiseLevel,
+            expertiseLevel: entry.expertiseLevel as ReviewerExpertiseLevel,
           })),
         });
       }
@@ -442,8 +382,7 @@ export class ReviewerApplicationsService {
     dto: InitiateReviewerCvUploadDto,
     user: RequestUser,
   ) {
-    const application =
-      await this.assertOwnerCanEdit(applicationId, user);
+    const application = await this.assertOwnerCanEdit(applicationId, user);
 
     const allowedMimeTypes = new Set([
       "application/pdf",
@@ -452,9 +391,7 @@ export class ReviewerApplicationsService {
     ]);
 
     if (!allowedMimeTypes.has(dto.mimeType)) {
-      throw new BadRequestException(
-        "CV must be a PDF, DOC, or DOCX file",
-      );
+      throw new BadRequestException("CV must be a PDF, DOC, or DOCX file");
     }
 
     const safeName = sanitizeFilename(dto.filename);
@@ -462,20 +399,19 @@ export class ReviewerApplicationsService {
     const generatedStorageFilename = `${objectId}-${safeName}`;
     const storagePath = `reviewer-applications/${application.id}/cv/${generatedStorageFilename}`;
 
-    const document =
-      await this.prisma.reviewerApplicationDocument.create({
-        data: {
-          applicationId: application.id,
-          documentType: "CV",
-          originalFilename: safeName,
-          generatedStorageFilename,
-          mimeType: dto.mimeType,
-          sizeBytes: BigInt(dto.sizeBytes),
-          checksum: dto.checksum.toLowerCase(),
-          storagePath,
-          active: false,
-        },
-      });
+    const document = await this.prisma.reviewerApplicationDocument.create({
+      data: {
+        applicationId: application.id,
+        documentType: "CV",
+        originalFilename: safeName,
+        generatedStorageFilename,
+        mimeType: dto.mimeType,
+        sizeBytes: BigInt(dto.sizeBytes),
+        checksum: dto.checksum.toLowerCase(),
+        storagePath,
+        active: false,
+      },
+    });
 
     const uploadUrl = await getSignedUrl(
       this.s3Client(),
@@ -508,19 +444,17 @@ export class ReviewerApplicationsService {
     dto: FinalizeReviewerCvUploadDto,
     user: RequestUser,
   ) {
-    const application =
-      await this.assertOwnerCanEdit(applicationId, user);
+    const application = await this.assertOwnerCanEdit(applicationId, user);
 
-    const document =
-      await this.prisma.reviewerApplicationDocument.findFirst({
-        where: {
-          id: documentId,
-          applicationId: application.id,
-          documentType: "CV",
-          active: false,
-          deletedAt: null,
-        },
-      });
+    const document = await this.prisma.reviewerApplicationDocument.findFirst({
+      where: {
+        id: documentId,
+        applicationId: application.id,
+        documentType: "CV",
+        active: false,
+        deletedAt: null,
+      },
+    });
 
     if (!document) {
       throw new NotFoundException("Pending CV upload not found");
@@ -531,34 +465,23 @@ export class ReviewerApplicationsService {
     try {
       object = await this.storage.headObject(document.storagePath);
     } catch {
-      throw new BadRequestException(
-        "Uploaded CV could not be verified",
-      );
+      throw new BadRequestException("Uploaded CV could not be verified");
     }
 
     if (
       object.ContentLength !== undefined &&
       BigInt(object.ContentLength) !== document.sizeBytes
     ) {
-      throw new BadRequestException(
-        "Uploaded CV size does not match",
-      );
+      throw new BadRequestException("Uploaded CV size does not match");
+    }
+
+    if (object.ContentType && object.ContentType !== document.mimeType) {
+      throw new BadRequestException("Uploaded CV type does not match");
     }
 
     if (
-      object.ContentType &&
-      object.ContentType !== document.mimeType
-    ) {
-      throw new BadRequestException(
-        "Uploaded CV type does not match",
-      );
-    }
-
-    if (
-      dto.checksum.toLowerCase() !==
-        document.checksum.toLowerCase() ||
-      object.Metadata?.sha256?.toLowerCase() !==
-        document.checksum.toLowerCase()
+      dto.checksum.toLowerCase() !== document.checksum.toLowerCase() ||
+      object.Metadata?.sha256?.toLowerCase() !== document.checksum.toLowerCase()
     ) {
       throw new BadRequestException(
         "Uploaded CV checksum could not be verified",
@@ -593,59 +516,43 @@ export class ReviewerApplicationsService {
     return serializeApplicationDocument(finalized);
   }
 
-  async getOwnCvSignedUrl(
-    applicationId: string,
-    user: RequestUser,
-  ) {
+  async getOwnCvSignedUrl(applicationId: string, user: RequestUser) {
     await this.getOwn(applicationId, user);
     return this.cvSignedUrl(applicationId);
   }
 
-  async getEditorialCvSignedUrl(
-    applicationId: string,
-  ) {
+  async getEditorialCvSignedUrl(applicationId: string) {
     await this.getEditorial(applicationId);
     return this.cvSignedUrl(applicationId);
   }
 
-  async submit(
-    applicationId: string,
-    user: RequestUser,
-  ) {
-    const application =
-      await this.prisma.reviewerApplication.findFirst({
-        where: {
-          id: applicationId,
-          userId: user.sub,
-          deletedAt: null,
-        },
-        include: {
-          jelCodes: true,
-          representativePublications: {
-          orderBy: [
-            { year: "desc" as const },
-            { createdAt: "asc" as const },
-          ],
+  async submit(applicationId: string, user: RequestUser) {
+    const application = await this.prisma.reviewerApplication.findFirst({
+      where: {
+        id: applicationId,
+        userId: user.sub,
+        deletedAt: null,
+      },
+      include: {
+        jelCodes: true,
+        representativePublications: {
+          orderBy: [{ year: "desc" as const }, { createdAt: "asc" as const }],
         },
         documents: {
-            where: {
-              documentType: "CV",
-              active: true,
-              deletedAt: null,
-            },
+          where: {
+            documentType: "CV",
+            active: true,
+            deletedAt: null,
           },
         },
-      });
+      },
+    });
 
     if (!application) {
-      throw new NotFoundException(
-        "Reviewer application not found",
-      );
+      throw new NotFoundException("Reviewer application not found");
     }
 
-    if (
-      !SUBMITTABLE_STATUSES.includes(application.status)
-    ) {
+    if (!SUBMITTABLE_STATUSES.includes(application.status)) {
       throw new ConflictException(
         "Reviewer application cannot be submitted in its current status",
       );
@@ -655,8 +562,7 @@ export class ReviewerApplicationsService {
 
     if (missing.length) {
       throw new BadRequestException({
-        message:
-          "Reviewer application is incomplete",
+        message: "Reviewer application is incomplete",
         missingFields: missing,
       });
     }
@@ -676,30 +582,20 @@ export class ReviewerApplicationsService {
     });
   }
 
-  async withdraw(
-    applicationId: string,
-    user: RequestUser,
-  ) {
-    const application =
-      await this.prisma.reviewerApplication.findFirst({
-        where: {
-          id: applicationId,
-          userId: user.sub,
-          deletedAt: null,
-        },
-      });
+  async withdraw(applicationId: string, user: RequestUser) {
+    const application = await this.prisma.reviewerApplication.findFirst({
+      where: {
+        id: applicationId,
+        userId: user.sub,
+        deletedAt: null,
+      },
+    });
 
     if (!application) {
-      throw new NotFoundException(
-        "Reviewer application not found",
-      );
+      throw new NotFoundException("Reviewer application not found");
     }
 
-    if (
-      ["APPROVED", "REJECTED", "WITHDRAWN"].includes(
-        application.status,
-      )
-    ) {
+    if (["APPROVED", "REJECTED", "WITHDRAWN"].includes(application.status)) {
       throw new ConflictException(
         "Reviewer application cannot be withdrawn in its current status",
       );
@@ -716,23 +612,17 @@ export class ReviewerApplicationsService {
     });
   }
 
-  async reopen(
-    applicationId: string,
-    user: RequestUser,
-  ) {
-    const application =
-      await this.prisma.reviewerApplication.findFirst({
-        where: {
-          id: applicationId,
-          userId: user.sub,
-          deletedAt: null,
-        },
-      });
+  async reopen(applicationId: string, user: RequestUser) {
+    const application = await this.prisma.reviewerApplication.findFirst({
+      where: {
+        id: applicationId,
+        userId: user.sub,
+        deletedAt: null,
+      },
+    });
 
     if (!application) {
-      throw new NotFoundException(
-        "Reviewer application not found",
-      );
+      throw new NotFoundException("Reviewer application not found");
     }
 
     if (application.status !== "WITHDRAWN") {
@@ -751,16 +641,13 @@ export class ReviewerApplicationsService {
       include: this.applicationInclude(),
     });
   }
-  async listEditorial(
-    query: ReviewerApplicationListDto,
-  ) {
+  async listEditorial(query: ReviewerApplicationListDto) {
     return this.prisma.reviewerApplication.findMany({
       where: {
         deletedAt: null,
         ...(query.status
           ? {
-              status:
-                query.status as ReviewerApplicationStatus,
+              status: query.status as ReviewerApplicationStatus,
             }
           : {}),
         ...(query.q
@@ -807,30 +694,23 @@ export class ReviewerApplicationsService {
   }
 
   async getEditorial(applicationId: string) {
-    const application =
-      await this.prisma.reviewerApplication.findFirst({
-        where: {
-          id: applicationId,
-          deletedAt: null,
-        },
-        include: this.applicationInclude(),
-      });
+    const application = await this.prisma.reviewerApplication.findFirst({
+      where: {
+        id: applicationId,
+        deletedAt: null,
+      },
+      include: this.applicationInclude(),
+    });
 
     if (!application) {
-      throw new NotFoundException(
-        "Reviewer application not found",
-      );
+      throw new NotFoundException("Reviewer application not found");
     }
 
     return application;
   }
 
-  async markUnderReview(
-    applicationId: string,
-    editor: RequestUser,
-  ) {
-    const application =
-      await this.getEditorial(applicationId);
+  async markUnderReview(applicationId: string, editor: RequestUser) {
+    const application = await this.getEditorial(applicationId);
 
     if (application.status !== "SUBMITTED") {
       throw new ConflictException(
@@ -856,14 +736,9 @@ export class ReviewerApplicationsService {
     dto: ReviewerApplicationRequiredDecisionDto,
     editor: RequestUser,
   ) {
-    const application =
-      await this.getEditorial(applicationId);
+    const application = await this.getEditorial(applicationId);
 
-    if (
-      !["SUBMITTED", "UNDER_REVIEW"].includes(
-        application.status,
-      )
-    ) {
+    if (!["SUBMITTED", "UNDER_REVIEW"].includes(application.status)) {
       throw new ConflictException(
         "Additional information cannot be requested in the current status",
       );
@@ -888,14 +763,9 @@ export class ReviewerApplicationsService {
     dto: ReviewerApplicationRequiredDecisionDto,
     editor: RequestUser,
   ) {
-    const application =
-      await this.getEditorial(applicationId);
+    const application = await this.getEditorial(applicationId);
 
-    if (
-      !["SUBMITTED", "UNDER_REVIEW"].includes(
-        application.status,
-      )
-    ) {
+    if (!["SUBMITTED", "UNDER_REVIEW"].includes(application.status)) {
       throw new ConflictException(
         "Reviewer application cannot be rejected in its current status",
       );
@@ -920,25 +790,18 @@ export class ReviewerApplicationsService {
     dto: ReviewerApplicationVerificationDto,
     editor: RequestUser,
   ) {
-    const application =
-      await this.prisma.reviewerApplication.findFirst({
-        where: {
-          id: applicationId,
-          deletedAt: null,
-        },
-      });
+    const application = await this.prisma.reviewerApplication.findFirst({
+      where: {
+        id: applicationId,
+        deletedAt: null,
+      },
+    });
 
     if (!application) {
-      throw new NotFoundException(
-        "Reviewer application not found",
-      );
+      throw new NotFoundException("Reviewer application not found");
     }
 
-    if (
-      !["SUBMITTED", "UNDER_REVIEW"].includes(
-        application.status,
-      )
-    ) {
+    if (!["SUBMITTED", "UNDER_REVIEW"].includes(application.status)) {
       throw new ConflictException(
         "Reviewer application verification cannot be updated in its current status",
       );
@@ -951,8 +814,7 @@ export class ReviewerApplicationsService {
       data: {
         identityVerified: dto.identityVerified,
         affiliationVerified: dto.affiliationVerified,
-        scholarlyProfileVerified:
-          dto.scholarlyProfileVerified,
+        scholarlyProfileVerified: dto.scholarlyProfileVerified,
         publicationsVerified: dto.publicationsVerified,
         expertiseVerified: dto.expertiseVerified,
         verificationNote:
@@ -969,41 +831,31 @@ export class ReviewerApplicationsService {
     dto: ReviewerApplicationDecisionDto,
     editor: RequestUser,
   ) {
-    const application =
-      await this.prisma.reviewerApplication.findFirst({
-        where: {
-          id: applicationId,
-          deletedAt: null,
-        },
-        include: {
-          jelCodes: true,
-          representativePublications: {
-          orderBy: [
-            { year: "desc" as const },
-            { createdAt: "asc" as const },
-          ],
+    const application = await this.prisma.reviewerApplication.findFirst({
+      where: {
+        id: applicationId,
+        deletedAt: null,
+      },
+      include: {
+        jelCodes: true,
+        representativePublications: {
+          orderBy: [{ year: "desc" as const }, { createdAt: "asc" as const }],
         },
         documents: {
-            where: {
-              documentType: "CV",
-              active: true,
-              deletedAt: null,
-            },
+          where: {
+            documentType: "CV",
+            active: true,
+            deletedAt: null,
           },
         },
-      });
+      },
+    });
 
     if (!application) {
-      throw new NotFoundException(
-        "Reviewer application not found",
-      );
+      throw new NotFoundException("Reviewer application not found");
     }
 
-    if (
-      !["SUBMITTED", "UNDER_REVIEW"].includes(
-        application.status,
-      )
-    ) {
+    if (!["SUBMITTED", "UNDER_REVIEW"].includes(application.status)) {
       throw new ConflictException(
         "Reviewer application cannot be approved in its current status",
       );
@@ -1013,8 +865,7 @@ export class ReviewerApplicationsService {
 
     if (missing.length) {
       throw new BadRequestException({
-        message:
-          "Reviewer application is incomplete",
+        message: "Reviewer application is incomplete",
         missingFields: missing,
       });
     }
@@ -1028,19 +879,17 @@ export class ReviewerApplicationsService {
     const now = new Date();
 
     return this.prisma.$transaction(async (tx) => {
-      const reviewerByUser =
-        await tx.reviewer.findUnique({
-          where: {
-            userId: application.userId!,
-          },
-        });
+      const reviewerByUser = await tx.reviewer.findUnique({
+        where: {
+          userId: application.userId!,
+        },
+      });
 
-      const reviewerByEmail =
-        await tx.reviewer.findUnique({
-          where: {
-            email: application.email,
-          },
-        });
+      const reviewerByEmail = await tx.reviewer.findUnique({
+        where: {
+          email: application.email,
+        },
+      });
 
       if (
         reviewerByUser &&
@@ -1052,8 +901,7 @@ export class ReviewerApplicationsService {
         );
       }
 
-      const existingReviewer =
-        reviewerByUser ?? reviewerByEmail;
+      const existingReviewer = reviewerByUser ?? reviewerByEmail;
 
       const reviewerData = {
         userId: application.userId,
@@ -1065,31 +913,23 @@ export class ReviewerApplicationsService {
         institution: application.institution,
         department: application.department,
         academicTitle: application.academicTitle,
-        highestAcademicDegree:
-          application.highestAcademicDegree,
-        institutionalProfileUrl:
-          application.institutionalProfileUrl,
+        highestAcademicDegree: application.highestAcademicDegree,
+        institutionalProfileUrl: application.institutionalProfileUrl,
         country: application.country,
 
         orcid: application.orcid,
         scopusAuthorId: application.scopusAuthorId,
         wosResearcherId: application.wosResearcherId,
-        googleScholarUrl:
-          application.googleScholarUrl,
+        googleScholarUrl: application.googleScholarUrl,
 
         expertise: application.researchInterests,
-        researchInterests:
-          application.researchInterests,
+        researchInterests: application.researchInterests,
         keywords: application.keywords,
 
-        yearsResearchExperience:
-          application.yearsResearchExperience,
-        peerReviewedPublications:
-          application.peerReviewedPublications,
-        previousReviewExperience:
-          application.previousReviewExperience,
-        journalsReviewed:
-          application.journalsReviewed,
+        yearsResearchExperience: application.yearsResearchExperience,
+        peerReviewedPublications: application.peerReviewedPublications,
+        previousReviewExperience: application.previousReviewExperience,
+        journalsReviewed: application.journalsReviewed,
         biography: application.biography,
 
         active: true,
@@ -1128,16 +968,14 @@ export class ReviewerApplicationsService {
           create: {
             reviewerId: reviewer.id,
             jelCodeId: jel.jelCodeId,
-            expertiseLevel:
-              jel.expertiseLevel,
+            expertiseLevel: jel.expertiseLevel,
             verified: true,
             verifiedById: editor.sub,
             verifiedAt: now,
             active: true,
           },
           update: {
-            expertiseLevel:
-              jel.expertiseLevel,
+            expertiseLevel: jel.expertiseLevel,
             verified: true,
             verifiedById: editor.sub,
             verifiedAt: now,
@@ -1146,12 +984,11 @@ export class ReviewerApplicationsService {
         });
       }
 
-      const reviewerRole =
-        await tx.role.findUnique({
-          where: {
-            key: ROLE_KEYS.reviewer,
-          },
-        });
+      const reviewerRole = await tx.role.findUnique({
+        where: {
+          key: ROLE_KEYS.reviewer,
+        },
+      });
 
       if (!reviewerRole || !reviewerRole.active) {
         throw new ConflictException(
@@ -1159,14 +996,13 @@ export class ReviewerApplicationsService {
         );
       }
 
-      const existingUserRole =
-        await tx.userRole.findFirst({
-          where: {
-            userId: application.userId!,
-            roleId: reviewerRole.id,
-            journalId: null,
-          },
-        });
+      const existingUserRole = await tx.userRole.findFirst({
+        where: {
+          userId: application.userId!,
+          roleId: reviewerRole.id,
+          journalId: null,
+        },
+      });
 
       if (existingUserRole) {
         if (!existingUserRole.active) {
@@ -1199,55 +1035,47 @@ export class ReviewerApplicationsService {
           orcid: application.orcid,
           institution: application.institution,
           department: application.department,
-          academicTitle:
-            application.academicTitle,
+          academicTitle: application.academicTitle,
           country: application.country,
           biography: application.biography,
-          expertise:
-            application.researchInterests,
+          expertise: application.researchInterests,
           keywords: application.keywords,
           jelClassifications: [],
-          scopusAuthorId:
-            application.scopusAuthorId,
-          wosResearcherId:
-            application.wosResearcherId,
-          googleScholarUrl:
-            application.googleScholarUrl,
+          scopusAuthorId: application.scopusAuthorId,
+          wosResearcherId: application.wosResearcherId,
+          googleScholarUrl: application.googleScholarUrl,
         },
       });
 
-      const approved =
-        await tx.reviewerApplication.update({
-          where: {
-            id: application.id,
-          },
-          data: {
-            status: "APPROVED",
-            reviewedById: editor.sub,
-            reviewedAt: now,
-            decisionNote:
-              dto.note?.trim() || null,
-          },
-          include: this.applicationInclude(),
-        });
+      const approved = await tx.reviewerApplication.update({
+        where: {
+          id: application.id,
+        },
+        data: {
+          status: "APPROVED",
+          reviewedById: editor.sub,
+          reviewedAt: now,
+          decisionNote: dto.note?.trim() || null,
+        },
+        include: this.applicationInclude(),
+      });
 
       return approved;
     });
   }
 
   private async cvSignedUrl(applicationId: string) {
-    const document =
-      await this.prisma.reviewerApplicationDocument.findFirst({
-        where: {
-          applicationId,
-          documentType: "CV",
-          active: true,
-          deletedAt: null,
-        },
-        orderBy: {
-          uploadedAt: "desc",
-        },
-      });
+    const document = await this.prisma.reviewerApplicationDocument.findFirst({
+      where: {
+        applicationId,
+        documentType: "CV",
+        active: true,
+        deletedAt: null,
+      },
+      orderBy: {
+        uploadedAt: "desc",
+      },
+    });
 
     if (!document) {
       throw new NotFoundException("CV not found");
@@ -1258,8 +1086,7 @@ export class ReviewerApplicationsService {
       new GetObjectCommand({
         Bucket: process.env.S3_BUCKET,
         Key: document.storagePath,
-        ResponseContentDisposition:
-          `attachment; filename="${sanitizeFilename(document.originalFilename)}"`,
+        ResponseContentDisposition: `attachment; filename="${sanitizeFilename(document.originalFilename)}"`,
       }),
       { expiresIn: 300 },
     );
@@ -1275,8 +1102,7 @@ export class ReviewerApplicationsService {
     return new S3Client({
       region: process.env.S3_REGION,
       endpoint: process.env.S3_PUBLIC_ENDPOINT || process.env.S3_ENDPOINT,
-      forcePathStyle:
-        process.env.S3_FORCE_PATH_STYLE !== "false",
+      forcePathStyle: process.env.S3_FORCE_PATH_STYLE !== "false",
       credentials: {
         accessKeyId: process.env.S3_ACCESS_KEY ?? "",
         secretAccessKey: process.env.S3_SECRET_KEY ?? "",
@@ -1284,23 +1110,17 @@ export class ReviewerApplicationsService {
     });
   }
 
-  private async assertOwnerCanEdit(
-    applicationId: string,
-    user: RequestUser,
-  ) {
-    const application =
-      await this.prisma.reviewerApplication.findFirst({
-        where: {
-          id: applicationId,
-          userId: user.sub,
-          deletedAt: null,
-        },
-      });
+  private async assertOwnerCanEdit(applicationId: string, user: RequestUser) {
+    const application = await this.prisma.reviewerApplication.findFirst({
+      where: {
+        id: applicationId,
+        userId: user.sub,
+        deletedAt: null,
+      },
+    });
 
     if (!application) {
-      throw new NotFoundException(
-        "Reviewer application not found",
-      );
+      throw new NotFoundException("Reviewer application not found");
     }
 
     if (!EDITABLE_STATUSES.includes(application.status)) {
@@ -1374,15 +1194,11 @@ export class ReviewerApplicationsService {
       missing.push("biography");
     }
 
-    if (
-      application.yearsResearchExperience === null
-    ) {
+    if (application.yearsResearchExperience === null) {
       missing.push("yearsResearchExperience");
     }
 
-    if (
-      application.peerReviewedPublications === null
-    ) {
+    if (application.peerReviewedPublications === null) {
       missing.push("peerReviewedPublications");
     }
 
@@ -1425,30 +1241,27 @@ export class ReviewerApplicationsService {
           },
         },
       },
-        representativePublications: {
-          orderBy: [
-            { year: "desc" as const },
-            { createdAt: "asc" as const },
-          ],
+      representativePublications: {
+        orderBy: [{ year: "desc" as const }, { createdAt: "asc" as const }],
+      },
+      documents: {
+        where: {
+          active: true,
+          deletedAt: null,
         },
-        documents: {
-          where: {
-            active: true,
-            deletedAt: null,
-          },
-          select: {
-            id: true,
-            documentType: true,
-            originalFilename: true,
-            mimeType: true,
-            checksum: true,
-            uploadedAt: true,
-            active: true,
-          },
-          orderBy: {
-            uploadedAt: "desc" as const,
-          },
+        select: {
+          id: true,
+          documentType: true,
+          originalFilename: true,
+          mimeType: true,
+          checksum: true,
+          uploadedAt: true,
+          active: true,
         },
+        orderBy: {
+          uploadedAt: "desc" as const,
+        },
+      },
       reviewedBy: {
         select: {
           id: true,
@@ -1473,13 +1286,7 @@ function cleanOptional(value: string) {
 }
 
 function cleanArray(values: string[]) {
-  return [
-    ...new Set(
-      values
-        .map((value) => value.trim())
-        .filter(Boolean),
-    ),
-  ];
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
 }
 
 function sanitizeFilename(filename: string) {
@@ -1499,10 +1306,7 @@ function uploadSigningOptions() {
       "x-amz-checksum-sha256",
       "x-amz-meta-sha256",
     ]),
-    unhoistableHeaders: new Set([
-      "x-amz-checksum-sha256",
-      "x-amz-meta-sha256",
-    ]),
+    unhoistableHeaders: new Set(["x-amz-checksum-sha256", "x-amz-meta-sha256"]),
   };
 }
 
@@ -1510,9 +1314,11 @@ function checksumHeader(checksum: string) {
   return Buffer.from(checksum, "hex").toString("base64");
 }
 
-function serializeApplicationDocument<T extends {
-  sizeBytes: bigint;
-}>(document: T) {
+function serializeApplicationDocument<
+  T extends {
+    sizeBytes: bigint;
+  },
+>(document: T) {
   return {
     ...document,
     sizeBytes: Number(document.sizeBytes),

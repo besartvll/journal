@@ -39,8 +39,9 @@ export class JournalsService {
   }
 
   listAdmin(user: RequestUser) {
-    const hasGlobalAccess =
-      user.permissions.includes(PERMISSIONS.journalsUpdate);
+    const hasGlobalAccess = user.permissions.includes(
+      PERMISSIONS.journalsUpdate,
+    );
 
     return this.prisma.journal.findMany({
       where: {
@@ -106,10 +107,7 @@ export class JournalsService {
     );
 
     const settingMap = new Map(
-      journal.settings.map((setting) => [
-        setting.key,
-        setting.value,
-      ]),
+      journal.settings.map((setting) => [setting.key, setting.value]),
     );
 
     return {
@@ -117,17 +115,11 @@ export class JournalsService {
       reviewReminderDaysBeforeDue: Math.abs(
         reviewReminderRule?.offsetDays ?? -5,
       ),
-      doiEnabled: this.booleanSetting(
-        settingMap.get("doi.enabled"),
-        false,
-      ),
-      doiPrefix: this.stringSetting(
-        settingMap.get("doi.prefix"),
-      ),
+      doiEnabled: this.booleanSetting(settingMap.get("doi.enabled"), false),
+      doiPrefix: this.stringSetting(settingMap.get("doi.prefix")),
       doiSuffixPattern:
-        this.stringSetting(
-          settingMap.get("doi.suffixPattern"),
-        ) ?? "{JOURNAL}.{VOLUME2}.{ISSUE2}.{ARTICLE3}",
+        this.stringSetting(settingMap.get("doi.suffixPattern")) ??
+        "{JOURNAL}.{VOLUME2}.{ISSUE2}.{ARTICLE3}",
       crossrefDepositorName: this.stringSetting(
         settingMap.get("crossref.depositorName"),
       ),
@@ -456,9 +448,7 @@ export class JournalsService {
       dto.number !== undefined ? dto.number.trim() : current.number;
 
     const title =
-      dto.title !== undefined
-        ? dto.title.trim() || null
-        : current.title;
+      dto.title !== undefined ? dto.title.trim() || null : current.title;
 
     const duplicate = await this.prisma.issue.findFirst({
       where: {
@@ -765,10 +755,7 @@ export class JournalsService {
 
     const replaced =
       previousIds.length > 0 &&
-      !(
-        previousIds.length === 1 &&
-        previousIds[0] === dto.userId
-      );
+      !(previousIds.length === 1 && previousIds[0] === dto.userId);
 
     await this.audit.log({
       userId: user.sub,
@@ -1111,10 +1098,7 @@ export class JournalsService {
 
     const replaced =
       previousIds.length > 0 &&
-      !(
-        previousIds.length === 1 &&
-        previousIds[0] === userId
-      );
+      !(previousIds.length === 1 && previousIds[0] === userId);
 
     await this.audit.log({
       userId: user.sub,
@@ -1400,10 +1384,7 @@ export class JournalsService {
     }
   }
 
-  private assertJournalAdminAccess(
-    journalId: string,
-    user: RequestUser,
-  ) {
+  private assertJournalAdminAccess(journalId: string, user: RequestUser) {
     if (user.permissions.includes(PERMISSIONS.journalsUpdate)) {
       return;
     }
@@ -1521,9 +1502,7 @@ export class JournalsService {
       ...(dto.versionIdFormat !== undefined
         ? { versionIdFormat: dto.versionIdFormat.trim() }
         : {}),
-      ...(dto.timeZone !== undefined
-        ? { timeZone: dto.timeZone.trim() }
-        : {}),
+      ...(dto.timeZone !== undefined ? { timeZone: dto.timeZone.trim() } : {}),
       active: false,
     };
   }
@@ -1562,16 +1541,13 @@ export class JournalsService {
       data.defaultLanguage = dto.defaultLanguage.trim().toLowerCase();
     }
     if (dto.supportedLanguages !== undefined) {
-      data.supportedLanguages = this.normalizeLanguages(
-        dto.supportedLanguages,
-      );
+      data.supportedLanguages = this.normalizeLanguages(dto.supportedLanguages);
     }
     if (dto.reviewModel !== undefined) {
       data.reviewModel = dto.reviewModel as ReviewModel;
     }
     if (dto.defaultInvitationResponseDays !== undefined) {
-      data.defaultInvitationResponseDays =
-        dto.defaultInvitationResponseDays;
+      data.defaultInvitationResponseDays = dto.defaultInvitationResponseDays;
     }
     if (dto.defaultReviewDays !== undefined) {
       data.defaultReviewDays = dto.defaultReviewDays;
@@ -1592,10 +1568,7 @@ export class JournalsService {
     return data;
   }
 
-  private async upsertDoiSettings(
-    journalId: string,
-    dto: UpdateJournalDto,
-  ) {
+  private async upsertDoiSettings(journalId: string, dto: UpdateJournalDto) {
     const settings: Array<{
       key: string;
       value: Prisma.InputJsonValue;
@@ -1664,26 +1637,20 @@ export class JournalsService {
   }
 
   private stringSetting(value: Prisma.JsonValue | undefined) {
-    return typeof value === "string" && value.trim()
-      ? value.trim()
-      : null;
+    return typeof value === "string" && value.trim() ? value.trim() : null;
   }
 
   private booleanSetting(
     value: Prisma.JsonValue | undefined,
     fallback: boolean,
   ) {
-    return typeof value === "boolean"
-      ? value
-      : fallback;
+    return typeof value === "boolean" ? value : fallback;
   }
 
   private normalizeLanguages(values: string[]) {
     return Array.from(
       new Set(
-        values
-          .map((value) => value.trim().toLowerCase())
-          .filter(Boolean),
+        values.map((value) => value.trim().toLowerCase()).filter(Boolean),
       ),
     );
   }
@@ -1727,8 +1694,7 @@ export class JournalsService {
       defaultLanguage: journal.defaultLanguage,
       supportedLanguages: journal.supportedLanguages,
       reviewModel: journal.reviewModel,
-      defaultInvitationResponseDays:
-        journal.defaultInvitationResponseDays,
+      defaultInvitationResponseDays: journal.defaultInvitationResponseDays,
       defaultReviewDays: journal.defaultReviewDays,
       defaultRevisionDays: journal.defaultRevisionDays,
       manuscriptIdFormat: journal.manuscriptIdFormat,

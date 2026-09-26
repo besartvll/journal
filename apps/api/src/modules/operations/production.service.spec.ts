@@ -1,7 +1,4 @@
-import {
-  ConflictException,
-  NotFoundException,
-} from "@nestjs/common";
+import { ConflictException, NotFoundException } from "@nestjs/common";
 import { ROLE_KEYS } from "@jms/shared";
 import { ProductionService } from "./production.service";
 
@@ -87,8 +84,7 @@ function acceptedManuscript() {
       {
         jelCode: {
           code: "O11",
-          label:
-            "Macroeconomic Analyses of Economic Development",
+          label: "Macroeconomic Analyses of Economic Development",
         },
       },
       {
@@ -106,8 +102,7 @@ function acceptedDecision(options?: {
   includeCleanRevision?: boolean;
   metadataKeywords?: string[];
 }) {
-  const includeCleanRevision =
-    options?.includeCleanRevision ?? true;
+  const includeCleanRevision = options?.includeCleanRevision ?? true;
 
   const files = [
     {
@@ -197,18 +192,15 @@ function acceptedDecision(options?: {
       manuscriptId: "manuscript-1",
       versionNumber: 3,
       versionId: "26-JEA-0001-003",
-      titleSnapshot:
-        "Digital Trade Openness and Small Economy Growth",
-      abstractSnapshot:
-        "Accepted abstract snapshot for production.",
+      titleSnapshot: "Digital Trade Openness and Small Economy Growth",
+      abstractSnapshot: "Accepted abstract snapshot for production.",
       status: "REVISION_SUBMITTED",
       submittedAt: new Date("2026-09-03T21:40:39.044Z"),
       submittedById: "author-1",
       lockedAt: new Date("2026-09-03T21:40:39.044Z"),
       metadataSnapshot: {
         seed: true,
-        keywords:
-          options?.metadataKeywords ?? ["trade", "growth"],
+        keywords: options?.metadataKeywords ?? ["trade", "growth"],
       },
       createdAt: new Date("2026-09-03T21:40:39.044Z"),
       versionFiles: files.map((file) => ({
@@ -232,23 +224,27 @@ function setup(options?: {
 }) {
   const transaction = {
     manuscript: {
-      findFirst: jest.fn().mockResolvedValue(
-        options && "manuscript" in options
-          ? options.manuscript
-          : acceptedManuscript(),
-      ),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          options && "manuscript" in options
+            ? options.manuscript
+            : acceptedManuscript(),
+        ),
     },
     editorialDecision: {
-      findFirst: jest.fn().mockResolvedValue(
-        options && "decision" in options
-          ? options.decision
-          : acceptedDecision(),
-      ),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          options && "decision" in options
+            ? options.decision
+            : acceptedDecision(),
+        ),
     },
     productionRecord: {
-      findUnique: jest.fn().mockResolvedValue(
-        options?.existingProduction ?? null,
-      ),
+      findUnique: jest
+        .fn()
+        .mockResolvedValue(options?.existingProduction ?? null),
       create: jest.fn().mockResolvedValue({
         id: "production-1",
         manuscriptId: "manuscript-1",
@@ -258,16 +254,12 @@ function setup(options?: {
       }),
     },
     reviewRound: {
-      count: jest.fn().mockResolvedValue(
-        options?.reviewRoundCount ?? 3,
-      ),
+      count: jest.fn().mockResolvedValue(options?.reviewRoundCount ?? 3),
     },
   };
 
   const prisma = {
-    $transaction: jest.fn(
-      (callback) => callback(transaction),
-    ),
+    $transaction: jest.fn((callback) => callback(transaction)),
   };
 
   const transitions = {
@@ -312,41 +304,30 @@ function setup(options?: {
 
 describe("ProductionService", () => {
   it("starts production from the accepted manuscript and selects CLEAN_REVISION", async () => {
-    const {
-      service,
-      transaction,
-      transitions,
-      events,
-    } = setup();
+    const { service, transaction, transitions, events } = setup();
 
     const result = await service.startProduction(
       "manuscript-1",
       productionEditor,
     );
 
-    expect(
-      transaction.productionRecord.create,
-    ).toHaveBeenCalledWith({
+    expect(transaction.productionRecord.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         manuscriptId: "manuscript-1",
         status: "COPYEDITING",
         acceptedSourceFileId: "clean-file",
         copyeditingStartedAt: expect.any(Date),
-        productionPackageSnapshot:
-          expect.objectContaining({
-            manuscript: expect.objectContaining({
-              acceptedVersionCode: "26-JEA-0001-003",
-              title:
-                "Digital Trade Openness and Small Economy Growth",
-            }),
-            productionSource:
-              expect.objectContaining({
-                id: "clean-file",
-                category: "CLEAN_REVISION",
-                originalFilename:
-                  "accepted-clean.docx",
-              }),
+        productionPackageSnapshot: expect.objectContaining({
+          manuscript: expect.objectContaining({
+            acceptedVersionCode: "26-JEA-0001-003",
+            title: "Digital Trade Openness and Small Economy Growth",
           }),
+          productionSource: expect.objectContaining({
+            id: "clean-file",
+            category: "CLEAN_REVISION",
+            originalFilename: "accepted-clean.docx",
+          }),
+        }),
       }),
     });
 
@@ -370,8 +351,7 @@ describe("ProductionService", () => {
       expect.objectContaining({
         id: "production-1",
         manuscriptId: "manuscript-1",
-        productionPackageSnapshot:
-          expect.any(Object),
+        productionPackageSnapshot: expect.any(Object),
       }),
     );
   });
@@ -384,22 +364,20 @@ describe("ProductionService", () => {
       productionEditor,
     );
 
-    expect(
-      result.productionPackageSnapshot.productionSource,
-    ).toEqual(
+    expect(result.productionPackageSnapshot.productionSource).toEqual(
       expect.objectContaining({
         id: "clean-file",
         category: "CLEAN_REVISION",
       }),
     );
 
-    expect(
-      result.productionPackageSnapshot.productionSource.id,
-    ).not.toBe("response-file");
+    expect(result.productionPackageSnapshot.productionSource.id).not.toBe(
+      "response-file",
+    );
 
-    expect(
-      result.productionPackageSnapshot.productionSource.id,
-    ).not.toBe("anonymous-file");
+    expect(result.productionPackageSnapshot.productionSource.id).not.toBe(
+      "anonymous-file",
+    );
   });
 
   it("freezes accepted metadata and uses version keywords before manuscript keywords", async () => {
@@ -410,14 +388,10 @@ describe("ProductionService", () => {
       productionEditor,
     );
 
-    expect(
-      result.productionPackageSnapshot.manuscript,
-    ).toEqual(
+    expect(result.productionPackageSnapshot.manuscript).toEqual(
       expect.objectContaining({
-        title:
-          "Digital Trade Openness and Small Economy Growth",
-        abstract:
-          "Accepted abstract snapshot for production.",
+        title: "Digital Trade Openness and Small Economy Growth",
+        abstract: "Accepted abstract snapshot for production.",
         keywords: ["trade", "growth"],
         jelClassification: [
           {
@@ -426,8 +400,7 @@ describe("ProductionService", () => {
           },
           {
             code: "O11",
-            label:
-              "Macroeconomic Analyses of Economic Development",
+            label: "Macroeconomic Analyses of Economic Development",
           },
         ],
       }),
@@ -446,10 +419,9 @@ describe("ProductionService", () => {
       productionEditor,
     );
 
-    expect(
-      result.productionPackageSnapshot.manuscript
-        .keywords,
-    ).toEqual(["database-keyword"]);
+    expect(result.productionPackageSnapshot.manuscript.keywords).toEqual([
+      "database-keyword",
+    ]);
   });
 
   it("uses author snapshots when present and Author records as fallback when snapshots are missing", async () => {
@@ -460,9 +432,7 @@ describe("ProductionService", () => {
       productionEditor,
     );
 
-    expect(
-      result.productionPackageSnapshot.authors[0],
-    ).toEqual(
+    expect(result.productionPackageSnapshot.authors[0]).toEqual(
       expect.objectContaining({
         authorOrder: 1,
         firstName: "Arta",
@@ -473,9 +443,7 @@ describe("ProductionService", () => {
       }),
     );
 
-    expect(
-      result.productionPackageSnapshot.authors[1],
-    ).toEqual(
+    expect(result.productionPackageSnapshot.authors[1]).toEqual(
       expect.objectContaining({
         authorOrder: 2,
         firstName: "Besnik",
@@ -487,10 +455,7 @@ describe("ProductionService", () => {
       }),
     );
 
-    expect(
-      result.productionPackageSnapshot
-        .correspondingAuthor,
-    ).toEqual(
+    expect(result.productionPackageSnapshot.correspondingAuthor).toEqual(
       expect.objectContaining({
         fullName: "Arta Krasniqi",
         email: "author@example.org",
@@ -499,43 +464,31 @@ describe("ProductionService", () => {
   });
 
   it("rejects initialization when production already exists", async () => {
-    const { service, transaction, transitions } =
-      setup({
-        existingProduction: {
-          id: "existing-production",
-        },
-      });
+    const { service, transaction, transitions } = setup({
+      existingProduction: {
+        id: "existing-production",
+      },
+    });
 
     await expect(
-      service.startProduction(
-        "manuscript-1",
-        productionEditor,
-      ),
+      service.startProduction("manuscript-1", productionEditor),
     ).rejects.toBeInstanceOf(ConflictException);
 
-    expect(
-      transaction.productionRecord.create,
-    ).not.toHaveBeenCalled();
+    expect(transaction.productionRecord.create).not.toHaveBeenCalled();
 
     expect(transitions.apply).not.toHaveBeenCalled();
   });
 
   it("rejects initialization without an ACCEPT editorial decision", async () => {
-    const { service, transaction, transitions } =
-      setup({
-        decision: null,
-      });
+    const { service, transaction, transitions } = setup({
+      decision: null,
+    });
 
     await expect(
-      service.startProduction(
-        "manuscript-1",
-        productionEditor,
-      ),
+      service.startProduction("manuscript-1", productionEditor),
     ).rejects.toBeInstanceOf(ConflictException);
 
-    expect(
-      transaction.productionRecord.create,
-    ).not.toHaveBeenCalled();
+    expect(transaction.productionRecord.create).not.toHaveBeenCalled();
 
     expect(transitions.apply).not.toHaveBeenCalled();
   });
@@ -545,19 +498,13 @@ describe("ProductionService", () => {
       versionId: "different-version",
     });
 
-    const { service, transaction, transitions } =
-      setup({ decision });
+    const { service, transaction, transitions } = setup({ decision });
 
     await expect(
-      service.startProduction(
-        "manuscript-1",
-        productionEditor,
-      ),
+      service.startProduction("manuscript-1", productionEditor),
     ).rejects.toBeInstanceOf(ConflictException);
 
-    expect(
-      transaction.productionRecord.create,
-    ).not.toHaveBeenCalled();
+    expect(transaction.productionRecord.create).not.toHaveBeenCalled();
 
     expect(transitions.apply).not.toHaveBeenCalled();
   });
@@ -567,19 +514,13 @@ describe("ProductionService", () => {
       includeCleanRevision: false,
     });
 
-    const { service, transaction, transitions } =
-      setup({ decision });
+    const { service, transaction, transitions } = setup({ decision });
 
     await expect(
-      service.startProduction(
-        "manuscript-1",
-        productionEditor,
-      ),
+      service.startProduction("manuscript-1", productionEditor),
     ).rejects.toBeInstanceOf(ConflictException);
 
-    expect(
-      transaction.productionRecord.create,
-    ).not.toHaveBeenCalled();
+    expect(transaction.productionRecord.create).not.toHaveBeenCalled();
 
     expect(transitions.apply).not.toHaveBeenCalled();
   });
@@ -590,39 +531,30 @@ describe("ProductionService", () => {
     });
 
     await expect(
-      service.startProduction(
-        "manuscript-1",
-        productionEditor,
-      ),
+      service.startProduction("manuscript-1", productionEditor),
     ).rejects.toBeInstanceOf(NotFoundException);
 
-    expect(
-      transaction.editorialDecision.findFirst,
-    ).not.toHaveBeenCalled();
+    expect(transaction.editorialDecision.findFirst).not.toHaveBeenCalled();
   });
 
   it("generates and links the Production Working DOCX", async () => {
-    const workingBuffer =
-      Buffer.from("generated-working-docx");
+    const workingBuffer = Buffer.from("generated-working-docx");
 
     const acceptedSource = {
       id: "accepted-source-1",
       manuscriptId: "manuscript-1",
       versionId: "version-3",
       originalFilename: "accepted-clean.docx",
-      generatedStorageFilename:
-        "accepted-clean.docx",
+      generatedStorageFilename: "accepted-clean.docx",
       mimeType:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       sizeBytes: BigInt(300),
       checksum: "accepted-checksum",
       uploadedById: "author-1",
-      uploadedAt:
-        new Date("2026-09-03T21:40:00.000Z"),
+      uploadedAt: new Date("2026-09-03T21:40:00.000Z"),
       category: "CLEAN_REVISION",
       visibility: "AUTHOR_VISIBLE",
-      storagePath:
-        "manuscripts/manuscript-1/version-3/accepted-clean.docx",
+      storagePath: "manuscripts/manuscript-1/version-3/accepted-clean.docx",
       active: true,
       processingStatus: "UPLOADED",
       reviewerApprovedAt: null,
@@ -637,8 +569,7 @@ describe("ProductionService", () => {
       id: "production-1",
       manuscriptId: "manuscript-1",
       status: "COPYEDITING",
-      acceptedSourceFileId:
-        acceptedSource.id,
+      acceptedSourceFileId: acceptedSource.id,
       workingFileId: null,
       productionPackageSnapshot: {
         schemaVersion: 1,
@@ -650,11 +581,9 @@ describe("ProductionService", () => {
         },
         authors: [],
         timeline: {
-          originalSubmissionDate:
-            "2026-07-01T10:00:00.000Z",
+          originalSubmissionDate: "2026-07-01T10:00:00.000Z",
           reviewRoundCount: 3,
-          acceptanceDate:
-            "2026-09-04T10:00:00.000Z",
+          acceptanceDate: "2026-09-04T10:00:00.000Z",
           publicationDate: null,
         },
       },
@@ -662,8 +591,7 @@ describe("ProductionService", () => {
         id: "manuscript-1",
         manuscriptId: "26-JEA-0001",
       },
-      acceptedSourceFile:
-        acceptedSource,
+      acceptedSourceFile: acceptedSource,
       workingFile: null,
     };
 
@@ -671,200 +599,128 @@ describe("ProductionService", () => {
       id: "working-file-1",
       manuscriptId: "manuscript-1",
       versionId: "version-3",
-      originalFilename:
-        "26-JEA-0001-Production-Working.docx",
-      generatedStorageFilename:
-        "generated-working.docx",
+      originalFilename: "26-JEA-0001-Production-Working.docx",
+      generatedStorageFilename: "generated-working.docx",
       mimeType:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      sizeBytes:
-        BigInt(workingBuffer.length),
+      sizeBytes: BigInt(workingBuffer.length),
       checksum: "generated-checksum",
-      uploadedById:
-        productionEditor.sub,
-      category:
-        "PRODUCTION_WORKING_MANUSCRIPT",
-      visibility:
-        "PRODUCTION_ONLY",
-      storagePath:
-        "generated-storage-path",
-      processingStatus:
-        "UPLOADED",
+      uploadedById: productionEditor.sub,
+      category: "PRODUCTION_WORKING_MANUSCRIPT",
+      visibility: "PRODUCTION_ONLY",
+      storagePath: "generated-storage-path",
+      processingStatus: "UPLOADED",
       active: true,
       deletedAt: null,
     };
 
     const transaction = {
       manuscriptFile: {
-        create:
-          jest.fn().mockResolvedValue(
-            createdFile,
-          ),
+        create: jest.fn().mockResolvedValue(createdFile),
       },
       productionRecord: {
-        updateMany:
-          jest.fn().mockResolvedValue({
-            count: 1,
-          }),
+        updateMany: jest.fn().mockResolvedValue({
+          count: 1,
+        }),
       },
     };
 
     const prisma = {
       productionRecord: {
-        findFirst:
-          jest.fn().mockResolvedValue(
-            production,
-          ),
+        findFirst: jest.fn().mockResolvedValue(production),
       },
-      $transaction:
-        jest.fn(
-          (callback) =>
-            callback(transaction),
-        ),
+      $transaction: jest.fn((callback) => callback(transaction)),
     };
 
     const productionDocuments = {
-      buildWorkingDocxBuffer:
-        jest.fn().mockResolvedValue(
-          workingBuffer,
-        ),
+      buildWorkingDocxBuffer: jest.fn().mockResolvedValue(workingBuffer),
     };
 
     const storage = {
-      putObjectBuffer:
-        jest.fn().mockResolvedValue(
-          undefined,
-        ),
-      deleteObject:
-        jest.fn().mockResolvedValue(
-          undefined,
-        ),
+      putObjectBuffer: jest.fn().mockResolvedValue(undefined),
+      deleteObject: jest.fn().mockResolvedValue(undefined),
     };
 
-    const service =
-      new ProductionService(
-        prisma as never,
-        {} as never,
-        {} as never,
-        productionDocuments as never,
-        storage as never,
-      );
+    const service = new ProductionService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      productionDocuments as never,
+      storage as never,
+    );
 
-    const result =
-      await service.generateWorkingDocument(
-        "manuscript-1",
-        productionEditor,
-      );
+    const result = await service.generateWorkingDocument(
+      "manuscript-1",
+      productionEditor,
+    );
 
-    expect(
-      productionDocuments.buildWorkingDocxBuffer,
-    ).toHaveBeenCalledTimes(1);
+    expect(productionDocuments.buildWorkingDocxBuffer).toHaveBeenCalledTimes(1);
 
-    expect(
-      productionDocuments.buildWorkingDocxBuffer,
-    ).toHaveBeenCalledWith(
+    expect(productionDocuments.buildWorkingDocxBuffer).toHaveBeenCalledWith(
       expect.objectContaining({
-        storagePath:
-          acceptedSource.storagePath,
-        originalFilename:
-          acceptedSource.originalFilename,
+        storagePath: acceptedSource.storagePath,
+        originalFilename: acceptedSource.originalFilename,
       }),
       expect.objectContaining({
         editorialHistory: {
-          receivedAt:
-            "2026-07-01T10:00:00.000Z",
+          receivedAt: "2026-07-01T10:00:00.000Z",
           revisionCount: 3,
-          acceptedAt:
-            "2026-09-04T10:00:00.000Z",
+          acceptedAt: "2026-09-04T10:00:00.000Z",
           publishedAt: null,
         },
       }),
     );
 
-    expect(
-      storage.putObjectBuffer,
-    ).toHaveBeenCalledTimes(1);
+    expect(storage.putObjectBuffer).toHaveBeenCalledTimes(1);
 
-    expect(
-      storage.putObjectBuffer.mock.calls[0][0],
-    ).toContain(
+    expect(storage.putObjectBuffer.mock.calls[0][0]).toContain(
       "/production/working/",
     );
 
-    expect(
-      storage.putObjectBuffer.mock.calls[0][1],
-    ).toBe(workingBuffer);
+    expect(storage.putObjectBuffer.mock.calls[0][1]).toBe(workingBuffer);
 
-    expect(
-      storage.putObjectBuffer.mock.calls[0][2],
-    ).toBe(
+    expect(storage.putObjectBuffer.mock.calls[0][2]).toBe(
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     );
 
-    expect(
-      transaction.manuscriptFile.create,
-    ).toHaveBeenCalledWith({
-      data:
-        expect.objectContaining({
-          manuscriptId:
-            "manuscript-1",
-          versionId:
-            "version-3",
-          originalFilename:
-            "26-JEA-0001-Production-Working.docx",
-          category:
-            "PRODUCTION_WORKING_MANUSCRIPT",
-          visibility:
-            "PRODUCTION_ONLY",
-          processingStatus:
-            "UPLOADED",
-          uploadedById:
-            productionEditor.sub,
-          sizeBytes:
-            BigInt(
-              workingBuffer.length,
-            ),
-        }),
+    expect(transaction.manuscriptFile.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        manuscriptId: "manuscript-1",
+        versionId: "version-3",
+        originalFilename: "26-JEA-0001-Production-Working.docx",
+        category: "PRODUCTION_WORKING_MANUSCRIPT",
+        visibility: "PRODUCTION_ONLY",
+        processingStatus: "UPLOADED",
+        uploadedById: productionEditor.sub,
+        sizeBytes: BigInt(workingBuffer.length),
+      }),
     });
 
-    expect(
-      transaction.productionRecord.updateMany,
-    ).toHaveBeenCalledWith({
-      where:
-        expect.objectContaining({
-          id: "production-1",
-          manuscriptId:
-            "manuscript-1",
-          status:
-            "COPYEDITING",
-          workingFileId:
-            null,
-          acceptedSourceFileId:
-            acceptedSource.id,
-        }),
+    expect(transaction.productionRecord.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: "production-1",
+        manuscriptId: "manuscript-1",
+        status: "COPYEDITING",
+        workingFileId: null,
+        acceptedSourceFileId: acceptedSource.id,
+      }),
       data: {
-        workingFileId:
-          createdFile.id,
+        workingFileId: createdFile.id,
       },
     });
 
     expect(result).toEqual(
       expect.objectContaining({
-        productionRecordId:
-          "production-1",
+        productionRecordId: "production-1",
         generated: true,
-        file:
-          expect.objectContaining({
-            id: "working-file-1",
-            sizeBytes:
-              workingBuffer.length,
-          }),
+        file: expect.objectContaining({
+          id: "working-file-1",
+          sizeBytes: workingBuffer.length,
+        }),
       }),
     );
 
-    expect(
-      storage.deleteObject,
-    ).not.toHaveBeenCalled();
+    expect(storage.deleteObject).not.toHaveBeenCalled();
   });
 
   it("returns the existing Production Working DOCX without regenerating it", async () => {
@@ -872,139 +728,104 @@ describe("ProductionService", () => {
       id: "working-file-existing",
       manuscriptId: "manuscript-1",
       versionId: "version-3",
-      originalFilename:
-        "26-JEA-0001-Production-Working.docx",
-      generatedStorageFilename:
-        "existing-working.docx",
+      originalFilename: "26-JEA-0001-Production-Working.docx",
+      generatedStorageFilename: "existing-working.docx",
       mimeType:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       sizeBytes: BigInt(1234),
       checksum: "existing-checksum",
-      uploadedById:
-        productionEditor.sub,
-      category:
-        "PRODUCTION_WORKING_MANUSCRIPT",
-      visibility:
-        "PRODUCTION_ONLY",
-      storagePath:
-        "existing-working-path",
-      processingStatus:
-        "UPLOADED",
+      uploadedById: productionEditor.sub,
+      category: "PRODUCTION_WORKING_MANUSCRIPT",
+      visibility: "PRODUCTION_ONLY",
+      storagePath: "existing-working-path",
+      processingStatus: "UPLOADED",
       active: true,
       deletedAt: null,
     };
 
     const prisma = {
       productionRecord: {
-        findFirst:
-          jest.fn().mockResolvedValue({
-            id: "production-1",
-            manuscriptId:
-              "manuscript-1",
-            status:
-              "COPYEDITING",
-            workingFileId:
-              existingFile.id,
-            manuscript: {
-              id: "manuscript-1",
-              manuscriptId:
-                "26-JEA-0001",
-            },
-            acceptedSourceFile:
-              null,
-            workingFile:
-              existingFile,
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: "production-1",
+          manuscriptId: "manuscript-1",
+          status: "COPYEDITING",
+          workingFileId: existingFile.id,
+          manuscript: {
+            id: "manuscript-1",
+            manuscriptId: "26-JEA-0001",
+          },
+          acceptedSourceFile: null,
+          workingFile: existingFile,
+        }),
       },
       $transaction: jest.fn(),
     };
 
     const productionDocuments = {
-      buildWorkingDocxBuffer:
-        jest.fn(),
+      buildWorkingDocxBuffer: jest.fn(),
     };
 
     const storage = {
-      putObjectBuffer:
-        jest.fn(),
-      deleteObject:
-        jest.fn(),
+      putObjectBuffer: jest.fn(),
+      deleteObject: jest.fn(),
     };
 
-    const service =
-      new ProductionService(
-        prisma as never,
-        {} as never,
-        {} as never,
-        productionDocuments as never,
-        storage as never,
-      );
+    const service = new ProductionService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      productionDocuments as never,
+      storage as never,
+    );
 
-    const result =
-      await service.generateWorkingDocument(
-        "manuscript-1",
-        productionEditor,
-      );
+    const result = await service.generateWorkingDocument(
+      "manuscript-1",
+      productionEditor,
+    );
 
     expect(result).toEqual({
-      productionRecordId:
-        "production-1",
+      productionRecordId: "production-1",
       generated: false,
-      file:
-        expect.objectContaining({
-          id:
-            "working-file-existing",
-          sizeBytes: 1234,
-        }),
+      file: expect.objectContaining({
+        id: "working-file-existing",
+        sizeBytes: 1234,
+      }),
     });
 
-    expect(
-      productionDocuments.buildWorkingDocxBuffer,
-    ).not.toHaveBeenCalled();
+    expect(productionDocuments.buildWorkingDocxBuffer).not.toHaveBeenCalled();
 
-    expect(
-      storage.putObjectBuffer,
-    ).not.toHaveBeenCalled();
+    expect(storage.putObjectBuffer).not.toHaveBeenCalled();
 
-    expect(
-      prisma.$transaction,
-    ).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("deletes the generated storage object when Working DOCX linkage fails", async () => {
-    const workingBuffer =
-      Buffer.from("working-docx-rollback");
+    const workingBuffer = Buffer.from("working-docx-rollback");
 
     const acceptedSource = {
       id: "accepted-source-1",
       manuscriptId: "manuscript-1",
       versionId: "version-3",
-      originalFilename:
-        "accepted-clean.docx",
+      originalFilename: "accepted-clean.docx",
       mimeType:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      storagePath:
-        "accepted-clean.docx",
+      storagePath: "accepted-clean.docx",
       active: true,
-      processingStatus:
-        "UPLOADED",
+      processingStatus: "UPLOADED",
       deletedAt: null,
     };
 
     const production = {
       id: "production-1",
-      manuscriptId:
-        "manuscript-1",
+      manuscriptId: "manuscript-1",
       status: "COPYEDITING",
-      acceptedSourceFileId:
-        acceptedSource.id,
+      acceptedSourceFileId: acceptedSource.id,
       workingFileId: null,
       productionPackageSnapshot: {
         schemaVersion: 1,
         manuscript: {
           title: "Test Article",
-          abstract:
-            "Test abstract",
+          abstract: "Test abstract",
           keywords: [],
           jelClassification: [],
         },
@@ -1013,98 +834,61 @@ describe("ProductionService", () => {
       },
       manuscript: {
         id: "manuscript-1",
-        manuscriptId:
-          "26-JEA-0001",
+        manuscriptId: "26-JEA-0001",
       },
-      acceptedSourceFile:
-        acceptedSource,
+      acceptedSourceFile: acceptedSource,
       workingFile: null,
     };
 
     const transaction = {
       manuscriptFile: {
-        create:
-          jest.fn().mockResolvedValue({
-            id: "orphan-file-1",
-            manuscriptId:
-              "manuscript-1",
-            versionId:
-              "version-3",
-            sizeBytes:
-              BigInt(
-                workingBuffer.length,
-              ),
-          }),
+        create: jest.fn().mockResolvedValue({
+          id: "orphan-file-1",
+          manuscriptId: "manuscript-1",
+          versionId: "version-3",
+          sizeBytes: BigInt(workingBuffer.length),
+        }),
       },
       productionRecord: {
-        updateMany:
-          jest.fn().mockResolvedValue({
-            count: 0,
-          }),
+        updateMany: jest.fn().mockResolvedValue({
+          count: 0,
+        }),
       },
     };
 
     const prisma = {
       productionRecord: {
-        findFirst:
-          jest.fn().mockResolvedValue(
-            production,
-          ),
+        findFirst: jest.fn().mockResolvedValue(production),
       },
-      $transaction:
-        jest.fn(
-          (callback) =>
-            callback(transaction),
-        ),
+      $transaction: jest.fn((callback) => callback(transaction)),
     };
 
     const productionDocuments = {
-      buildWorkingDocxBuffer:
-        jest.fn().mockResolvedValue(
-          workingBuffer,
-        ),
+      buildWorkingDocxBuffer: jest.fn().mockResolvedValue(workingBuffer),
     };
 
     const storage = {
-      putObjectBuffer:
-        jest.fn().mockResolvedValue(
-          undefined,
-        ),
-      deleteObject:
-        jest.fn().mockResolvedValue(
-          undefined,
-        ),
+      putObjectBuffer: jest.fn().mockResolvedValue(undefined),
+      deleteObject: jest.fn().mockResolvedValue(undefined),
     };
 
-    const service =
-      new ProductionService(
-        prisma as never,
-        {} as never,
-        {} as never,
-        productionDocuments as never,
-        storage as never,
-      );
-
-    await expect(
-      service.generateWorkingDocument(
-        "manuscript-1",
-        productionEditor,
-      ),
-    ).rejects.toBeInstanceOf(
-      ConflictException,
+    const service = new ProductionService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      productionDocuments as never,
+      storage as never,
     );
 
-    expect(
-      storage.putObjectBuffer,
-    ).toHaveBeenCalledTimes(1);
+    await expect(
+      service.generateWorkingDocument("manuscript-1", productionEditor),
+    ).rejects.toBeInstanceOf(ConflictException);
 
-    expect(
-      storage.deleteObject,
-    ).toHaveBeenCalledTimes(1);
+    expect(storage.putObjectBuffer).toHaveBeenCalledTimes(1);
 
-    expect(
-      storage.deleteObject,
-    ).toHaveBeenCalledWith(
+    expect(storage.deleteObject).toHaveBeenCalledTimes(1);
+
+    expect(storage.deleteObject).toHaveBeenCalledWith(
       storage.putObjectBuffer.mock.calls[0][0],
     );
   });
@@ -1114,36 +898,28 @@ describe("ProductionService", () => {
       id: "accepted-source-1",
       manuscriptId: "manuscript-1",
       versionId: "version-3",
-      originalFilename:
-        "accepted-clean.docx",
+      originalFilename: "accepted-clean.docx",
       mimeType:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      storagePath:
-        "accepted-clean.docx",
+      storagePath: "accepted-clean.docx",
       active: true,
-      processingStatus:
-        "UPLOADED",
+      processingStatus: "UPLOADED",
       deletedAt: null,
     };
 
     const production = {
       id: "production-1",
-      manuscriptId:
-        "manuscript-1",
+      manuscriptId: "manuscript-1",
       status: "COPYEDITING",
-      acceptedSourceFileId:
-        acceptedSource.id,
+      acceptedSourceFileId: acceptedSource.id,
       workingFileId: null,
-      copyeditedFileId:
-        "copyedited-file-existing",
-      copyeditingCompletedAt:
-        new Date("2026-09-03T23:38:20.767Z"),
+      copyeditedFileId: "copyedited-file-existing",
+      copyeditingCompletedAt: new Date("2026-09-03T23:38:20.767Z"),
       productionPackageSnapshot: {
         schemaVersion: 1,
         manuscript: {
           title: "Test Article",
-          abstract:
-            "Test abstract",
+          abstract: "Test abstract",
           keywords: [],
           jelClassification: [],
         },
@@ -1152,95 +928,63 @@ describe("ProductionService", () => {
       },
       manuscript: {
         id: "manuscript-1",
-        manuscriptId:
-          "26-JEA-0001",
+        manuscriptId: "26-JEA-0001",
       },
-      acceptedSourceFile:
-        acceptedSource,
+      acceptedSourceFile: acceptedSource,
       workingFile: null,
     };
 
     const transaction = {
       manuscriptFile: {
-        create:
-          jest.fn().mockResolvedValue({
-            id: "working-file-created",
-            manuscriptId:
-              "manuscript-1",
-            versionId:
-              "version-3",
-            sizeBytes: 1000n,
-          }),
+        create: jest.fn().mockResolvedValue({
+          id: "working-file-created",
+          manuscriptId: "manuscript-1",
+          versionId: "version-3",
+          sizeBytes: 1000n,
+        }),
       },
       productionRecord: {
-        updateMany:
-          jest.fn().mockResolvedValue({
-            count: 1,
-          }),
+        updateMany: jest.fn().mockResolvedValue({
+          count: 1,
+        }),
       },
     };
 
     const prisma = {
       productionRecord: {
-        findFirst:
-          jest.fn().mockResolvedValue(
-            production,
-          ),
+        findFirst: jest.fn().mockResolvedValue(production),
       },
-      $transaction:
-        jest.fn(
-          (callback) =>
-            callback(transaction),
-        ),
+      $transaction: jest.fn((callback) => callback(transaction)),
     };
 
     const productionDocuments = {
-      buildWorkingDocxBuffer:
-        jest.fn().mockResolvedValue(
-          Buffer.from("working-docx"),
-        ),
+      buildWorkingDocxBuffer: jest
+        .fn()
+        .mockResolvedValue(Buffer.from("working-docx")),
     };
 
     const storage = {
-      putObjectBuffer:
-        jest.fn().mockResolvedValue(
-          undefined,
-        ),
-      deleteObject:
-        jest.fn().mockResolvedValue(
-          undefined,
-        ),
+      putObjectBuffer: jest.fn().mockResolvedValue(undefined),
+      deleteObject: jest.fn().mockResolvedValue(undefined),
     };
 
-    const service =
-      new ProductionService(
-        prisma as never,
-        {} as never,
-        {} as never,
-        productionDocuments as never,
-        storage as never,
-      );
-
-    await expect(
-      service.generateWorkingDocument(
-        "manuscript-1",
-        productionEditor,
-      ),
-    ).rejects.toBeInstanceOf(
-      ConflictException,
+    const service = new ProductionService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      productionDocuments as never,
+      storage as never,
     );
 
-    expect(
-      productionDocuments.buildWorkingDocxBuffer,
-    ).not.toHaveBeenCalled();
+    await expect(
+      service.generateWorkingDocument("manuscript-1", productionEditor),
+    ).rejects.toBeInstanceOf(ConflictException);
 
-    expect(
-      storage.putObjectBuffer,
-    ).not.toHaveBeenCalled();
+    expect(productionDocuments.buildWorkingDocxBuffer).not.toHaveBeenCalled();
 
-    expect(
-      prisma.$transaction,
-    ).not.toHaveBeenCalled();
+    expect(storage.putObjectBuffer).not.toHaveBeenCalled();
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("sends the finalized proof to the author", async () => {
@@ -1310,9 +1054,8 @@ describe("ProductionService", () => {
     };
 
     const prisma = {
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback(transaction),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback(transaction),
       ),
     };
 
@@ -1335,10 +1078,7 @@ describe("ProductionService", () => {
     );
 
     await expect(
-      service.sendProofs(
-        "manuscript-1",
-        productionEditor,
-      ),
+      service.sendProofs("manuscript-1", productionEditor),
     ).resolves.toEqual(
       expect.objectContaining({
         productionRecordId: "production-1",
@@ -1373,8 +1113,7 @@ describe("ProductionService", () => {
     expect(transitions.apply).toHaveBeenCalledWith(
       transaction,
       expect.objectContaining({
-        title:
-          "Proof Available for Author Review - 26-JEA-0002",
+        title: "Proof Available for Author Review - 26-JEA-0002",
         reason: expect.stringContaining(
           "Journal of Economy and its Applications (JEA)",
         ),
@@ -1396,16 +1135,10 @@ describe("ProductionService", () => {
     expect(proofEmailInput.reason).toContain(
       "Digital Trade Integration, Export Performance and Economic Growth in Small Economies",
     );
-    expect(proofEmailInput.reason).toContain(
-      "Prof. Ass. Dr. Fidan Qerimi",
-    );
-    expect(proofEmailInput.reason).toContain(
-      "Ilirias Research Institute",
-    );
+    expect(proofEmailInput.reason).toContain("Prof. Ass. Dr. Fidan Qerimi");
+    expect(proofEmailInput.reason).toContain("Ilirias Research Institute");
 
-    expect(events.dispatch).toHaveBeenCalledWith([
-      "email-1",
-    ]);
+    expect(events.dispatch).toHaveBeenCalledWith(["email-1"]);
   });
 
   it("records author approval without advancing the manuscript to Ready for Publication", async () => {
@@ -1484,9 +1217,8 @@ describe("ProductionService", () => {
     };
 
     const prisma = {
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback(transaction),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback(transaction),
       ),
     };
 
@@ -1631,9 +1363,8 @@ describe("ProductionService", () => {
     };
 
     const prisma = {
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback(transaction),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback(transaction),
       ),
     };
 
@@ -1660,8 +1391,7 @@ describe("ProductionService", () => {
         "manuscript-1",
         {
           response: "REQUEST_CORRECTIONS",
-          correctionNotes:
-            "Please correct the affiliation on page 1.",
+          correctionNotes: "Please correct the affiliation on page 1.",
         },
         submittingAuthor,
       ),
@@ -1684,8 +1414,7 @@ describe("ProductionService", () => {
         status: "CORRECTIONS_RECEIVED",
         authorProofStatus: "CORRECTIONS_REQUESTED",
         authorProofRespondedAt: expect.any(Date),
-        authorCorrectionNotes:
-          "Please correct the affiliation on page 1.",
+        authorCorrectionNotes: "Please correct the affiliation on page 1.",
         correctionsAt: expect.any(Date),
       },
     });
@@ -1696,8 +1425,7 @@ describe("ProductionService", () => {
         manuscriptId: "manuscript-1",
         action: "RECEIVE_PROOF_CORRECTIONS",
         metadata: expect.objectContaining({
-          correctionNotes:
-            "Please correct the affiliation on page 1.",
+          correctionNotes: "Please correct the affiliation on page 1.",
         }),
       }),
     );
@@ -1737,9 +1465,8 @@ describe("ProductionService", () => {
     };
 
     const prisma = {
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback(transaction),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback(transaction),
       ),
     };
 
@@ -1759,9 +1486,7 @@ describe("ProductionService", () => {
         },
         coauthor,
       ),
-    ).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    ).rejects.toBeInstanceOf(NotFoundException);
 
     expect(productionRecord.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1790,8 +1515,7 @@ describe("ProductionService", () => {
         manuscriptId: "manuscript-1",
         status: "PROOFS",
         authorProofStatus: "APPROVED",
-        authorProofApprovedAt:
-          new Date("2026-09-14T10:00:00.000Z"),
+        authorProofApprovedAt: new Date("2026-09-14T10:00:00.000Z"),
         proofFileId: proofFile.id,
         proofFile,
         manuscript: {
@@ -1842,9 +1566,8 @@ describe("ProductionService", () => {
     };
 
     const prisma = {
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback(transaction),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback(transaction),
       ),
     };
 
@@ -1867,15 +1590,11 @@ describe("ProductionService", () => {
     );
 
     await expect(
-      service.markReadyForPublication(
-        "manuscript-1",
-        productionEditor,
-      ),
+      service.markReadyForPublication("manuscript-1", productionEditor),
     ).resolves.toEqual(
       expect.objectContaining({
         productionRecordId: "production-1",
-        finalApprovedProofFileId:
-          "proof-file-final",
+        finalApprovedProofFileId: "proof-file-final",
         status: "READY",
       }),
     );
@@ -1891,8 +1610,7 @@ describe("ProductionService", () => {
       },
       data: {
         status: "READY",
-        finalApprovedProofFileId:
-          "proof-file-final",
+        finalApprovedProofFileId: "proof-file-final",
         readyForPublicationAt: expect.any(Date),
       },
     });
@@ -1919,10 +1637,8 @@ describe("ProductionService", () => {
         id: "production-1",
         manuscriptId: "manuscript-1",
         status: "READY",
-        readyForPublicationAt:
-          new Date("2026-09-14T11:00:00.000Z"),
-        finalApprovedProofFileId:
-          "proof-file-final",
+        readyForPublicationAt: new Date("2026-09-14T11:00:00.000Z"),
+        finalApprovedProofFileId: "proof-file-final",
         finalApprovedProofFile,
         publishedAt: null,
         manuscript: {
@@ -1947,9 +1663,8 @@ describe("ProductionService", () => {
     };
 
     const prisma = {
-      $transaction: jest.fn(
-        (callback: (tx: unknown) => unknown) =>
-          callback(transaction),
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback(transaction),
       ),
     };
 
@@ -1972,15 +1687,11 @@ describe("ProductionService", () => {
     );
 
     await expect(
-      service.publishManuscript(
-        "manuscript-1",
-        productionEditor,
-      ),
+      service.publishManuscript("manuscript-1", productionEditor),
     ).resolves.toEqual(
       expect.objectContaining({
         productionRecordId: "production-1",
-        finalApprovedProofFileId:
-          "proof-file-final",
+        finalApprovedProofFileId: "proof-file-final",
         status: "PUBLISHED",
       }),
     );
@@ -1991,8 +1702,7 @@ describe("ProductionService", () => {
         manuscriptId: "manuscript-1",
         status: "READY",
         publishedAt: null,
-        finalApprovedProofFileId:
-          "proof-file-final",
+        finalApprovedProofFileId: "proof-file-final",
       },
       data: {
         status: "PUBLISHED",
@@ -2018,8 +1728,6 @@ describe("ProductionService", () => {
       }),
     );
 
-    expect(events.dispatch).toHaveBeenCalledWith([
-      "published-email",
-    ]);
+    expect(events.dispatch).toHaveBeenCalledWith(["published-email"]);
   });
 });

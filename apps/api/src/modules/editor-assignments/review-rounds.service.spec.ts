@@ -128,10 +128,7 @@ describe("ReviewRoundsService", () => {
         where: expect.objectContaining({
           id: "manuscript-1",
           status: {
-            in: [
-              "UNDER_INITIAL_EDITORIAL_REVIEW",
-              "REVISION_SUBMITTED",
-            ],
+            in: ["UNDER_INITIAL_EDITORIAL_REVIEW", "REVISION_SUBMITTED"],
           },
         }),
       }),
@@ -255,14 +252,12 @@ describe("ReviewRoundsService", () => {
           },
         ]),
         count: jest.fn().mockResolvedValue(0),
-        create: jest
-          .fn()
-          .mockImplementation(({ data }) =>
-            Promise.resolve({
-              id: `assignment-${data.reviewerId}`,
-              ...data,
-            }),
-          ),
+        create: jest.fn().mockImplementation(({ data }) =>
+          Promise.resolve({
+            id: `assignment-${data.reviewerId}`,
+            ...data,
+          }),
+        ),
       },
       reviewer: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -355,49 +350,43 @@ describe("ReviewRoundsService", () => {
 
     expect(transaction.reviewerAssignment.create).toHaveBeenCalledTimes(2);
 
-    expect(transaction.reviewerAssignment.create).toHaveBeenNthCalledWith(
-      1,
-      {
-        data: expect.objectContaining({
-          manuscriptId: "manuscript-1",
-          versionId: "version-2",
-          reviewRoundId: "round-2",
-          reviewerId: "reviewer-1",
-          reviewerName: "Reviewer One",
-          handlingEditorId: "editor-1",
-          status: "REVIEW_IN_PROGRESS",
-          active: true,
-          invitationResponse: "ACCEPTED",
-          invitationSentAt: null,
-          invitationResponseDueAt: null,
-          confidentialityAgreementAccepted: true,
-          reviewDueAt: expect.any(Date),
-          sourceReviewerAssignmentId: "reviewer-assignment-old-1",
-        }),
-      },
-    );
+    expect(transaction.reviewerAssignment.create).toHaveBeenNthCalledWith(1, {
+      data: expect.objectContaining({
+        manuscriptId: "manuscript-1",
+        versionId: "version-2",
+        reviewRoundId: "round-2",
+        reviewerId: "reviewer-1",
+        reviewerName: "Reviewer One",
+        handlingEditorId: "editor-1",
+        status: "REVIEW_IN_PROGRESS",
+        active: true,
+        invitationResponse: "ACCEPTED",
+        invitationSentAt: null,
+        invitationResponseDueAt: null,
+        confidentialityAgreementAccepted: true,
+        reviewDueAt: expect.any(Date),
+        sourceReviewerAssignmentId: "reviewer-assignment-old-1",
+      }),
+    });
 
-    expect(transaction.reviewerAssignment.create).toHaveBeenNthCalledWith(
-      2,
-      {
-        data: expect.objectContaining({
-          manuscriptId: "manuscript-1",
-          versionId: "version-2",
-          reviewRoundId: "round-2",
-          reviewerId: "reviewer-2",
-          reviewerName: "Reviewer Two",
-          handlingEditorId: "editor-1",
-          status: "REVIEW_IN_PROGRESS",
-          active: true,
-          invitationResponse: "ACCEPTED",
-          invitationSentAt: null,
-          invitationResponseDueAt: null,
-          confidentialityAgreementAccepted: true,
-          reviewDueAt: expect.any(Date),
-          sourceReviewerAssignmentId: "reviewer-assignment-old-2",
-        }),
-      },
-    );
+    expect(transaction.reviewerAssignment.create).toHaveBeenNthCalledWith(2, {
+      data: expect.objectContaining({
+        manuscriptId: "manuscript-1",
+        versionId: "version-2",
+        reviewRoundId: "round-2",
+        reviewerId: "reviewer-2",
+        reviewerName: "Reviewer Two",
+        handlingEditorId: "editor-1",
+        status: "REVIEW_IN_PROGRESS",
+        active: true,
+        invitationResponse: "ACCEPTED",
+        invitationSentAt: null,
+        invitationResponseDueAt: null,
+        confidentialityAgreementAccepted: true,
+        reviewDueAt: expect.any(Date),
+        sourceReviewerAssignmentId: "reviewer-assignment-old-2",
+      }),
+    });
 
     expect(events.record).toHaveBeenCalledTimes(2);
 
@@ -762,9 +751,7 @@ describe("ReviewRoundsService", () => {
       }),
     );
 
-    expect(
-      transaction.reviewerAssignment.findMany,
-    ).toHaveBeenCalledWith(
+    expect(transaction.reviewerAssignment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           reviewRoundId: "round-1",
@@ -778,74 +765,58 @@ describe("ReviewRoundsService", () => {
     expect(transaction.reviewer.updateMany).toHaveBeenCalledTimes(2);
     expect(transaction.reviewerAssignment.create).toHaveBeenCalledTimes(2);
 
-    expect(
-      transaction.reviewerAssignment.create,
-    ).toHaveBeenNthCalledWith(
-      1,
-      {
-        data: expect.objectContaining({
-          assignmentId: "26-JEA-0001-002-REV01",
-          manuscriptId: "manuscript-1",
-          versionId: "version-2",
-          reviewRoundId: "round-2",
-          reviewerId: "reviewer-1",
-          reviewerName: "Reviewer One",
-          handlingEditorId: "editor-1",
-          status: "REVIEW_IN_PROGRESS",
-          active: true,
-          invitationResponse: "ACCEPTED",
-          invitationSentAt: null,
-          invitationResponseDueAt: null,
-          invitationTokenHash: null,
-          confidentialityAgreementAccepted: true,
-          sourceReviewerAssignmentId: "reviewer-assignment-old-1",
-          reviewDueAt: expect.any(Date),
-        }),
-      },
-    );
+    expect(transaction.reviewerAssignment.create).toHaveBeenNthCalledWith(1, {
+      data: expect.objectContaining({
+        assignmentId: "26-JEA-0001-002-REV01",
+        manuscriptId: "manuscript-1",
+        versionId: "version-2",
+        reviewRoundId: "round-2",
+        reviewerId: "reviewer-1",
+        reviewerName: "Reviewer One",
+        handlingEditorId: "editor-1",
+        status: "REVIEW_IN_PROGRESS",
+        active: true,
+        invitationResponse: "ACCEPTED",
+        invitationSentAt: null,
+        invitationResponseDueAt: null,
+        invitationTokenHash: null,
+        confidentialityAgreementAccepted: true,
+        sourceReviewerAssignmentId: "reviewer-assignment-old-1",
+        reviewDueAt: expect.any(Date),
+      }),
+    });
 
-    expect(
-      transaction.reviewerAssignment.create,
-    ).toHaveBeenNthCalledWith(
-      2,
-      {
-        data: expect.objectContaining({
-          assignmentId: "26-JEA-0001-002-REV02",
-          manuscriptId: "manuscript-1",
-          versionId: "version-2",
-          reviewRoundId: "round-2",
-          reviewerId: "reviewer-2",
-          reviewerName: "Reviewer Two",
-          handlingEditorId: "editor-1",
-          status: "REVIEW_IN_PROGRESS",
-          active: true,
-          invitationResponse: "ACCEPTED",
-          invitationSentAt: null,
-          invitationResponseDueAt: null,
-          invitationTokenHash: null,
-          confidentialityAgreementAccepted: true,
-          sourceReviewerAssignmentId: "reviewer-assignment-old-2",
-          reviewDueAt: expect.any(Date),
-        }),
-      },
-    );
+    expect(transaction.reviewerAssignment.create).toHaveBeenNthCalledWith(2, {
+      data: expect.objectContaining({
+        assignmentId: "26-JEA-0001-002-REV02",
+        manuscriptId: "manuscript-1",
+        versionId: "version-2",
+        reviewRoundId: "round-2",
+        reviewerId: "reviewer-2",
+        reviewerName: "Reviewer Two",
+        handlingEditorId: "editor-1",
+        status: "REVIEW_IN_PROGRESS",
+        active: true,
+        invitationResponse: "ACCEPTED",
+        invitationSentAt: null,
+        invitationResponseDueAt: null,
+        invitationTokenHash: null,
+        confidentialityAgreementAccepted: true,
+        sourceReviewerAssignmentId: "reviewer-assignment-old-2",
+        reviewDueAt: expect.any(Date),
+      }),
+    });
 
     const firstAssignmentCall =
       transaction.reviewerAssignment.create.mock.calls[0][0];
 
-    const reviewDueAt =
-      firstAssignmentCall.data.reviewDueAt as Date;
+    const reviewDueAt = firstAssignmentCall.data.reviewDueAt as Date;
 
-    const thirtyDaysMs =
-      30 * 24 * 60 * 60 * 1000;
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
 
-    expect(reviewDueAt.getTime()).toBeGreaterThanOrEqual(
-      before + thirtyDaysMs,
-    );
+    expect(reviewDueAt.getTime()).toBeGreaterThanOrEqual(before + thirtyDaysMs);
 
-    expect(reviewDueAt.getTime()).toBeLessThanOrEqual(
-      after + thirtyDaysMs,
-    );
+    expect(reviewDueAt.getTime()).toBeLessThanOrEqual(after + thirtyDaysMs);
 
     expect(events.record).toHaveBeenCalledTimes(2);
 
@@ -862,9 +833,7 @@ describe("ReviewRoundsService", () => {
       }),
     );
 
-    expect(
-      transitions.applySystemRevisionContinuity,
-    ).toHaveBeenCalledWith(
+    expect(transitions.applySystemRevisionContinuity).toHaveBeenCalledWith(
       transaction,
       expect.objectContaining({
         manuscriptId: "manuscript-1",
@@ -1029,13 +998,9 @@ describe("ReviewRoundsService", () => {
 
     expect(transaction.reviewer.updateMany).toHaveBeenCalledTimes(2);
 
-    expect(
-      transaction.reviewerAssignment.create,
-    ).toHaveBeenCalledTimes(1);
+    expect(transaction.reviewerAssignment.create).toHaveBeenCalledTimes(1);
 
-    expect(
-      transaction.reviewerAssignment.create,
-    ).toHaveBeenCalledWith({
+    expect(transaction.reviewerAssignment.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         reviewerId: "reviewer-1",
         reviewerName: "Reviewer One",
@@ -1048,9 +1013,7 @@ describe("ReviewRoundsService", () => {
       }),
     });
 
-    expect(
-      transitions.applySystemRevisionContinuity,
-    ).toHaveBeenCalledWith(
+    expect(transitions.applySystemRevisionContinuity).toHaveBeenCalledWith(
       transaction,
       expect.objectContaining({
         manuscriptId: "manuscript-1",
@@ -1100,6 +1063,3 @@ describe("ReviewRoundsService", () => {
     expect(result.round.id).toBe("round-2");
   });
 });
-
-
-

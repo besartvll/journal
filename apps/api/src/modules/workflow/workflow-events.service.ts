@@ -91,10 +91,7 @@ export class WorkflowEventsService {
       ...new Map(
         recipients
           .filter((entry) => entry.email)
-          .map((recipient) => [
-            recipient.email!.toLowerCase(),
-            recipient,
-          ]),
+          .map((recipient) => [recipient.email!.toLowerCase(), recipient]),
       ).values(),
     ];
 

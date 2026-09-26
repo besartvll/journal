@@ -147,7 +147,18 @@ export class EditorialRecommendationsService {
         actor: user,
         title: `Editorial Recommendation Submitted - ${manuscript.manuscriptId}`,
         recipients: managingEditorRecipients,
-        reason: [`Manuscript ${manuscript.manuscriptId} - ${manuscript.title}`, "", "The Handling Editor has submitted an editorial recommendation.", "", `Recommendation: ${input.recommendation.replace(/_/g, " ")}`, "", "Rationale:", rationale, "", "The manuscript is now awaiting the final editorial decision."].join("\n"),
+        reason: [
+          `Manuscript ${manuscript.manuscriptId} - ${manuscript.title}`,
+          "",
+          "The Handling Editor has submitted an editorial recommendation.",
+          "",
+          `Recommendation: ${input.recommendation.replace(/_/g, " ")}`,
+          "",
+          "Rationale:",
+          rationale,
+          "",
+          "The manuscript is now awaiting the final editorial decision.",
+        ].join("\n"),
         metadata: {
           reviewRoundId: round.id,
           recommendation: input.recommendation,
@@ -431,4 +442,3 @@ export class EditorialRecommendationsService {
     return result.assignment;
   }
 }
-

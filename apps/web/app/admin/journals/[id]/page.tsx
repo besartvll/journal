@@ -92,12 +92,7 @@ type UserRow = {
 };
 
 type TabKey =
-  | "general"
-  | "editorial"
-  | "publishing"
-  | "volumes"
-  | "doi"
-  | "audit";
+  "general" | "editorial" | "publishing" | "volumes" | "doi" | "audit";
 
 const tabs: Array<{ key: TabKey; label: string }> = [
   { key: "general", label: "General Information" },
@@ -315,10 +310,7 @@ export default function JournalAdministrationDetailPage() {
     setEditingGeneral(false);
   }
 
-  function updateGeneralField(
-    field: keyof typeof generalForm,
-    value: string,
-  ) {
+  function updateGeneralField(field: keyof typeof generalForm, value: string) {
     setGeneralForm((current) => ({
       ...current,
       [field]: value,
@@ -372,22 +364,18 @@ export default function JournalAdministrationDetailPage() {
         doiCode: generalForm.doiCode.trim().toLowerCase(),
         contactEmail: generalForm.contactEmail.trim(),
         website: generalForm.website.trim(),
-        editorialOfficeAddress:
-          generalForm.editorialOfficeAddress.trim(),
+        editorialOfficeAddress: generalForm.editorialOfficeAddress.trim(),
         defaultLanguage: generalForm.defaultLanguage.trim(),
         supportedLanguages,
       };
 
-      const response = await authFetch(
-        `/journals/admin/${journal.id}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
+      const response = await authFetch(`/journals/admin/${journal.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify(payload),
+      });
 
       if (!response.ok) {
         throw new Error(await response.text());
@@ -452,11 +440,7 @@ export default function JournalAdministrationDetailPage() {
       return;
     }
 
-    if (
-      !Number.isInteger(year) ||
-      year < 1900 ||
-      year > 2200
-    ) {
+    if (!Number.isInteger(year) || year < 1900 || year > 2200) {
       setError("Volume year must be between 1900 and 2200.");
       return;
     }
@@ -521,10 +505,7 @@ export default function JournalAdministrationDetailPage() {
     setSuccess(null);
   }
 
-  function beginEditIssue(
-    volumeId: string,
-    issue: JournalIssue,
-  ) {
+  function beginEditIssue(volumeId: string, issue: JournalIssue) {
     setIssueVolumeId(volumeId);
     setEditingIssueId(issue.id);
     setIssueForm({
@@ -609,20 +590,17 @@ export default function JournalAdministrationDetailPage() {
 
     setPublishingForm({
       reviewModel: journal.reviewModel,
-      defaultInvitationResponseDays:
-        String(journal.defaultInvitationResponseDays),
-      defaultReviewDays:
-        String(journal.defaultReviewDays),
-      defaultRevisionDays:
-        String(journal.defaultRevisionDays),
-      reviewReminderDaysBeforeDue:
-        String(journal.reviewReminderDaysBeforeDue ?? 5),
-      manuscriptIdFormat:
-        journal.manuscriptIdFormat,
-      versionIdFormat:
-        journal.versionIdFormat,
-      timeZone:
-        journal.timeZone,
+      defaultInvitationResponseDays: String(
+        journal.defaultInvitationResponseDays,
+      ),
+      defaultReviewDays: String(journal.defaultReviewDays),
+      defaultRevisionDays: String(journal.defaultRevisionDays),
+      reviewReminderDaysBeforeDue: String(
+        journal.reviewReminderDaysBeforeDue ?? 5,
+      ),
+      manuscriptIdFormat: journal.manuscriptIdFormat,
+      versionIdFormat: journal.versionIdFormat,
+      timeZone: journal.timeZone,
     });
 
     setError(null);
@@ -648,37 +626,25 @@ export default function JournalAdministrationDetailPage() {
   async function savePublishingSettings() {
     if (!journal) return;
 
-    const invitationDays =
-      Number(publishingForm.defaultInvitationResponseDays);
+    const invitationDays = Number(publishingForm.defaultInvitationResponseDays);
 
-    const reviewDays =
-      Number(publishingForm.defaultReviewDays);
+    const reviewDays = Number(publishingForm.defaultReviewDays);
 
-    const revisionDays =
-      Number(publishingForm.defaultRevisionDays);
+    const revisionDays = Number(publishingForm.defaultRevisionDays);
 
-    const reminderDays =
-      Number(publishingForm.reviewReminderDaysBeforeDue);
+    const reminderDays = Number(publishingForm.reviewReminderDaysBeforeDue);
 
     if (
       !Number.isInteger(invitationDays) ||
       invitationDays < 1 ||
       invitationDays > 90
     ) {
-      setError(
-        "Invitation response days must be between 1 and 90.",
-      );
+      setError("Invitation response days must be between 1 and 90.");
       return;
     }
 
-    if (
-      !Number.isInteger(reviewDays) ||
-      reviewDays < 1 ||
-      reviewDays > 180
-    ) {
-      setError(
-        "Review days must be between 1 and 180.",
-      );
+    if (!Number.isInteger(reviewDays) || reviewDays < 1 || reviewDays > 180) {
+      setError("Review days must be between 1 and 180.");
       return;
     }
 
@@ -687,9 +653,7 @@ export default function JournalAdministrationDetailPage() {
       revisionDays < 1 ||
       revisionDays > 180
     ) {
-      setError(
-        "Revision days must be between 1 and 180.",
-      );
+      setError("Revision days must be between 1 and 180.");
       return;
     }
 
@@ -724,48 +688,34 @@ export default function JournalAdministrationDetailPage() {
 
     try {
       const payload = {
-        reviewModel:
-          publishingForm.reviewModel,
-        defaultInvitationResponseDays:
-          invitationDays,
-        defaultReviewDays:
-          reviewDays,
-        defaultRevisionDays:
-          revisionDays,
-        reviewReminderDaysBeforeDue:
-          reminderDays,
-        manuscriptIdFormat:
-          publishingForm.manuscriptIdFormat.trim(),
-        versionIdFormat:
-          publishingForm.versionIdFormat.trim(),
-        timeZone:
-          publishingForm.timeZone.trim(),
+        reviewModel: publishingForm.reviewModel,
+        defaultInvitationResponseDays: invitationDays,
+        defaultReviewDays: reviewDays,
+        defaultRevisionDays: revisionDays,
+        reviewReminderDaysBeforeDue: reminderDays,
+        manuscriptIdFormat: publishingForm.manuscriptIdFormat.trim(),
+        versionIdFormat: publishingForm.versionIdFormat.trim(),
+        timeZone: publishingForm.timeZone.trim(),
       };
 
-      const response = await authFetch(
-        `/journals/admin/${journal.id}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
+      const response = await authFetch(`/journals/admin/${journal.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify(payload),
+      });
 
       if (!response.ok) {
         throw new Error(await response.text());
       }
 
-      const updated =
-        (await response.json()) as Journal;
+      const updated = (await response.json()) as Journal;
 
       setJournal(updated);
       setEditingPublishing(false);
 
-      setSuccess(
-        "Publishing settings updated successfully.",
-      );
+      setSuccess("Publishing settings updated successfully.");
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -784,12 +734,9 @@ export default function JournalAdministrationDetailPage() {
       doiPrefix: journal.doiPrefix ?? "",
       doiSuffixPattern:
         journal.doiSuffixPattern ?? "{JOURNAL}.{VOLUME2}.{ISSUE2}.{ARTICLE3}",
-      crossrefDepositorName:
-        journal.crossrefDepositorName ?? "",
-      crossrefDepositorEmail:
-        journal.crossrefDepositorEmail ?? "",
-      crossrefDepositEnabled:
-        journal.crossrefDepositEnabled ?? false,
+      crossrefDepositorName: journal.crossrefDepositorName ?? "",
+      crossrefDepositorEmail: journal.crossrefDepositorEmail ?? "",
+      crossrefDepositEnabled: journal.crossrefDepositEnabled ?? false,
     });
 
     setError(null);
@@ -816,56 +763,35 @@ export default function JournalAdministrationDetailPage() {
     if (!journal) return;
 
     const doiPrefix = doiForm.doiPrefix.trim();
-    const doiSuffixPattern =
-      doiForm.doiSuffixPattern.trim();
-    const depositorName =
-      doiForm.crossrefDepositorName.trim();
-    const depositorEmail =
-      doiForm.crossrefDepositorEmail.trim();
+    const doiSuffixPattern = doiForm.doiSuffixPattern.trim();
+    const depositorName = doiForm.crossrefDepositorName.trim();
+    const depositorEmail = doiForm.crossrefDepositorEmail.trim();
 
     if (doiForm.doiEnabled && !doiPrefix) {
-      setError(
-        "DOI prefix is required when DOI allocation is enabled.",
-      );
+      setError("DOI prefix is required when DOI allocation is enabled.");
       return;
     }
 
-    if (
-      doiPrefix &&
-      !/^10\.\d{4,9}$/.test(doiPrefix)
-    ) {
-      setError(
-        "DOI prefix must use a valid format such as 10.12345.",
-      );
+    if (doiPrefix && !/^10\.\d{4,9}$/.test(doiPrefix)) {
+      setError("DOI prefix must use a valid format such as 10.12345.");
       return;
     }
 
-    if (
-      doiForm.doiEnabled &&
-      !doiSuffixPattern
-    ) {
+    if (doiForm.doiEnabled && !doiSuffixPattern) {
       setError(
         "DOI suffix pattern is required when DOI allocation is enabled.",
       );
       return;
     }
 
-    if (
-      doiForm.crossrefDepositEnabled &&
-      (!depositorName || !depositorEmail)
-    ) {
+    if (doiForm.crossrefDepositEnabled && (!depositorName || !depositorEmail)) {
       setError(
         "Crossref depositor name and email are required when Crossref deposit is enabled.",
       );
       return;
     }
 
-    if (
-      depositorEmail &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-        depositorEmail,
-      )
-    ) {
+    if (depositorEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(depositorEmail)) {
       setError("Crossref depositor email is invalid.");
       return;
     }
@@ -875,38 +801,31 @@ export default function JournalAdministrationDetailPage() {
     setSuccess(null);
 
     try {
-      const response = await authFetch(
-        `/journals/admin/${journal.id}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            doiEnabled: doiForm.doiEnabled,
-            doiPrefix,
-            doiSuffixPattern,
-            crossrefDepositorName: depositorName,
-            crossrefDepositorEmail: depositorEmail,
-            crossrefDepositEnabled:
-              doiForm.crossrefDepositEnabled,
-          }),
+      const response = await authFetch(`/journals/admin/${journal.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify({
+          doiEnabled: doiForm.doiEnabled,
+          doiPrefix,
+          doiSuffixPattern,
+          crossrefDepositorName: depositorName,
+          crossrefDepositorEmail: depositorEmail,
+          crossrefDepositEnabled: doiForm.crossrefDepositEnabled,
+        }),
+      });
 
       if (!response.ok) {
         throw new Error(await response.text());
       }
 
-      const updated =
-        (await response.json()) as Journal;
+      const updated = (await response.json()) as Journal;
 
       setJournal(updated);
       setEditingDoi(false);
 
-      setSuccess(
-        "DOI and Crossref settings updated successfully.",
-      );
+      setSuccess("DOI and Crossref settings updated successfully.");
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -921,8 +840,7 @@ export default function JournalAdministrationDetailPage() {
     () =>
       staff.find(
         (assignment) =>
-          assignment.active &&
-          assignment.role.key === "EDITOR_IN_CHIEF",
+          assignment.active && assignment.role.key === "EDITOR_IN_CHIEF",
       ) ?? null,
     [staff],
   );
@@ -931,8 +849,7 @@ export default function JournalAdministrationDetailPage() {
     () =>
       staff.find(
         (assignment) =>
-          assignment.active &&
-          assignment.role.key === "MANAGING_EDITOR",
+          assignment.active && assignment.role.key === "MANAGING_EDITOR",
       ) ?? null,
     [staff],
   );
@@ -941,8 +858,7 @@ export default function JournalAdministrationDetailPage() {
     () =>
       staff.filter(
         (assignment) =>
-          assignment.active &&
-          assignment.role.key === "HANDLING_EDITOR",
+          assignment.active && assignment.role.key === "HANDLING_EDITOR",
       ),
     [staff],
   );
@@ -951,8 +867,7 @@ export default function JournalAdministrationDetailPage() {
     () =>
       staff.filter(
         (assignment) =>
-          assignment.active &&
-          assignment.role.key === "PRODUCTION_EDITOR",
+          assignment.active && assignment.role.key === "PRODUCTION_EDITOR",
       ),
     [staff],
   );
@@ -981,8 +896,7 @@ export default function JournalAdministrationDetailPage() {
         staff
           .filter(
             (assignment) =>
-              assignment.active &&
-              assignment.role.key === selectorRole,
+              assignment.active && assignment.role.key === selectorRole,
           )
           .map((assignment) => assignment.user.id),
       ),
@@ -1012,12 +926,7 @@ export default function JournalAdministrationDetailPage() {
           user.academicTitle ?? "",
         ].some((value) => value.toLowerCase().includes(normalized));
       });
-  }, [
-    existingSelectorRoleUserIds,
-    search,
-    selectorRole,
-    users,
-  ]);
+  }, [existingSelectorRoleUserIds, search, selectorRole, users]);
 
   async function openStaffSelector(
     role:
@@ -1079,8 +988,7 @@ export default function JournalAdministrationDetailPage() {
 
     const currentId = selectorCurrentAssignment?.user.id ?? null;
     const exclusive =
-      selectorRole === "EDITOR_IN_CHIEF" ||
-      selectorRole === "MANAGING_EDITOR";
+      selectorRole === "EDITOR_IN_CHIEF" || selectorRole === "MANAGING_EDITOR";
 
     if (exclusive && selectedUserId === currentId) {
       closeStaffSelector();
@@ -1151,9 +1059,7 @@ export default function JournalAdministrationDetailPage() {
     }
   }
 
-  async function removeStaffAssignment(
-    assignment: StaffAssignment,
-  ) {
+  async function removeStaffAssignment(assignment: StaffAssignment) {
     if (!canManageStaff) return;
 
     const confirmed = window.confirm(
@@ -1200,9 +1106,9 @@ export default function JournalAdministrationDetailPage() {
         title="Journal"
         crumb={isEditorialRoute ? "Editorial" : "Administration"}
         requiredPermission={[
-        PERMISSIONS.journalsUpdate,
-        PERMISSIONS.journalsManage,
-      ]}
+          PERMISSIONS.journalsUpdate,
+          PERMISSIONS.journalsManage,
+        ]}
       >
         <div className="text-sm text-stone-600">
           Loading journal administration...
@@ -1442,10 +1348,7 @@ export default function JournalAdministrationDetailPage() {
                       value={generalForm.contactEmail}
                       disabled={working}
                       onChange={(event) =>
-                        updateGeneralField(
-                          "contactEmail",
-                          event.target.value,
-                        )
+                        updateGeneralField("contactEmail", event.target.value)
                       }
                       className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
                     />
@@ -1565,9 +1468,7 @@ export default function JournalAdministrationDetailPage() {
                     <button
                       type="button"
                       disabled={working}
-                      onClick={() =>
-                        void openStaffSelector("EDITOR_IN_CHIEF")
-                      }
+                      onClick={() => void openStaffSelector("EDITOR_IN_CHIEF")}
                       className="rounded-md bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50"
                     >
                       {editorInChief
@@ -1637,9 +1538,7 @@ export default function JournalAdministrationDetailPage() {
                     <button
                       type="button"
                       disabled={working}
-                      onClick={() =>
-                        void openStaffSelector("MANAGING_EDITOR")
-                      }
+                      onClick={() => void openStaffSelector("MANAGING_EDITOR")}
                       className="rounded-md bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50"
                     >
                       {managingEditor
@@ -1705,9 +1604,7 @@ export default function JournalAdministrationDetailPage() {
                     <button
                       type="button"
                       disabled={working}
-                      onClick={() =>
-                        void openStaffSelector("HANDLING_EDITOR")
-                      }
+                      onClick={() => void openStaffSelector("HANDLING_EDITOR")}
                       className="inline-flex items-center gap-2 rounded-md bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50"
                     >
                       <Plus size={15} />
@@ -1860,14 +1757,10 @@ export default function JournalAdministrationDetailPage() {
                       <button
                         type="button"
                         disabled={working}
-                        onClick={() =>
-                          void savePublishingSettings()
-                        }
+                        onClick={() => void savePublishingSettings()}
                         className="rounded-md bg-stone-950 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50"
                       >
-                        {working
-                          ? "Saving..."
-                          : "Save Changes"}
+                        {working ? "Saving..." : "Save Changes"}
                       </button>
                     </div>
                   ) : (
@@ -1893,22 +1786,13 @@ export default function JournalAdministrationDetailPage() {
                       value={publishingForm.reviewModel}
                       disabled={working}
                       onChange={(event) =>
-                        updatePublishingField(
-                          "reviewModel",
-                          event.target.value,
-                        )
+                        updatePublishingField("reviewModel", event.target.value)
                       }
                       className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
                     >
-                      <option value="DOUBLE_BLIND">
-                        Double blind
-                      </option>
-                      <option value="SINGLE_BLIND">
-                        Single blind
-                      </option>
-                      <option value="OPEN_REVIEW">
-                        Open review
-                      </option>
+                      <option value="DOUBLE_BLIND">Double blind</option>
+                      <option value="SINGLE_BLIND">Single blind</option>
+                      <option value="OPEN_REVIEW">Open review</option>
                     </select>
                   </label>
 
@@ -1921,9 +1805,7 @@ export default function JournalAdministrationDetailPage() {
                       type="number"
                       min="1"
                       max="90"
-                      value={
-                        publishingForm.defaultInvitationResponseDays
-                      }
+                      value={publishingForm.defaultInvitationResponseDays}
                       disabled={working}
                       onChange={(event) =>
                         updatePublishingField(
@@ -1944,9 +1826,7 @@ export default function JournalAdministrationDetailPage() {
                       type="number"
                       min="1"
                       max="180"
-                      value={
-                        publishingForm.defaultReviewDays
-                      }
+                      value={publishingForm.defaultReviewDays}
                       disabled={working}
                       onChange={(event) =>
                         updatePublishingField(
@@ -1967,9 +1847,7 @@ export default function JournalAdministrationDetailPage() {
                       type="number"
                       min="1"
                       max="180"
-                      value={
-                        publishingForm.defaultRevisionDays
-                      }
+                      value={publishingForm.defaultRevisionDays}
                       disabled={working}
                       onChange={(event) =>
                         updatePublishingField(
@@ -1990,9 +1868,7 @@ export default function JournalAdministrationDetailPage() {
                       type="number"
                       min="1"
                       max="30"
-                      value={
-                        publishingForm.reviewReminderDaysBeforeDue
-                      }
+                      value={publishingForm.reviewReminderDaysBeforeDue}
                       disabled={working}
                       onChange={(event) =>
                         updatePublishingField(
@@ -2009,9 +1885,7 @@ export default function JournalAdministrationDetailPage() {
                     </span>
 
                     <input
-                      value={
-                        publishingForm.manuscriptIdFormat
-                      }
+                      value={publishingForm.manuscriptIdFormat}
                       disabled={working}
                       onChange={(event) =>
                         updatePublishingField(
@@ -2029,9 +1903,7 @@ export default function JournalAdministrationDetailPage() {
                     </span>
 
                     <input
-                      value={
-                        publishingForm.versionIdFormat
-                      }
+                      value={publishingForm.versionIdFormat}
                       disabled={working}
                       onChange={(event) =>
                         updatePublishingField(
@@ -2052,10 +1924,7 @@ export default function JournalAdministrationDetailPage() {
                       value={publishingForm.timeZone}
                       disabled={working}
                       onChange={(event) =>
-                        updatePublishingField(
-                          "timeZone",
-                          event.target.value,
-                        )
+                        updatePublishingField("timeZone", event.target.value)
                       }
                       className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
                     />
@@ -2065,17 +1934,12 @@ export default function JournalAdministrationDetailPage() {
                 <dl className="grid gap-x-8 gap-y-6 p-5 md:grid-cols-2 xl:grid-cols-3">
                   <Detail
                     label="Review model"
-                    value={journal.reviewModel.replaceAll(
-                      "_",
-                      " ",
-                    )}
+                    value={journal.reviewModel.replaceAll("_", " ")}
                   />
 
                   <Detail
                     label="Invitation response days"
-                    value={
-                      journal.defaultInvitationResponseDays
-                    }
+                    value={journal.defaultInvitationResponseDays}
                   />
 
                   <Detail
@@ -2102,10 +1966,7 @@ export default function JournalAdministrationDetailPage() {
                     value={journal.versionIdFormat}
                   />
 
-                  <Detail
-                    label="Time zone"
-                    value={journal.timeZone}
-                  />
+                  <Detail label="Time zone" value={journal.timeZone} />
                 </dl>
               )}
             </section>
@@ -2119,7 +1980,8 @@ export default function JournalAdministrationDetailPage() {
                     Volumes & Issues
                   </h3>
                   <p className="mt-1 text-sm text-stone-600">
-                    Manage the journal publication structure used during final publication.
+                    Manage the journal publication structure used during final
+                    publication.
                   </p>
                 </div>
 
@@ -2364,11 +2226,10 @@ export default function JournalAdministrationDetailPage() {
             <section className="border border-stone-200 bg-white">
               <div className="flex flex-col gap-4 border-b border-stone-200 px-5 py-4 md:flex-row md:items-start md:justify-between">
                 <div>
-                  <h3 className="font-semibold text-stone-950">
-                    DOI Settings
-                  </h3>
+                  <h3 className="font-semibold text-stone-950">DOI Settings</h3>
                   <p className="mt-1 text-sm text-stone-600">
-                    Configure DOI allocation and Crossref deposit metadata for this journal.
+                    Configure DOI allocation and Crossref deposit metadata for
+                    this journal.
                   </p>
                 </div>
 
@@ -2413,10 +2274,7 @@ export default function JournalAdministrationDetailPage() {
                         type="checkbox"
                         checked={doiForm.doiEnabled}
                         onChange={(event) =>
-                          updateDoiField(
-                            "doiEnabled",
-                            event.target.checked,
-                          )
+                          updateDoiField("doiEnabled", event.target.checked)
                         }
                         className="mt-1 h-4 w-4"
                       />
@@ -2425,7 +2283,8 @@ export default function JournalAdministrationDetailPage() {
                           Enable DOI allocation
                         </span>
                         <span className="mt-1 block text-xs text-stone-500">
-                          Allows DOI identifiers to be assigned to accepted journal content.
+                          Allows DOI identifiers to be assigned to accepted
+                          journal content.
                         </span>
                       </span>
                     </label>
@@ -2447,7 +2306,8 @@ export default function JournalAdministrationDetailPage() {
                           Enable Crossref deposit
                         </span>
                         <span className="mt-1 block text-xs text-stone-500">
-                          Enables automatic Crossref metadata deposit once credentials are configured.
+                          Enables automatic Crossref metadata deposit once
+                          credentials are configured.
                         </span>
                       </span>
                     </label>
@@ -2462,16 +2322,14 @@ export default function JournalAdministrationDetailPage() {
                         type="text"
                         value={doiForm.doiPrefix}
                         onChange={(event) =>
-                          updateDoiField(
-                            "doiPrefix",
-                            event.target.value,
-                          )
+                          updateDoiField("doiPrefix", event.target.value)
                         }
                         placeholder="10.12345"
                         className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500"
                       />
                       <span className="block text-xs text-stone-500">
-                        Use the Crossref prefix assigned to this journal or publisher.
+                        Use the Crossref prefix assigned to this journal or
+                        publisher.
                       </span>
                     </label>
 
@@ -2483,16 +2341,14 @@ export default function JournalAdministrationDetailPage() {
                         type="text"
                         value={doiForm.doiSuffixPattern}
                         onChange={(event) =>
-                          updateDoiField(
-                            "doiSuffixPattern",
-                            event.target.value,
-                          )
+                          updateDoiField("doiSuffixPattern", event.target.value)
                         }
                         placeholder="{JOURNAL}.{VOLUME2}.{ISSUE2}.{ARTICLE3}"
                         className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500"
                       />
                       <span className="block text-xs text-stone-500">
-                        Current supported pattern configuration will be used by the DOI allocator.
+                        Current supported pattern configuration will be used by
+                        the DOI allocator.
                       </span>
                     </label>
 
@@ -2539,10 +2395,7 @@ export default function JournalAdministrationDetailPage() {
                     label="DOI allocation"
                     value={journal.doiEnabled ? "Enabled" : "Disabled"}
                   />
-                  <Detail
-                    label="DOI prefix"
-                    value={journal.doiPrefix}
-                  />
+                  <Detail label="DOI prefix" value={journal.doiPrefix} />
                   <Detail
                     label="DOI suffix pattern"
                     value={journal.doiSuffixPattern}
@@ -2558,15 +2411,10 @@ export default function JournalAdministrationDetailPage() {
                   <Detail
                     label="Crossref deposit"
                     value={
-                      journal.crossrefDepositEnabled
-                        ? "Enabled"
-                        : "Disabled"
+                      journal.crossrefDepositEnabled ? "Enabled" : "Disabled"
                     }
                   />
-                  <Detail
-                    label="Crossref credentials"
-                    value="Not configured"
-                  />
+                  <Detail label="Crossref credentials" value="Not configured" />
                 </div>
               )}
             </section>
@@ -2574,12 +2422,9 @@ export default function JournalAdministrationDetailPage() {
 
           {activeTab === "audit" ? (
             <section className="border border-stone-200 bg-white p-5">
-              <h3 className="font-semibold text-stone-950">
-                Audit History
-              </h3>
+              <h3 className="font-semibold text-stone-950">Audit History</h3>
               <p className="mt-2 text-sm text-stone-600">
-                Journal-specific administration history will be displayed
-                here.
+                Journal-specific administration history will be displayed here.
               </p>
             </section>
           ) : null}

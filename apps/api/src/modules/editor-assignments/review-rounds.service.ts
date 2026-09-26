@@ -78,10 +78,7 @@ export class ReviewRoundsService {
         where: {
           id: manuscriptId,
           status: {
-            in: [
-              "UNDER_INITIAL_EDITORIAL_REVIEW",
-              "REVISION_SUBMITTED",
-            ],
+            in: ["UNDER_INITIAL_EDITORIAL_REVIEW", "REVISION_SUBMITTED"],
           },
           currentVersionId: { not: null },
           deletedAt: null,
@@ -150,7 +147,7 @@ export class ReviewRoundsService {
           status: isRevision ? "PREPARATION" : "REVIEWER_SELECTION",
           sourceReviewRoundId: isRevision ? latest!.id : undefined,
           proposedHandlingEditorId: isRevision
-            ? manuscript.handlingEditorId ?? user.sub
+            ? (manuscript.handlingEditorId ?? user.sub)
             : undefined,
         },
       });
@@ -168,12 +165,10 @@ export class ReviewRoundsService {
             roundNumber: round.roundNumber,
             status: "PREPARATION",
             sourceReviewRoundId: latest!.id,
-            proposedHandlingEditorId:
-              manuscript.handlingEditorId ?? user.sub,
+            proposedHandlingEditorId: manuscript.handlingEditorId ?? user.sub,
           },
           title: `Review round ${round.roundNumber} prepared - ${manuscript.manuscriptId}`,
-          body:
-            "The revised manuscript review round was prepared and is awaiting Handling Editor confirmation.",
+          body: "The revised manuscript review round was prepared and is awaiting Handling Editor confirmation.",
           recipients: [],
         });
 
@@ -325,41 +320,39 @@ export class ReviewRoundsService {
       },
     });
 
-    const previousAssignments =
-      await tx.reviewerAssignment.findMany({
-        where: {
-          reviewRoundId: sourceRound.id,
-          status: "COMPLETED",
-          reviewSubmittedAt: {
-            not: null,
-          },
-          invitationResponse: "ACCEPTED",
-          confidentialityAgreementAccepted: true,
+    const previousAssignments = await tx.reviewerAssignment.findMany({
+      where: {
+        reviewRoundId: sourceRound.id,
+        status: "COMPLETED",
+        reviewSubmittedAt: {
+          not: null,
         },
-        select: {
-          id: true,
-          reviewerId: true,
-          reviewerName: true,
-          invitationResponseAt: true,
-          conflictOfInterestDeclaration: true,
-          reviewer: {
-            select: {
-              id: true,
-              userId: true,
-              email: true,
-              maximumActiveReviews: true,
-            },
+        invitationResponse: "ACCEPTED",
+        confidentialityAgreementAccepted: true,
+      },
+      select: {
+        id: true,
+        reviewerId: true,
+        reviewerName: true,
+        invitationResponseAt: true,
+        conflictOfInterestDeclaration: true,
+        reviewer: {
+          select: {
+            id: true,
+            userId: true,
+            email: true,
+            maximumActiveReviews: true,
           },
         },
-        orderBy: {
-          createdAt: "asc",
-        },
-      });
+      },
+      orderBy: {
+        createdAt: "asc",
+      },
+    });
 
     const reviewDueAt = new Date(now);
     reviewDueAt.setUTCDate(
-      reviewDueAt.getUTCDate() +
-        manuscript.journal.defaultReviewDays,
+      reviewDueAt.getUTCDate() + manuscript.journal.defaultReviewDays,
     );
 
     const recordedEmails = [];
@@ -401,18 +394,15 @@ export class ReviewRoundsService {
           status: "REVIEW_IN_PROGRESS",
           active: true,
           invitationResponse: "ACCEPTED",
-          invitationResponseAt:
-            previous.invitationResponseAt ?? now,
+          invitationResponseAt: previous.invitationResponseAt ?? now,
           invitationSentAt: null,
           invitationResponseDueAt: null,
           invitationTokenHash: null,
-          conflictOfInterestDeclaration:
-            previous.conflictOfInterestDeclaration,
+          conflictOfInterestDeclaration: previous.conflictOfInterestDeclaration,
           confidentialityAgreementAccepted: true,
           reviewDueAt,
           sourceReviewerAssignmentId: previous.id,
-          notes:
-            "Continued Reviewer assignment for revised manuscript.",
+          notes: "Continued Reviewer assignment for revised manuscript.",
         },
       });
 
@@ -467,8 +457,9 @@ export class ReviewRoundsService {
       );
     }
 
-    const transitioned =
-      await this.transitions.applySystemRevisionContinuity(tx, {
+    const transitioned = await this.transitions.applySystemRevisionContinuity(
+      tx,
+      {
         manuscriptId: manuscript.id,
         reviewRoundId: round.id,
         reason: `Review round ${round.roundNumber} was created automatically after revision submission with ${continuedReviewerCount} continuing Reviewers.`,
@@ -480,7 +471,8 @@ export class ReviewRoundsService {
           continuedReviewerCount,
           requiredReviewCount: round.requiredReviewCount,
         },
-      });
+      },
+    );
 
     recordedEmails.push(...transitioned.recordedEmails);
 
@@ -541,10 +533,9 @@ export class ReviewRoundsService {
     user: RequestUser,
   ) {
     if (
-      ![
-        ROLE_KEYS.managingEditor,
-        ROLE_KEYS.editorInChief,
-      ].includes(user.activeRoleKey as never)
+      ![ROLE_KEYS.managingEditor, ROLE_KEYS.editorInChief].includes(
+        user.activeRoleKey as never,
+      )
     ) {
       throw new ForbiddenException(
         "Only the Managing Editor or Editor-in-Chief can confirm the Handling Editor for a revised review round",
@@ -585,9 +576,7 @@ export class ReviewRoundsService {
       });
 
       if (!round) {
-        throw new NotFoundException(
-          "Review round preparation not found",
-        );
+        throw new NotFoundException("Review round preparation not found");
       }
 
       if (round.handlingEditorConfirmedAt) {
@@ -628,22 +617,18 @@ export class ReviewRoundsService {
         );
       }
 
-      const currentAssignment =
-        await tx.editorAssignment.findFirst({
-          where: {
-            manuscriptId: round.manuscriptId,
-            assignmentRole: "HANDLING_EDITOR",
-            active: true,
-          },
-          orderBy: {
-            assignedAt: "desc",
-          },
-        });
+      const currentAssignment = await tx.editorAssignment.findFirst({
+        where: {
+          manuscriptId: round.manuscriptId,
+          assignmentRole: "HANDLING_EDITOR",
+          active: true,
+        },
+        orderBy: {
+          assignedAt: "desc",
+        },
+      });
 
-      if (
-        currentAssignment &&
-        currentAssignment.editorId !== editor.id
-      ) {
+      if (currentAssignment && currentAssignment.editorId !== editor.id) {
         if (!reason) {
           throw new ConflictException(
             "A reason is required when replacing the proposed Handling Editor",
@@ -721,43 +706,41 @@ export class ReviewRoundsService {
         );
       }
 
-      const previousAssignments =
-        await tx.reviewerAssignment.findMany({
-          where: {
-            reviewRoundId: round.sourceReviewRoundId,
-            status: "COMPLETED",
-            reviewSubmittedAt: {
-              not: null,
-            },
-            invitationResponse: "ACCEPTED",
-            confidentialityAgreementAccepted: true,
+      const previousAssignments = await tx.reviewerAssignment.findMany({
+        where: {
+          reviewRoundId: round.sourceReviewRoundId,
+          status: "COMPLETED",
+          reviewSubmittedAt: {
+            not: null,
           },
-          select: {
-            id: true,
-            reviewerId: true,
-            reviewerName: true,
-            invitationResponseAt: true,
-            conflictOfInterestDeclaration: true,
-            reviewer: {
-              select: {
-                id: true,
-                userId: true,
-                email: true,
-                maximumActiveReviews: true,
-              },
+          invitationResponse: "ACCEPTED",
+          confidentialityAgreementAccepted: true,
+        },
+        select: {
+          id: true,
+          reviewerId: true,
+          reviewerName: true,
+          invitationResponseAt: true,
+          conflictOfInterestDeclaration: true,
+          reviewer: {
+            select: {
+              id: true,
+              userId: true,
+              email: true,
+              maximumActiveReviews: true,
             },
           },
-          orderBy: {
-            createdAt: "asc",
-          },
-        });
+        },
+        orderBy: {
+          createdAt: "asc",
+        },
+      });
 
-      const existingAssignmentCount =
-        await tx.reviewerAssignment.count({
-          where: {
-            versionId: round.versionId,
-          },
-        });
+      const existingAssignmentCount = await tx.reviewerAssignment.count({
+        where: {
+          versionId: round.versionId,
+        },
+      });
 
       const reviewDueAt = addDays(
         confirmedAt,
@@ -802,8 +785,7 @@ export class ReviewRoundsService {
             status: "REVIEW_IN_PROGRESS",
             active: true,
             invitationResponse: "ACCEPTED",
-            invitationResponseAt:
-              previous.invitationResponseAt ?? confirmedAt,
+            invitationResponseAt: previous.invitationResponseAt ?? confirmedAt,
             invitationSentAt: null,
             invitationResponseDueAt: null,
             invitationTokenHash: null,
@@ -812,8 +794,7 @@ export class ReviewRoundsService {
             confidentialityAgreementAccepted: true,
             reviewDueAt,
             sourceReviewerAssignmentId: previous.id,
-            notes:
-              "Continued Reviewer assignment for revised manuscript.",
+            notes: "Continued Reviewer assignment for revised manuscript.",
           },
         });
 
@@ -872,8 +853,7 @@ export class ReviewRoundsService {
             : `Handling Editor ${editor.fullName} assigned and confirmed for review round ${round.roundNumber}.`,
         metadata: {
           reviewRoundId: round.id,
-          proposedHandlingEditorId:
-            round.proposedHandlingEditorId,
+          proposedHandlingEditorId: round.proposedHandlingEditorId,
           confirmedHandlingEditorId: editor.id,
           reviewerContinuityCount: previousAssignments.length,
         },
@@ -897,11 +877,11 @@ export class ReviewRoundsService {
         recordedEmails.push(...reviewStarted.recordedEmails);
       }
 
-function addDays(value: Date, days: number) {
-  const result = new Date(value);
-  result.setUTCDate(result.getUTCDate() + days);
-  return result;
-}
+      function addDays(value: Date, days: number) {
+        const result = new Date(value);
+        result.setUTCDate(result.getUTCDate() + days);
+        return result;
+      }
 
       return {
         round: updatedRound,
@@ -932,13 +912,3 @@ function addDays(value: Date, days: number) {
     if (!manuscript) throw new NotFoundException("Manuscript not found");
   }
 }
-
-
-
-
-
-
-
-
-
-

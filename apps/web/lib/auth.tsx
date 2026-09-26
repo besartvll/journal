@@ -246,8 +246,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             role.active &&
             role.key === roleKey &&
             (role.journalId === journalId ||
-              (role.key === "REGISTERED_USER" &&
-                role.journalId === null)),
+              (role.key === "REGISTERED_USER" && role.journalId === null)),
         )
       ) {
         throw new Error("Workspace role is not assigned");
@@ -327,7 +326,8 @@ export function useProtectedRoute(required?: string | readonly string[]) {
   useEffect(() => {
     if (!auth.loading && denied) {
       const debug = new URLSearchParams({
-        required: typeof required === "string" ? required : required?.join(",") ?? "",
+        required:
+          typeof required === "string" ? required : (required?.join(",") ?? ""),
         role: auth.user?.activeRoleKey ?? "",
         permissions: auth.user?.permissions.join(",") ?? "",
       });

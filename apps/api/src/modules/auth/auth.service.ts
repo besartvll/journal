@@ -7,7 +7,12 @@ import {
 } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { JwtService } from "@nestjs/jwt";
-import { getDefaultWorkspaceRoute, isRoleKey, normalizeOrcid, ROLE_KEYS } from "@jms/shared";
+import {
+  getDefaultWorkspaceRoute,
+  isRoleKey,
+  normalizeOrcid,
+  ROLE_KEYS,
+} from "@jms/shared";
 import * as argon2 from "argon2";
 import { RequestUser } from "../../common/current-user.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -81,8 +86,7 @@ export class AuthService {
     const privacyVersion = "1.0";
 
     const verificationToken = randomBytes(32).toString("hex");
-    const verificationTokenHash =
-      hashEmailVerificationToken(verificationToken);
+    const verificationTokenHash = hashEmailVerificationToken(verificationToken);
 
     const user = await this.prisma.$transaction(async (tx) => {
       return tx.user.create({
@@ -122,9 +126,7 @@ export class AuthService {
           emailVerificationTokens: {
             create: {
               tokenHash: verificationTokenHash,
-              expiresAt: new Date(
-                Date.now() + this.emailVerificationTtlMs(),
-              ),
+              expiresAt: new Date(Date.now() + this.emailVerificationTtlMs()),
             },
           },
         },
@@ -167,8 +169,7 @@ export class AuthService {
 
       signOff: "SYSTEM",
 
-      idempotencyKey:
-        `email-verification:${user.id}:${verificationTokenHash}`,
+      idempotencyKey: `email-verification:${user.id}:${verificationTokenHash}`,
     });
 
     await this.audit.log({
@@ -340,9 +341,7 @@ export class AuthService {
 
     const journals = await this.prisma.journal.findMany({
       where: {
-        ...(hasGlobalRegisteredUser
-          ? {}
-          : { id: { in: journalIds } }),
+        ...(hasGlobalRegisteredUser ? {} : { id: { in: journalIds } }),
         active: true,
         deletedAt: null,
       },
@@ -354,12 +353,7 @@ export class AuthService {
       orderBy: { shortName: "asc" },
     });
 
-    return this.serializeUser(
-      user,
-      activeRoleKey,
-      activeJournalId,
-      journals,
-    );
+    return this.serializeUser(user, activeRoleKey, activeJournalId, journals);
   }
 
   async switchWorkspace(
@@ -369,7 +363,7 @@ export class AuthService {
   ) {
     const targetJournalId =
       journalId === undefined
-        ? user.activeJournalId ?? user.journalIds[0] ?? null
+        ? (user.activeJournalId ?? user.journalIds[0] ?? null)
         : journalId;
     if (!isRoleKey(roleKey)) {
       throw new ForbiddenException("Workspace role is not assigned");
@@ -386,9 +380,7 @@ export class AuthService {
       });
 
       if (!journal) {
-        throw new ForbiddenException(
-          "The selected journal is not available",
-        );
+        throw new ForbiddenException("The selected journal is not available");
       }
     }
 
@@ -445,21 +437,16 @@ export class AuthService {
       },
     });
 
-    return this.me(
-      user.sub,
-      roleKey,
-      targetJournalId,
-    );
+    return this.me(user.sub, roleKey, targetJournalId);
   }
 
   async verifyEmail(token: string) {
     const tokenHash = hashEmailVerificationToken(token);
 
     const userId = await this.prisma.$transaction(async (tx) => {
-      const verification =
-        await tx.emailVerificationToken.findUnique({
-          where: { tokenHash },
-        });
+      const verification = await tx.emailVerificationToken.findUnique({
+        where: { tokenHash },
+      });
 
       if (
         !verification ||
@@ -471,17 +458,16 @@ export class AuthService {
         );
       }
 
-      const claimed =
-        await tx.emailVerificationToken.updateMany({
-          where: {
-            id: verification.id,
-            usedAt: null,
-            expiresAt: { gt: new Date() },
-          },
-          data: {
-            usedAt: new Date(),
-          },
-        });
+      const claimed = await tx.emailVerificationToken.updateMany({
+        where: {
+          id: verification.id,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: {
+          usedAt: new Date(),
+        },
+      });
 
       if (claimed.count !== 1) {
         throw new UnauthorizedException(
@@ -544,32 +530,28 @@ export class AuthService {
     const token = randomBytes(32).toString("hex");
     const tokenHash = hashEmailVerificationToken(token);
 
-    const verification =
-      await this.prisma.$transaction(async (tx) => {
-        await tx.emailVerificationToken.updateMany({
-          where: {
-            userId: user.id,
-            usedAt: null,
-          },
-          data: {
-            usedAt: new Date(),
-          },
-        });
-
-        return tx.emailVerificationToken.create({
-          data: {
-            userId: user.id,
-            tokenHash,
-            expiresAt: new Date(
-              Date.now() + this.emailVerificationTtlMs(),
-            ),
-          },
-        });
+    const verification = await this.prisma.$transaction(async (tx) => {
+      await tx.emailVerificationToken.updateMany({
+        where: {
+          userId: user.id,
+          usedAt: null,
+        },
+        data: {
+          usedAt: new Date(),
+        },
       });
 
+      return tx.emailVerificationToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + this.emailVerificationTtlMs()),
+        },
+      });
+    });
+
     const verificationUrl =
-      `${this.webAppUrl()}/verify-email?token=` +
-      encodeURIComponent(token);
+      `${this.webAppUrl()}/verify-email?token=` + encodeURIComponent(token);
 
     await this.communications.logSystemEmail({
       toEmail: user.email,
@@ -720,9 +702,7 @@ export class AuthService {
 
     const journals = await this.prisma.journal.findMany({
       where: {
-        ...(hasGlobalRegisteredUser
-          ? {}
-          : { id: { in: journalIds } }),
+        ...(hasGlobalRegisteredUser ? {} : { id: { in: journalIds } }),
         active: true,
         deletedAt: null,
       },
@@ -836,7 +816,7 @@ export class AuthService {
         : undefined;
 
     const lastJournalAssignment = user.lastActiveJournalId
-      ? user.roles.find(
+      ? (user.roles.find(
           (entry) =>
             entry.active &&
             entry.role.active &&
@@ -848,33 +828,23 @@ export class AuthService {
             entry.active &&
             entry.role.active &&
             entry.journalId === user.lastActiveJournalId,
-        )
+        ))
       : undefined;
 
     const activeAssignment =
       requestedAssignment ??
       lastJournalAssignment ??
       user.roles.find(
-        (entry) =>
-          entry.active &&
-          entry.role.active &&
-          entry.primary,
+        (entry) => entry.active && entry.role.active && entry.primary,
       ) ??
-      user.roles.find(
-        (entry) =>
-          entry.active &&
-          entry.role.active,
-      );
+      user.roles.find((entry) => entry.active && entry.role.active);
 
-    const activeRoleKey =
-      activeAssignment?.role.key ?? null;
+    const activeRoleKey = activeAssignment?.role.key ?? null;
 
     const activeJournalId =
       activeAssignment?.role.key === "REGISTERED_USER"
-        ? requestedJournalId ??
-          user.lastActiveJournalId ??
-          null
-        : activeAssignment?.journalId ?? null;
+        ? (requestedJournalId ?? user.lastActiveJournalId ?? null)
+        : (activeAssignment?.journalId ?? null);
     const permissions = [
       ...new Set(
         (activeAssignment?.role.permissions ?? []).map(
@@ -941,15 +911,13 @@ export class AuthService {
   }) {
     if (input.error) {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=cancelled`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=cancelled`,
       };
     }
 
     if (!input.code || !input.state) {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=invalid`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=invalid`,
       };
     }
 
@@ -967,18 +935,13 @@ export class AuthService {
       });
     } catch {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=invalid_state`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=invalid_state`,
       };
     }
 
-    if (
-      statePayload.purpose !== "ORCID_CONNECT" ||
-      !statePayload.sub
-    ) {
+    if (statePayload.purpose !== "ORCID_CONNECT" || !statePayload.sub) {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=invalid_state`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=invalid_state`,
       };
     }
 
@@ -996,33 +959,28 @@ export class AuthService {
 
     if (!user) {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=account_unavailable`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=account_unavailable`,
       };
     }
 
-    const tokenResponse = await fetch(
-      `${this.orcidBaseUrl()}/oauth/token`,
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({
-          client_id: this.orcidClientId(),
-          client_secret: this.orcidClientSecret(),
-          grant_type: "authorization_code",
-          code: input.code,
-          redirect_uri: this.orcidRedirectUri(),
-        }).toString(),
+    const tokenResponse = await fetch(`${this.orcidBaseUrl()}/oauth/token`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
       },
-    );
+      body: new URLSearchParams({
+        client_id: this.orcidClientId(),
+        client_secret: this.orcidClientSecret(),
+        grant_type: "authorization_code",
+        code: input.code,
+        redirect_uri: this.orcidRedirectUri(),
+      }).toString(),
+    });
 
     if (!tokenResponse.ok) {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=exchange_failed`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=exchange_failed`,
       };
     }
 
@@ -1038,8 +996,7 @@ export class AuthService {
 
     if (!tokenData.orcid) {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=missing_id`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=missing_id`,
       };
     }
 
@@ -1055,8 +1012,7 @@ export class AuthService {
       orcid = normalized;
     } catch {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=invalid_id`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=invalid_id`,
       };
     }
 
@@ -1075,8 +1031,7 @@ export class AuthService {
 
     if (existingOwner) {
       return {
-        redirectUrl:
-          `${this.webAppUrl()}/profile?orcid=already_connected`,
+        redirectUrl: `${this.webAppUrl()}/profile?orcid=already_connected`,
       };
     }
 
@@ -1115,8 +1070,7 @@ export class AuthService {
     });
 
     return {
-      redirectUrl:
-        `${this.webAppUrl()}/profile?orcid=connected`,
+      redirectUrl: `${this.webAppUrl()}/profile?orcid=connected`,
     };
   }
 
@@ -1190,20 +1144,20 @@ export class AuthService {
     return durationMs(this.refreshTokenTtl()) ?? 7 * 24 * 60 * 60 * 1000;
   }
 
-    private emailVerificationTtlMs() {
-      return (
-        durationMs(process.env.EMAIL_VERIFICATION_TTL ?? "24h") ??
-        24 * 60 * 60 * 1000
-      );
-    }
+  private emailVerificationTtlMs() {
+    return (
+      durationMs(process.env.EMAIL_VERIFICATION_TTL ?? "24h") ??
+      24 * 60 * 60 * 1000
+    );
+  }
 
-    private webAppUrl() {
-      return (
-        process.env.WEB_APP_URL ??
-        process.env.FRONTEND_URL ??
-        "http://localhost:3000"
-      ).replace(/\/$/, "");
-    }
+  private webAppUrl() {
+    return (
+      process.env.WEB_APP_URL ??
+      process.env.FRONTEND_URL ??
+      "http://localhost:3000"
+    ).replace(/\/$/, "");
+  }
   private passwordResetTtlMs() {
     return (
       durationMs(process.env.PASSWORD_RESET_TTL ?? "30m") ?? 30 * 60 * 1000
@@ -1266,4 +1220,3 @@ function durationMs(value: string) {
   };
   return amount * multipliers[unit as keyof typeof multipliers];
 }
-

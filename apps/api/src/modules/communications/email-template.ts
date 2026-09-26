@@ -188,11 +188,7 @@ export function renderJournalEmail(
   ];
 
   if (input.action) {
-    textParts.push(
-      "",
-      input.action.label,
-      input.action.url,
-    );
+    textParts.push("", input.action.label, input.action.url);
   }
 
   if (input.notice) {
@@ -203,10 +199,7 @@ export function renderJournalEmail(
     );
   }
 
-  textParts.push(
-    "",
-    signOffText(input.signOff ?? "EDITORIAL"),
-  );
+  textParts.push("", signOffText(input.signOff ?? "EDITORIAL"));
 
   return {
     html,
@@ -227,9 +220,7 @@ function categoryName(category: EmailCategory) {
   return labels[category];
 }
 
-function signOffHtml(
-  type: "EDITORIAL" | "SYSTEM" | "PRODUCTION",
-) {
+function signOffHtml(type: "EDITORIAL" | "SYSTEM" | "PRODUCTION") {
   const office =
     type === "PRODUCTION"
       ? "Production Office"
@@ -247,9 +238,7 @@ function signOffHtml(
   `;
 }
 
-function signOffText(
-  type: "EDITORIAL" | "SYSTEM" | "PRODUCTION",
-) {
+function signOffText(type: "EDITORIAL" | "SYSTEM" | "PRODUCTION") {
   const office =
     type === "PRODUCTION"
       ? "Production Office"

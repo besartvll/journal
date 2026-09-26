@@ -97,9 +97,7 @@ const proofreadUploadMimeTypes = new Set([
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
-const proofUploadMimeTypes = new Set([
-  "application/pdf",
-]);
+const proofUploadMimeTypes = new Set(["application/pdf"]);
 
 class InitiateUploadDto {
   @IsUUID()
@@ -271,8 +269,7 @@ export class FilesController {
 
     const safeName = sanitizeDownloadName(dto.filename);
     const objectId = randomUUID();
-    const storagePath =
-      `manuscripts/${manuscriptId}/${production.versionId}/production/proofreading/${objectId}-${safeName}`;
+    const storagePath = `manuscripts/${manuscriptId}/${production.versionId}/production/proofreading/${objectId}-${safeName}`;
 
     const file = await this.prisma.manuscriptFile.create({
       data: {
@@ -372,8 +369,7 @@ export class FilesController {
 
     const safeName = sanitizeDownloadName(dto.filename);
     const objectId = randomUUID();
-    const storagePath =
-      `manuscripts/${manuscriptId}/${production.versionId}/production/proofs/${objectId}-${safeName}`;
+    const storagePath = `manuscripts/${manuscriptId}/${production.versionId}/production/proofs/${objectId}-${safeName}`;
 
     const file = await this.prisma.manuscriptFile.create({
       data: {
@@ -441,18 +437,19 @@ export class FilesController {
     };
   }
 
-  @Post("production/manuscript/:manuscriptId/initiate-author-annotated-proof-upload")
+  @Post(
+    "production/manuscript/:manuscriptId/initiate-author-annotated-proof-upload",
+  )
   @Permissions(PERMISSIONS.manuscriptsSubmit)
   async initiateAuthorAnnotatedProofUpload(
     @Param("manuscriptId") manuscriptId: string,
     @Body() dto: ProductionUploadDto,
     @CurrentUser() user: RequestUser,
   ) {
-    const production =
-      await this.assertAuthorCanUploadAnnotatedProof(
-        manuscriptId,
-        user,
-      );
+    const production = await this.assertAuthorCanUploadAnnotatedProof(
+      manuscriptId,
+      user,
+    );
 
     await this.cleanupStalePendingUploads(manuscriptId);
 
@@ -464,8 +461,7 @@ export class FilesController {
 
     const safeName = sanitizeDownloadName(dto.filename);
     const objectId = randomUUID();
-    const storagePath =
-      `manuscripts/${manuscriptId}/${production.versionId}/production/author-annotated-proofs/${objectId}-${safeName}`;
+    const storagePath = `manuscripts/${manuscriptId}/${production.versionId}/production/author-annotated-proofs/${objectId}-${safeName}`;
 
     const file = await this.prisma.manuscriptFile.create({
       data: {
@@ -507,8 +503,7 @@ export class FilesController {
       userId: user.sub,
       sessionId: user.sessionId,
       activeRoleKey: user.activeRoleKey,
-      action:
-        "production.author_annotated_proof_upload_initiated",
+      action: "production.author_annotated_proof_upload_initiated",
       entityType: "ManuscriptFile",
       entityId: file.id,
       manuscriptId,
@@ -547,13 +542,14 @@ export class FilesController {
     await this.cleanupStalePendingUploads(manuscriptId);
 
     if (!copyeditedUploadMimeTypes.has(dto.mimeType)) {
-      throw new BadRequestException("The selected file type is not supported for copyediting. Please upload a DOC or DOCX file.");
+      throw new BadRequestException(
+        "The selected file type is not supported for copyediting. Please upload a DOC or DOCX file.",
+      );
     }
 
     const safeName = sanitizeDownloadName(dto.filename);
     const objectId = randomUUID();
-    const storagePath =
-      `manuscripts/${manuscriptId}/${production.versionId}/production/copyediting/${objectId}-${safeName}`;
+    const storagePath = `manuscripts/${manuscriptId}/${production.versionId}/production/copyediting/${objectId}-${safeName}`;
 
     const file = await this.prisma.manuscriptFile.create({
       data: {
@@ -640,8 +636,7 @@ export class FilesController {
 
     const safeName = sanitizeDownloadName(dto.filename);
     const objectId = randomUUID();
-    const storagePath =
-      `manuscripts/${manuscriptId}/${production.versionId}/production/typesetting/${objectId}-${safeName}`;
+    const storagePath = `manuscripts/${manuscriptId}/${production.versionId}/production/typesetting/${objectId}-${safeName}`;
 
     const file = await this.prisma.$transaction(async (tx) => {
       const created = await tx.manuscriptFile.create({
@@ -878,47 +873,44 @@ export class FilesController {
         },
       });
 
-      if (
-        file.category !== "REVIEWER_ATTACHMENT" &&
-        file.versionId
-      ) {
+      if (file.category !== "REVIEWER_ATTACHMENT" && file.versionId) {
         if (singletonAuthorCategories.has(file.category)) {
-            const supersededLinks = await tx.manuscriptVersionFile.findMany({
-              where: {
-                manuscriptVersionId: file.versionId,
-                manuscriptFileId: { not: file.id },
-                manuscriptFile: {
-                  category: file.category,
-                },
+          const supersededLinks = await tx.manuscriptVersionFile.findMany({
+            where: {
+              manuscriptVersionId: file.versionId,
+              manuscriptFileId: { not: file.id },
+              manuscriptFile: {
+                category: file.category,
               },
-              select: {
-                id: true,
-                manuscriptFileId: true,
+            },
+            select: {
+              id: true,
+              manuscriptFileId: true,
+            },
+          });
+
+          if (supersededLinks.length > 0) {
+            const supersededFileIds = supersededLinks.map(
+              (link) => link.manuscriptFileId,
+            );
+
+            await tx.manuscriptVersionFile.deleteMany({
+              where: {
+                id: { in: supersededLinks.map((link) => link.id) },
               },
             });
 
-            if (supersededLinks.length > 0) {
-              const supersededFileIds = supersededLinks.map(
-                (link) => link.manuscriptFileId,
-              );
-
-              await tx.manuscriptVersionFile.deleteMany({
-                where: {
-                  id: { in: supersededLinks.map((link) => link.id) },
-                },
-              });
-
-              await tx.manuscriptFile.updateMany({
-                where: {
-                  id: { in: supersededFileIds },
-                  active: true,
-                },
-                data: {
-                  active: false,
-                },
-              });
-            }
+            await tx.manuscriptFile.updateMany({
+              where: {
+                id: { in: supersededFileIds },
+                active: true,
+              },
+              data: {
+                active: false,
+              },
+            });
           }
+        }
 
         await tx.manuscriptVersionFile.upsert({
           where: {
@@ -1024,10 +1016,7 @@ export class FilesController {
       );
     }
 
-    if (
-      object.ContentType &&
-      object.ContentType !== file.mimeType
-    ) {
+    if (object.ContentType && object.ContentType !== file.mimeType) {
       throw new BadRequestException(
         "The uploaded proofreading manuscript file type does not match the file type specified during upload.",
       );
@@ -1168,10 +1157,7 @@ export class FilesController {
       );
     }
 
-    if (
-      object.ContentType &&
-      object.ContentType !== file.mimeType
-    ) {
+    if (object.ContentType && object.ContentType !== file.mimeType) {
       throw new BadRequestException(
         "The uploaded proof file type does not match the file type specified during upload.",
       );
@@ -1204,22 +1190,22 @@ export class FilesController {
           id: production.id,
           manuscriptId: file.manuscriptId,
           status: production.productionStatus,
-            typesetFileId: production.typesetFileId,
+          typesetFileId: production.typesetFileId,
         },
         data: {
-            proofFileId: file.id,
-            proofCorrectionsFileId:
-              production.productionStatus === "CORRECTIONS_RECEIVED"
-                ? file.id
-                : undefined,
-            status: "PROOFS",
-            proofsSentAt: null,
-            authorProofStatus: "NOT_SENT",
-            authorProofRespondedAt: null,
-            authorProofApprovedAt: null,
-            authorCorrectionNotes: null,
-            authorAnnotatedProofFileId: null,
-          },
+          proofFileId: file.id,
+          proofCorrectionsFileId:
+            production.productionStatus === "CORRECTIONS_RECEIVED"
+              ? file.id
+              : undefined,
+          status: "PROOFS",
+          proofsSentAt: null,
+          authorProofStatus: "NOT_SENT",
+          authorProofRespondedAt: null,
+          authorProofApprovedAt: null,
+          authorCorrectionNotes: null,
+          authorAnnotatedProofFileId: null,
+        },
       });
 
       if (linked.count !== 1) {
@@ -1272,11 +1258,10 @@ export class FilesController {
       );
     }
 
-    const production =
-      await this.assertAuthorCanUploadAnnotatedProof(
-        file.manuscriptId,
-        user,
-      );
+    const production = await this.assertAuthorCanUploadAnnotatedProof(
+      file.manuscriptId,
+      user,
+    );
 
     const productionRecordId =
       file.metadata &&
@@ -1323,91 +1308,83 @@ export class FilesController {
       );
     }
 
-    if (
-      object.ContentType &&
-      object.ContentType !== file.mimeType
-    ) {
+    if (object.ContentType && object.ContentType !== file.mimeType) {
       throw new BadRequestException(
         "The uploaded annotated proof file type does not match the file type specified during upload.",
       );
     }
 
     if (
-      dto.checksum.toLowerCase() !==
-        file.checksum.toLowerCase() ||
-      object.Metadata?.sha256?.toLowerCase() !==
-        file.checksum.toLowerCase()
+      dto.checksum.toLowerCase() !== file.checksum.toLowerCase() ||
+      object.Metadata?.sha256?.toLowerCase() !== file.checksum.toLowerCase()
     ) {
       throw new BadRequestException(
         "The uploaded annotated proof failed integrity verification. Please upload the file again.",
       );
     }
 
-    const updated = await this.prisma.$transaction(
-      async (tx) => {
-        const previousAnnotatedProofFileId =
-          production.authorAnnotatedProofFileId;
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const previousAnnotatedProofFileId =
+        production.authorAnnotatedProofFileId;
 
-        const finalized = await tx.manuscriptFile.update({
-          where: {
-            id: file.id,
-          },
-          data: {
-            checksum: file.checksum.toLowerCase(),
-            processingStatus: "UPLOADED",
-            metadataSanitizationNote:
-              "Author-annotated proof verified successfully against the stored file metadata and checksum.",
-          },
-        });
+      const finalized = await tx.manuscriptFile.update({
+        where: {
+          id: file.id,
+        },
+        data: {
+          checksum: file.checksum.toLowerCase(),
+          processingStatus: "UPLOADED",
+          metadataSanitizationNote:
+            "Author-annotated proof verified successfully against the stored file metadata and checksum.",
+        },
+      });
 
-        const linked = await tx.productionRecord.updateMany({
+      const linked = await tx.productionRecord.updateMany({
+        where: {
+          id: production.id,
+          manuscriptId: file.manuscriptId,
+          status: "PROOFS",
+          authorProofStatus: "AWAITING_AUTHOR",
+          proofsSentAt: {
+            not: null,
+          },
+        },
+        data: {
+          authorAnnotatedProofFileId: file.id,
+        },
+      });
+
+      if (linked.count !== 1) {
+        throw new ConflictException(
+          "The annotated proof cannot be finalized because author proof review is no longer awaiting a response.",
+        );
+      }
+
+      if (
+        previousAnnotatedProofFileId &&
+        previousAnnotatedProofFileId !== file.id
+      ) {
+        await tx.manuscriptFile.updateMany({
           where: {
-            id: production.id,
+            id: previousAnnotatedProofFileId,
             manuscriptId: file.manuscriptId,
-            status: "PROOFS",
-            authorProofStatus: "AWAITING_AUTHOR",
-            proofsSentAt: {
-              not: null,
-            },
+            category: "AUTHOR_ANNOTATED_PROOF",
+            active: true,
           },
           data: {
-            authorAnnotatedProofFileId: file.id,
+            active: false,
           },
         });
+      }
 
-        if (linked.count !== 1) {
-          throw new ConflictException(
-            "The annotated proof cannot be finalized because author proof review is no longer awaiting a response.",
-          );
-        }
-
-        if (
-          previousAnnotatedProofFileId &&
-          previousAnnotatedProofFileId !== file.id
-        ) {
-          await tx.manuscriptFile.updateMany({
-            where: {
-              id: previousAnnotatedProofFileId,
-              manuscriptId: file.manuscriptId,
-              category: "AUTHOR_ANNOTATED_PROOF",
-              active: true,
-            },
-            data: {
-              active: false,
-            },
-          });
-        }
-
-        return finalized;
-      },
-    );
+      return finalized;
+    });
 
     await this.audit.log({
       userId: user.sub,
       sessionId: user.sessionId,
       activeRoleKey: user.activeRoleKey,
-      action:
-        "production.author_annotated_proof_upload_finalized",
+      action: "production.author_annotated_proof_upload_finalized",
       entityType: "ManuscriptFile",
       entityId: file.id,
       manuscriptId: file.manuscriptId,
@@ -1486,10 +1463,7 @@ export class FilesController {
       throw new BadRequestException("Uploaded file size does not match");
     }
 
-    if (
-      object.ContentType &&
-      object.ContentType !== file.mimeType
-    ) {
+    if (object.ContentType && object.ContentType !== file.mimeType) {
       throw new BadRequestException("Uploaded file type does not match");
     }
 
@@ -1628,10 +1602,7 @@ export class FilesController {
       );
     }
 
-    if (
-      object.ContentType &&
-      object.ContentType !== file.mimeType
-    ) {
+    if (object.ContentType && object.ContentType !== file.mimeType) {
       throw new BadRequestException(
         "The uploaded typeset manuscript file type does not match the file type specified during upload.",
       );
@@ -2004,42 +1975,41 @@ export class FilesController {
     manuscriptId: string,
     user: RequestUser,
   ) {
-    const production =
-      await this.prisma.productionRecord.findFirst({
-        where: {
-          manuscriptId,
-          status: "PROOFS",
-          authorProofStatus: "AWAITING_AUTHOR",
-          proofsSentAt: {
-            not: null,
-          },
-          manuscript: {
-            deletedAt: null,
-            status: "PROOFS_SENT",
-            createdById: user.sub,
+    const production = await this.prisma.productionRecord.findFirst({
+      where: {
+        manuscriptId,
+        status: "PROOFS",
+        authorProofStatus: "AWAITING_AUTHOR",
+        proofsSentAt: {
+          not: null,
+        },
+        manuscript: {
+          deletedAt: null,
+          status: "PROOFS_SENT",
+          createdById: user.sub,
+        },
+      },
+      select: {
+        id: true,
+        manuscriptId: true,
+        proofFileId: true,
+        authorAnnotatedProofFileId: true,
+        manuscript: {
+          select: {
+            currentVersionId: true,
           },
         },
-        select: {
-          id: true,
-          manuscriptId: true,
-          proofFileId: true,
-          authorAnnotatedProofFileId: true,
-          manuscript: {
-            select: {
-              currentVersionId: true,
-            },
-          },
-          proofFile: {
-            select: {
-              id: true,
-              active: true,
-              deletedAt: true,
-              processingStatus: true,
-              category: true,
-            },
+        proofFile: {
+          select: {
+            id: true,
+            active: true,
+            deletedAt: true,
+            processingStatus: true,
+            category: true,
           },
         },
-      });
+      },
+    });
 
     if (
       !production ||
@@ -2061,8 +2031,7 @@ export class FilesController {
       manuscriptId: production.manuscriptId,
       versionId: production.manuscript.currentVersionId,
       proofFileId: production.proofFileId,
-      authorAnnotatedProofFileId:
-        production.authorAnnotatedProofFileId,
+      authorAnnotatedProofFileId: production.authorAnnotatedProofFileId,
     };
   }
   private async assertProductionCanUploadProofread(
@@ -2217,15 +2186,13 @@ export class FilesController {
 
     if (
       production.status === "PROOFREADING" &&
-      (
-        !production.proofreadFileId ||
+      (!production.proofreadFileId ||
         !production.proofreadFile ||
         !production.proofreadFile.active ||
         production.proofreadFile.deletedAt ||
         production.proofreadFile.processingStatus !== "UPLOADED" ||
         production.proofreadFile.category !== "PROOFREAD_MANUSCRIPT" ||
-        !production.proofreadingCompletedAt
-      )
+        !production.proofreadingCompletedAt)
     ) {
       throw new ConflictException(
         "Proofreading must be completed before the PDF proof can be prepared for Author Review.",
@@ -2338,10 +2305,7 @@ export class FilesController {
       },
     });
 
-    if (
-      !production ||
-      !production.manuscript.currentVersionId
-    ) {
+    if (!production || !production.manuscript.currentVersionId) {
       throw new NotFoundException("Production manuscript not found");
     }
 
@@ -2621,5 +2585,3 @@ function safeExtension(mimeType: string) {
   };
   return extensions[mimeType] ?? ".bin";
 }
-
-

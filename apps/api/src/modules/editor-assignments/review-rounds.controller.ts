@@ -43,5 +43,3 @@ export class ReviewRoundsController {
     return this.rounds.confirmHandlingEditor(roundId, dto, user);
   }
 }
-
-

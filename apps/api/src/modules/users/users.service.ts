@@ -91,13 +91,10 @@ export class UsersService {
     const fullName = `${firstName} ${lastName}`.trim();
 
     const normalizedOrcid =
-      dto.orcid !== undefined
-        ? normalizeOptionalOrcid(dto.orcid)
-        : undefined;
+      dto.orcid !== undefined ? normalizeOptionalOrcid(dto.orcid) : undefined;
 
     const orcidChanged =
-      dto.orcid !== undefined &&
-      normalizedOrcid !== (current.orcid ?? null);
+      dto.orcid !== undefined && normalizedOrcid !== (current.orcid ?? null);
 
     const userData = {
       ...(dto.firstName !== undefined ? { firstName } : {}),
@@ -118,9 +115,7 @@ export class UsersService {
       ...(dto.country !== undefined
         ? { country: optionalText(dto.country) }
         : {}),
-      ...(dto.phone !== undefined
-        ? { phone: optionalText(dto.phone) }
-        : {}),
+      ...(dto.phone !== undefined ? { phone: optionalText(dto.phone) } : {}),
       ...(dto.biography !== undefined
         ? { biography: optionalText(dto.biography) }
         : {}),
@@ -146,9 +141,7 @@ export class UsersService {
         : {}),
       ...(dto.institutionalProfileUrl !== undefined
         ? {
-            institutionalProfileUrl: optionalText(
-              dto.institutionalProfileUrl,
-            ),
+            institutionalProfileUrl: optionalText(dto.institutionalProfileUrl),
           }
         : {}),
       ...(dto.semanticScholarUrl !== undefined
@@ -187,9 +180,7 @@ export class UsersService {
         ...(dto.country !== undefined
           ? { country: optionalText(dto.country) }
           : {}),
-        ...(dto.orcid !== undefined
-          ? { orcid: normalizedOrcid }
-          : {}),
+        ...(dto.orcid !== undefined ? { orcid: normalizedOrcid } : {}),
       };
 
       if (Object.keys(authorData).length > 0) {
@@ -255,19 +246,14 @@ export class UsersService {
     }
 
     const apiUrl =
-      process.env.CROSSREF_API_URL?.trim() ||
-      "https://api.crossref.org/v1";
+      process.env.CROSSREF_API_URL?.trim() || "https://api.crossref.org/v1";
 
     const mailto =
-      process.env.CROSSREF_MAILTO?.trim() ||
-      "editorial-office@ilirias.com";
+      process.env.CROSSREF_MAILTO?.trim() || "editorial-office@ilirias.com";
 
     const url = new URL(`${apiUrl.replace(/\/$/, "")}/works`);
 
-    url.searchParams.set(
-      "filter",
-      `orcid:${user.orcid}`,
-    );
+    url.searchParams.set("filter", `orcid:${user.orcid}`);
 
     url.searchParams.set("rows", "1000");
     url.searchParams.set("mailto", mailto);
@@ -279,8 +265,7 @@ export class UsersService {
         headers: {
           Accept: "application/json",
           "User-Agent":
-            `JEA-Journal-Management-System/0.1 ` +
-            `(mailto:${mailto})`,
+            `JEA-Journal-Management-System/0.1 ` + `(mailto:${mailto})`,
         },
         signal: AbortSignal.timeout(20_000),
       });
@@ -307,15 +292,11 @@ export class UsersService {
     const normalized = items
       .map((item) => normalizeCrossrefItem(item))
       .filter(
-        (
-          item,
-        ): item is NonNullable<ReturnType<typeof normalizeCrossrefItem>> =>
+        (item): item is NonNullable<ReturnType<typeof normalizeCrossrefItem>> =>
           Boolean(item),
       );
 
-    const uniqueByDoi = new Map(
-      normalized.map((item) => [item.doi, item]),
-    );
+    const uniqueByDoi = new Map(normalized.map((item) => [item.doi, item]));
 
     const records = [...uniqueByDoi.values()];
 
@@ -395,12 +376,8 @@ export class UsersService {
       orcid: user.orcid,
       found: items.length,
       synchronized: records.length,
-      created: records.filter(
-        (record) => !existingDois.has(record.doi),
-      ).length,
-      updated: records.filter(
-        (record) => existingDois.has(record.doi),
-      ).length,
+      created: records.filter((record) => !existingDois.has(record.doi)).length,
+      updated: records.filter((record) => existingDois.has(record.doi)).length,
       skipped: items.length - records.length,
       lastSyncedAt: synchronizedAt,
       publications,
@@ -518,15 +495,12 @@ function normalizeCrossrefItem(item: CrossrefItem) {
     return null;
   }
 
-  const date =
-    crossrefDate(item.published) ??
-    crossrefDate(item.issued);
+  const date = crossrefDate(item.published) ?? crossrefDate(item.issued);
 
   return {
     doi,
     title,
-    journalName:
-      item["container-title"]?.[0]?.trim() || null,
+    journalName: item["container-title"]?.[0]?.trim() || null,
     publisher: item.publisher?.trim() || null,
     publicationYear: date?.getUTCFullYear() ?? null,
     publicationDate: date,
@@ -562,13 +536,9 @@ function crossrefDate(value?: CrossrefDate) {
   const month = parts[1] ?? 1;
   const day = parts[2] ?? 1;
 
-  const date = new Date(
-    Date.UTC(year, month - 1, day),
-  );
+  const date = new Date(Date.UTC(year, month - 1, day));
 
-  return Number.isNaN(date.getTime())
-    ? null
-    : date;
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 function optionalText(value: string) {
   const normalized = value.trim();

@@ -370,5 +370,3 @@ export const ROLE_PERMISSION_MATRIX: Record<RoleKey, Permission[]> = {
     PERMISSIONS.settingsView,
   ],
 };
-
-

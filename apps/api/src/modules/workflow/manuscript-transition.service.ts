@@ -102,9 +102,7 @@ export class ManuscriptTransitionService {
     });
 
     if (!round) {
-      throw new NotFoundException(
-        "Revision review round not found",
-      );
+      throw new NotFoundException("Revision review round not found");
     }
 
     const recordedEmails: RecordedEmail[] = [];
@@ -270,10 +268,8 @@ export class ManuscriptTransitionService {
 
     if (
       !reviewerContinuityAutoStart &&
-      (
-        !input.actor.activeRoleKey ||
-        !definition.roles.includes(input.actor.activeRoleKey as never)
-      )
+      (!input.actor.activeRoleKey ||
+        !definition.roles.includes(input.actor.activeRoleKey as never))
     ) {
       throw new ForbiddenException(
         `The active ${input.actor.activeRoleKey ?? "unknown"} role cannot perform ${input.action}`,
@@ -460,11 +456,9 @@ export class ManuscriptTransitionService {
 
       if (
         input.action === "RECOMMEND_PRE_REVIEW_REJECT" &&
-        (
-          assignment.initialEditorialRecommendation !== "REJECT" ||
+        (assignment.initialEditorialRecommendation !== "REJECT" ||
           !assignment.initialEditorialRationale ||
-          !assignment.initialEditorialRecommendedAt
-        )
+          !assignment.initialEditorialRecommendedAt)
       ) {
         throw new BadRequestException(
           "A pre-review rejection recommendation must be recorded before transition",
@@ -610,7 +604,6 @@ export class ManuscriptTransitionService {
       }
     }
 
-
     if (
       [
         "ACCEPT_MANUSCRIPT",
@@ -709,8 +702,3 @@ function workflowTitle(action: WorkflowAction, reference: string | null) {
   const label = action.toLowerCase().replaceAll("_", " ");
   return `${label.charAt(0).toUpperCase()}${label.slice(1)} - ${reference ?? "manuscript"}`;
 }
-
-
-
-
-

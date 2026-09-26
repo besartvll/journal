@@ -10,10 +10,7 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { PERMISSIONS } from "@jms/shared";
-import {
-  CurrentUser,
-  RequestUser,
-} from "../../common/current-user.decorator";
+import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import {
   AssignJournalStaffDto,
@@ -44,40 +41,25 @@ export class JournalsController {
   }
 
   @Get("admin")
-  @Permissions(
-    PERMISSIONS.journalsUpdate,
-    PERMISSIONS.journalsManage,
-  )
+  @Permissions(PERMISSIONS.journalsUpdate, PERMISSIONS.journalsManage)
   adminList(@CurrentUser() user: RequestUser) {
     return this.journals.listAdmin(user);
   }
 
   @Post("admin")
   @Permissions(PERMISSIONS.journalsCreate)
-  create(
-    @Body() dto: CreateJournalDto,
-    @CurrentUser() user: RequestUser,
-  ) {
+  create(@Body() dto: CreateJournalDto, @CurrentUser() user: RequestUser) {
     return this.journals.create(dto, user);
   }
 
   @Get("admin/:id")
-  @Permissions(
-    PERMISSIONS.journalsUpdate,
-    PERMISSIONS.journalsManage,
-  )
-  adminDetail(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
+  @Permissions(PERMISSIONS.journalsUpdate, PERMISSIONS.journalsManage)
+  adminDetail(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.journals.findAdmin(id, user);
   }
 
   @Put("admin/:id")
-  @Permissions(
-    PERMISSIONS.journalsUpdate,
-    PERMISSIONS.journalsManage,
-  )
+  @Permissions(PERMISSIONS.journalsUpdate, PERMISSIONS.journalsManage)
   update(
     @Param("id") id: string,
     @Body() dto: UpdateJournalDto,
@@ -87,10 +69,7 @@ export class JournalsController {
   }
 
   @Post("admin/:id/volumes")
-  @Permissions(
-    PERMISSIONS.journalsUpdate,
-    PERMISSIONS.journalsManage,
-  )
+  @Permissions(PERMISSIONS.journalsUpdate, PERMISSIONS.journalsManage)
   createVolume(
     @Param("id") id: string,
     @Body() dto: CreateVolumeDto,
@@ -100,10 +79,7 @@ export class JournalsController {
   }
 
   @Put("admin/:id/volumes/:volumeId")
-  @Permissions(
-    PERMISSIONS.journalsUpdate,
-    PERMISSIONS.journalsManage,
-  )
+  @Permissions(PERMISSIONS.journalsUpdate, PERMISSIONS.journalsManage)
   updateVolume(
     @Param("id") id: string,
     @Param("volumeId") volumeId: string,
@@ -114,10 +90,7 @@ export class JournalsController {
   }
 
   @Post("admin/:id/volumes/:volumeId/issues")
-  @Permissions(
-    PERMISSIONS.journalsUpdate,
-    PERMISSIONS.journalsManage,
-  )
+  @Permissions(PERMISSIONS.journalsUpdate, PERMISSIONS.journalsManage)
   createIssue(
     @Param("id") id: string,
     @Param("volumeId") volumeId: string,
@@ -128,10 +101,7 @@ export class JournalsController {
   }
 
   @Put("admin/:id/volumes/:volumeId/issues/:issueId")
-  @Permissions(
-    PERMISSIONS.journalsUpdate,
-    PERMISSIONS.journalsManage,
-  )
+  @Permissions(PERMISSIONS.journalsUpdate, PERMISSIONS.journalsManage)
   updateIssue(
     @Param("id") id: string,
     @Param("volumeId") volumeId: string,
@@ -139,29 +109,17 @@ export class JournalsController {
     @Body() dto: UpdateIssueDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.journals.updateIssue(
-      id,
-      volumeId,
-      issueId,
-      dto,
-      user,
-    );
+    return this.journals.updateIssue(id, volumeId, issueId, dto, user);
   }
   @Patch("admin/:id/activate")
   @Permissions(PERMISSIONS.journalsActivate)
-  activate(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
+  activate(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.journals.activate(id, user);
   }
 
   @Patch("admin/:id/deactivate")
   @Permissions(PERMISSIONS.journalsDeactivate)
-  deactivate(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
+  deactivate(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.journals.deactivate(id, user);
   }
 
@@ -217,11 +175,7 @@ export class JournalsController {
     @Param("assignmentId") assignmentId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.journals.removeEditorialStaff(
-      id,
-      assignmentId,
-      user,
-    );
+    return this.journals.removeEditorialStaff(id, assignmentId, user);
   }
   @Get(":id/settings")
   @Permissions(PERMISSIONS.settingsManage)

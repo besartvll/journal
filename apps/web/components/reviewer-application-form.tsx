@@ -195,7 +195,6 @@ async function parseResponse<T>(response: Response): Promise<T> {
       if (typeof record.message === "string") {
         throw new Error(record.message);
       }
-
     }
 
     throw new Error("Request failed.");
@@ -247,8 +246,9 @@ function sectionClassName() {
 export function ReviewerApplicationForm() {
   const { user, authFetch } = useAuth();
 
-  const [application, setApplication] =
-    useState<ReviewerApplication | null>(null);
+  const [application, setApplication] = useState<ReviewerApplication | null>(
+    null,
+  );
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
 
   const [publications, setPublications] = useState<Publication[]>([
@@ -292,8 +292,7 @@ export function ReviewerApplicationForm() {
       (code) =>
         !selectedJelCodes.some(
           (selected) =>
-            selected.jelCodeId === code.id ||
-            selected.jelCode?.id === code.id,
+            selected.jelCodeId === code.id || selected.jelCode?.id === code.id,
         ),
     );
 
@@ -340,14 +339,10 @@ export function ReviewerApplicationForm() {
       previousReviewExperience: Boolean(next.previousReviewExperience),
       journalsReviewed: formatList(next.journalsReviewed),
       biography: next.biography ?? "",
-      conflictOfInterestAccepted: Boolean(
-        next.conflictOfInterestAccepted,
-      ),
+      conflictOfInterestAccepted: Boolean(next.conflictOfInterestAccepted),
       confidentialityAccepted: Boolean(next.confidentialityAccepted),
       responsibleAiAccepted: Boolean(next.responsibleAiAccepted),
-      informationAccuracyConfirmed: Boolean(
-        next.informationAccuracyConfirmed,
-      ),
+      informationAccuracyConfirmed: Boolean(next.informationAccuracyConfirmed),
     });
 
     setPublications(
@@ -398,8 +393,7 @@ export function ReviewerApplicationForm() {
           authFetch("/jel-codes?level=3"),
         ]);
 
-        const mine =
-          await parseResponse<ReviewerApplication[]>(mineResponse);
+        const mine = await parseResponse<ReviewerApplication[]>(mineResponse);
 
         const codes = await parseResponse<JelCode[]>(jelResponse);
 
@@ -447,9 +441,7 @@ export function ReviewerApplicationForm() {
           : "";
 
       const email =
-        "email" in user && typeof user.email === "string"
-          ? user.email
-          : "";
+        "email" in user && typeof user.email === "string" ? user.email : "";
 
       if (!firstName || !lastName || !email) {
         throw new Error(
@@ -479,10 +471,7 @@ export function ReviewerApplicationForm() {
     }
   }
 
-  function updateForm<K extends keyof FormState>(
-    key: K,
-    value: FormState[K],
-  ) {
+  function updateForm<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({
       ...current,
       [key]: value,
@@ -510,13 +499,11 @@ export function ReviewerApplicationForm() {
             highestAcademicDegree: form.highestAcademicDegree.trim(),
             institutionalProfileUrl:
               form.institutionalProfileUrl.trim() || undefined,
-            institutionalEmail:
-              form.institutionalEmail.trim() || undefined,
+            institutionalEmail: form.institutionalEmail.trim() || undefined,
             orcid: form.orcid.trim() || undefined,
             scopusAuthorId: form.scopusAuthorId.trim(),
             wosResearcherId: form.wosResearcherId.trim(),
-            googleScholarUrl:
-              form.googleScholarUrl.trim() || undefined,
+            googleScholarUrl: form.googleScholarUrl.trim() || undefined,
             researchInterests: normalizeList(form.researchInterests),
             keywords: normalizeList(form.keywords),
             yearsResearchExperience:
@@ -527,16 +514,13 @@ export function ReviewerApplicationForm() {
               form.peerReviewedPublications === ""
                 ? undefined
                 : Number(form.peerReviewedPublications),
-            previousReviewExperience:
-              form.previousReviewExperience,
+            previousReviewExperience: form.previousReviewExperience,
             journalsReviewed: normalizeList(form.journalsReviewed),
             biography: form.biography.trim(),
-            conflictOfInterestAccepted:
-              form.conflictOfInterestAccepted,
+            conflictOfInterestAccepted: form.conflictOfInterestAccepted,
             confidentialityAccepted: form.confidentialityAccepted,
             responsibleAiAccepted: form.responsibleAiAccepted,
-            informationAccuracyConfirmed:
-              form.informationAccuracyConfirmed,
+            informationAccuracyConfirmed: form.informationAccuracyConfirmed,
           }),
         }),
       );
@@ -544,8 +528,7 @@ export function ReviewerApplicationForm() {
       const normalizedPublications = publications
         .filter(
           (publication) =>
-            publication.title.trim() ||
-            publication.journal.trim(),
+            publication.title.trim() || publication.journal.trim(),
         )
         .map((publication) => ({
           title: publication.title.trim(),
@@ -568,18 +551,15 @@ export function ReviewerApplicationForm() {
       );
 
       const saved = await parseResponse<ReviewerApplication>(
-        await authFetch(
-          `/reviewer-applications/${application.id}/jel-codes`,
-          {
-            method: "PUT",
-            body: JSON.stringify({
-              jelCodes: selectedJelCodes.map((entry) => ({
-                jelCodeId: entry.jelCodeId,
-                expertiseLevel: entry.expertiseLevel,
-              })),
-            }),
-          },
-        ),
+        await authFetch(`/reviewer-applications/${application.id}/jel-codes`, {
+          method: "PUT",
+          body: JSON.stringify({
+            jelCodes: selectedJelCodes.map((entry) => ({
+              jelCodeId: entry.jelCodeId,
+              expertiseLevel: entry.expertiseLevel,
+            })),
+          }),
+        }),
       );
 
       hydrate(saved ?? profile);
@@ -744,9 +724,7 @@ export function ReviewerApplicationForm() {
       setCvFile(null);
       setMessage("CV uploaded successfully.");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to upload CV.",
-      );
+      setError(err instanceof Error ? err.message : "Unable to upload CV.");
     } finally {
       setUploadingCv(false);
     }
@@ -775,9 +753,7 @@ export function ReviewerApplicationForm() {
 
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to open CV.",
-      );
+      setError(err instanceof Error ? err.message : "Unable to open CV.");
     }
   }
 
@@ -792,19 +768,14 @@ export function ReviewerApplicationForm() {
       await saveDraft();
 
       const submitted = await parseResponse<ReviewerApplication>(
-        await authFetch(
-          `/reviewer-applications/${application.id}/submit`,
-          {
-            method: "POST",
-            body: "{}",
-          },
-        ),
+        await authFetch(`/reviewer-applications/${application.id}/submit`, {
+          method: "POST",
+          body: "{}",
+        }),
       );
 
       hydrate(submitted);
-      setMessage(
-        "Your reviewer application has been submitted successfully.",
-      );
+      setMessage("Your reviewer application has been submitted successfully.");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to submit application.",
@@ -831,13 +802,10 @@ export function ReviewerApplicationForm() {
       setMessage(null);
 
       const withdrawn = await parseResponse<ReviewerApplication>(
-        await authFetch(
-          `/reviewer-applications/${application.id}/withdraw`,
-          {
-            method: "POST",
-            body: "{}",
-          },
-        ),
+        await authFetch(`/reviewer-applications/${application.id}/withdraw`, {
+          method: "POST",
+          body: "{}",
+        }),
       );
 
       hydrate(withdrawn);
@@ -868,13 +836,10 @@ export function ReviewerApplicationForm() {
       setMessage(null);
 
       const reopened = await parseResponse<ReviewerApplication>(
-        await authFetch(
-          `/reviewer-applications/${application.id}/reopen`,
-          {
-            method: "POST",
-            body: "{}",
-          },
-        ),
+        await authFetch(`/reviewer-applications/${application.id}/reopen`, {
+          method: "POST",
+          body: "{}",
+        }),
       );
 
       hydrate(reopened);
@@ -917,10 +882,10 @@ export function ReviewerApplicationForm() {
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-stone-600">
-            Apply to join the journal's reviewer community. Your
-            application will be evaluated by the editorial team based on
-            academic qualifications, research expertise, publication
-            record, and reviewing experience.
+            Apply to join the journal's reviewer community. Your application
+            will be evaluated by the editorial team based on academic
+            qualifications, research expertise, publication record, and
+            reviewing experience.
           </p>
 
           <button
@@ -956,15 +921,14 @@ export function ReviewerApplicationForm() {
 
       {application.status === "MORE_INFORMATION_REQUIRED" ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          The editorial team has requested additional information.
-          Update your application and submit it again when ready.
+          The editorial team has requested additional information. Update your
+          application and submit it again when ready.
         </div>
       ) : null}
 
       {application.status === "SUBMITTED" ? (
         <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-          Your application has been submitted and is awaiting editorial
-          review.
+          Your application has been submitted and is awaiting editorial review.
         </div>
       ) : null}
 
@@ -1019,9 +983,7 @@ export function ReviewerApplicationForm() {
               disabled={!editable}
               className={fieldClassName(!editable)}
               value={form.firstName}
-              onChange={(event) =>
-                updateForm("firstName", event.target.value)
-              }
+              onChange={(event) => updateForm("firstName", event.target.value)}
             />
           </Field>
 
@@ -1030,9 +992,7 @@ export function ReviewerApplicationForm() {
               disabled={!editable}
               className={fieldClassName(!editable)}
               value={form.lastName}
-              onChange={(event) =>
-                updateForm("lastName", event.target.value)
-              }
+              onChange={(event) => updateForm("lastName", event.target.value)}
             />
           </Field>
 
@@ -1041,9 +1001,7 @@ export function ReviewerApplicationForm() {
               disabled={!editable}
               className={fieldClassName(!editable)}
               value={form.country}
-              onChange={(event) =>
-                updateForm("country", event.target.value)
-              }
+              onChange={(event) => updateForm("country", event.target.value)}
             />
           </Field>
 
@@ -1063,9 +1021,7 @@ export function ReviewerApplicationForm() {
               disabled={!editable}
               className={fieldClassName(!editable)}
               value={form.department}
-              onChange={(event) =>
-                updateForm("department", event.target.value)
-              }
+              onChange={(event) => updateForm("department", event.target.value)}
             />
           </Field>
 
@@ -1112,10 +1068,7 @@ export function ReviewerApplicationForm() {
                 className={fieldClassName(!editable)}
                 value={form.institutionalProfileUrl}
                 onChange={(event) =>
-                  updateForm(
-                    "institutionalProfileUrl",
-                    event.target.value,
-                  )
+                  updateForm("institutionalProfileUrl", event.target.value)
                 }
               />
             </Field>
@@ -1135,9 +1088,7 @@ export function ReviewerApplicationForm() {
               placeholder="0000-0000-0000-0000"
               className={fieldClassName(!editable)}
               value={form.orcid}
-              onChange={(event) =>
-                updateForm("orcid", event.target.value)
-              }
+              onChange={(event) => updateForm("orcid", event.target.value)}
             />
           </Field>
 
@@ -1204,9 +1155,7 @@ export function ReviewerApplicationForm() {
               placeholder="Separate keywords with commas"
               className={fieldClassName(!editable)}
               value={form.keywords}
-              onChange={(event) =>
-                updateForm("keywords", event.target.value)
-              }
+              onChange={(event) => updateForm("keywords", event.target.value)}
             />
           </Field>
         </div>
@@ -1218,8 +1167,7 @@ export function ReviewerApplicationForm() {
         </h3>
 
         <p className="mt-1 text-sm text-stone-500">
-          Select the JEL areas that best represent your reviewing
-          expertise.
+          Select the JEL areas that best represent your reviewing expertise.
         </p>
 
         {editable ? (
@@ -1264,9 +1212,7 @@ export function ReviewerApplicationForm() {
             selectedJelCodes.map((entry) => {
               const code =
                 entry.jelCode ??
-                jelCodes.find(
-                  (candidate) => candidate.id === entry.jelCodeId,
-                );
+                jelCodes.find((candidate) => candidate.id === entry.jelCodeId);
 
               return (
                 <div
@@ -1294,20 +1240,14 @@ export function ReviewerApplicationForm() {
                     }
                   >
                     <option value="HIGH">High expertise</option>
-                    <option value="MODERATE">
-                      Moderate expertise
-                    </option>
-                    <option value="WORKING_KNOWLEDGE">
-                      Working knowledge
-                    </option>
+                    <option value="MODERATE">Moderate expertise</option>
+                    <option value="WORKING_KNOWLEDGE">Working knowledge</option>
                   </select>
 
                   {editable ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        removeJelCode(entry.jelCodeId)
-                      }
+                      onClick={() => removeJelCode(entry.jelCodeId)}
                       className="text-sm font-medium text-red-700 hover:text-red-800"
                     >
                       Remove
@@ -1317,9 +1257,7 @@ export function ReviewerApplicationForm() {
               );
             })
           ) : (
-            <p className="text-sm text-stone-500">
-              No JEL codes selected yet.
-            </p>
+            <p className="text-sm text-stone-500">No JEL codes selected yet.</p>
           )}
         </div>
       </section>
@@ -1339,10 +1277,7 @@ export function ReviewerApplicationForm() {
               className={fieldClassName(!editable)}
               value={form.yearsResearchExperience}
               onChange={(event) =>
-                updateForm(
-                  "yearsResearchExperience",
-                  event.target.value,
-                )
+                updateForm("yearsResearchExperience", event.target.value)
               }
             />
           </Field>
@@ -1355,10 +1290,7 @@ export function ReviewerApplicationForm() {
               className={fieldClassName(!editable)}
               value={form.peerReviewedPublications}
               onChange={(event) =>
-                updateForm(
-                  "peerReviewedPublications",
-                  event.target.value,
-                )
+                updateForm("peerReviewedPublications", event.target.value)
               }
             />
           </Field>
@@ -1371,10 +1303,7 @@ export function ReviewerApplicationForm() {
             className="mt-1 h-4 w-4 shrink-0 accent-stone-900"
             checked={form.previousReviewExperience}
             onChange={(event) =>
-              updateForm(
-                "previousReviewExperience",
-                event.target.checked,
-              )
+              updateForm("previousReviewExperience", event.target.checked)
             }
           />
 
@@ -1404,9 +1333,7 @@ export function ReviewerApplicationForm() {
               maxLength={5000}
               className={fieldClassName(!editable)}
               value={form.biography}
-              onChange={(event) =>
-                updateForm("biography", event.target.value)
-              }
+              onChange={(event) => updateForm("biography", event.target.value)}
             />
           </Field>
         </div>
@@ -1465,11 +1392,7 @@ export function ReviewerApplicationForm() {
                       className={fieldClassName(!editable)}
                       value={publication.title}
                       onChange={(event) =>
-                        updatePublication(
-                          index,
-                          "title",
-                          event.target.value,
-                        )
+                        updatePublication(index, "title", event.target.value)
                       }
                     />
                   </Field>
@@ -1481,11 +1404,7 @@ export function ReviewerApplicationForm() {
                     className={fieldClassName(!editable)}
                     value={publication.journal}
                     onChange={(event) =>
-                      updatePublication(
-                        index,
-                        "journal",
-                        event.target.value,
-                      )
+                      updatePublication(index, "journal", event.target.value)
                     }
                   />
                 </Field>
@@ -1514,11 +1433,7 @@ export function ReviewerApplicationForm() {
                     className={fieldClassName(!editable)}
                     value={publication.doi ?? ""}
                     onChange={(event) =>
-                      updatePublication(
-                        index,
-                        "doi",
-                        event.target.value,
-                      )
+                      updatePublication(index, "doi", event.target.value)
                     }
                   />
                 </Field>
@@ -1531,11 +1446,7 @@ export function ReviewerApplicationForm() {
                     className={fieldClassName(!editable)}
                     value={publication.url ?? ""}
                     onChange={(event) =>
-                      updatePublication(
-                        index,
-                        "url",
-                        event.target.value,
-                      )
+                      updatePublication(index, "url", event.target.value)
                     }
                   />
                 </Field>
@@ -1551,8 +1462,8 @@ export function ReviewerApplicationForm() {
         </h3>
 
         <p className="mt-1 text-sm text-stone-500">
-          Upload your current academic CV in PDF, DOC, or DOCX format.
-          Maximum file size: 20 MB.
+          Upload your current academic CV in PDF, DOC, or DOCX format. Maximum
+          file size: 20 MB.
         </p>
 
         {activeCv ? (
@@ -1561,9 +1472,7 @@ export function ReviewerApplicationForm() {
               <p className="font-medium text-stone-900">
                 {activeCv.originalFilename}
               </p>
-              <p className="text-sm text-stone-500">
-                Current CV
-              </p>
+              <p className="text-sm text-stone-500">Current CV</p>
             </div>
 
             <button
@@ -1582,9 +1491,7 @@ export function ReviewerApplicationForm() {
               <input
                 type="file"
                 accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                onChange={(event) =>
-                  setCvFile(event.target.files?.[0] ?? null)
-                }
+                onChange={(event) => setCvFile(event.target.files?.[0] ?? null)}
                 className="block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-700"
               />
             </div>
@@ -1595,7 +1502,11 @@ export function ReviewerApplicationForm() {
               onClick={() => void uploadCv()}
               className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {uploadingCv ? "Uploading..." : activeCv ? "Replace CV" : "Upload CV"}
+              {uploadingCv
+                ? "Uploading..."
+                : activeCv
+                  ? "Replace CV"
+                  : "Upload CV"}
             </button>
           </div>
         ) : null}
@@ -1614,8 +1525,8 @@ export function ReviewerApplicationForm() {
               updateForm("conflictOfInterestAccepted", checked)
             }
           >
-            I agree to disclose any actual or potential conflicts of
-            interest that may affect my impartiality as a reviewer.
+            I agree to disclose any actual or potential conflicts of interest
+            that may affect my impartiality as a reviewer.
           </Declaration>
 
           <Declaration
@@ -1625,20 +1536,18 @@ export function ReviewerApplicationForm() {
               updateForm("confidentialityAccepted", checked)
             }
           >
-            I agree to maintain the confidentiality of manuscripts,
-            editorial correspondence, and all unpublished material
-            received through the peer-review process.
+            I agree to maintain the confidentiality of manuscripts, editorial
+            correspondence, and all unpublished material received through the
+            peer-review process.
           </Declaration>
 
           <Declaration
             disabled={!editable}
             checked={form.responsibleAiAccepted}
-            onChange={(checked) =>
-              updateForm("responsibleAiAccepted", checked)
-            }
+            onChange={(checked) => updateForm("responsibleAiAccepted", checked)}
           >
-            I agree to comply with the journal's responsible use of
-            artificial intelligence requirements during peer review.
+            I agree to comply with the journal's responsible use of artificial
+            intelligence requirements during peer review.
           </Declaration>
 
           <Declaration
@@ -1648,8 +1557,8 @@ export function ReviewerApplicationForm() {
               updateForm("informationAccuracyConfirmed", checked)
             }
           >
-            I confirm that the information provided in this application
-            is accurate and complete to the best of my knowledge.
+            I confirm that the information provided in this application is
+            accurate and complete to the best of my knowledge.
           </Declaration>
         </div>
       </section>
@@ -1692,17 +1601,19 @@ export function ReviewerApplicationForm() {
               >
                 {submitting
                   ? "Submitting..."
-                  : application.status ===
-                      "MORE_INFORMATION_REQUIRED"
+                  : application.status === "MORE_INFORMATION_REQUIRED"
                     ? "Resubmit application"
                     : "Submit application"}
               </button>
             </>
           ) : null}
 
-          {["DRAFT", "SUBMITTED", "UNDER_REVIEW", "MORE_INFORMATION_REQUIRED"].includes(
-            application.status,
-          ) ? (
+          {[
+            "DRAFT",
+            "SUBMITTED",
+            "UNDER_REVIEW",
+            "MORE_INFORMATION_REQUIRED",
+          ].includes(application.status) ? (
             <button
               type="button"
               disabled={saving}
@@ -1759,5 +1670,3 @@ function Declaration({
     </label>
   );
 }
-
-

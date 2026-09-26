@@ -345,9 +345,7 @@ export const PHASE_4_TRANSITIONS: Record<
 };
 
 export type WorkflowAction =
-  | Phase2WorkflowAction
-  | Phase3WorkflowAction
-  | Phase4WorkflowAction;
+  Phase2WorkflowAction | Phase3WorkflowAction | Phase4WorkflowAction;
 
 export const WORKFLOW_TRANSITIONS = {
   ...PHASE_2_TRANSITIONS,
@@ -375,7 +373,3 @@ export function formatReviewerAssignmentId(
 ) {
   return `${versionId}-REV${sequence.toString().padStart(2, "0")}`;
 }
-
-
-
-

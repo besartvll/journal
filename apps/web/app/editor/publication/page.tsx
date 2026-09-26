@@ -71,9 +71,7 @@ export default function PublicationPage() {
   const publicationRows = useMemo(
     () =>
       rows.filter(
-        (row) =>
-          row.status === "READY" ||
-          row.status === "PUBLISHED",
+        (row) => row.status === "READY" || row.status === "PUBLISHED",
       ),
     [rows],
   );
@@ -100,7 +98,8 @@ export default function PublicationPage() {
               Publication queue
             </h2>
             <p className="mt-1 text-sm text-stone-600">
-              Manuscripts ready for final publication and previously published records.
+              Manuscripts ready for final publication and previously published
+              records.
             </p>
           </div>
         </div>
@@ -169,7 +168,8 @@ export default function PublicationPage() {
             ) : (
               <tr>
                 <td className="px-4 py-6 text-stone-600" colSpan={5}>
-                  No manuscripts are currently ready for publication or published.
+                  No manuscripts are currently ready for publication or
+                  published.
                 </td>
               </tr>
             )}

@@ -248,7 +248,6 @@ export class ScreeningService {
     }
   }
 
-
   private async createCorrectionVersion(
     tx: Prisma.TransactionClient,
     manuscript: {

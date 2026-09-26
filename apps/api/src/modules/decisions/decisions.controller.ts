@@ -26,7 +26,6 @@ export class DecisionsController {
     return this.decisions.previewLetter(dto, user);
   }
 
-
   @Post()
   @Permissions(PERMISSIONS.decisionsApprove)
   create(@Body() dto: CreateDecisionDto, @CurrentUser() user: RequestUser) {

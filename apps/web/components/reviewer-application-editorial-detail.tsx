@@ -1,18 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  ExternalLink,
-  FileText,
-} from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { ArrowLeft, CheckCircle2, ExternalLink, FileText } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PERMISSIONS } from "@jms/shared";
 import { AppShell } from "./app-shell";
 import { useAuth } from "../lib/auth";
@@ -132,11 +122,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => undefined);
 
   if (!response.ok) {
-    if (
-      payload &&
-      typeof payload === "object" &&
-      "message" in payload
-    ) {
+    if (payload && typeof payload === "object" && "message" in payload) {
       const message = (payload as { message: unknown }).message;
 
       throw new Error(
@@ -185,18 +171,18 @@ export function ReviewerApplicationEditorialDetail({
 }) {
   const { accessToken, authFetch } = useAuth();
 
-  const [application, setApplication] =
-    useState<ReviewerApplication | null>(null);
+  const [application, setApplication] = useState<ReviewerApplication | null>(
+    null,
+  );
 
-  const [verification, setVerification] =
-    useState<VerificationState>({
-      identityVerified: false,
-      affiliationVerified: false,
-      scholarlyProfileVerified: false,
-      publicationsVerified: false,
-      expertiseVerified: false,
-      verificationNote: "",
-    });
+  const [verification, setVerification] = useState<VerificationState>({
+    identityVerified: false,
+    affiliationVerified: false,
+    scholarlyProfileVerified: false,
+    publicationsVerified: false,
+    expertiseVerified: false,
+    verificationNote: "",
+  });
 
   const [decisionNote, setDecisionNote] = useState("");
   const [loading, setLoading] = useState(true);
@@ -209,17 +195,14 @@ export function ReviewerApplicationEditorialDetail({
       `/reviewer-applications/editorial/${applicationId}`,
     );
 
-    const payload =
-      await parseResponse<ReviewerApplication>(response);
+    const payload = await parseResponse<ReviewerApplication>(response);
 
     setApplication(payload);
 
     setVerification({
       identityVerified: Boolean(payload.identityVerified),
       affiliationVerified: Boolean(payload.affiliationVerified),
-      scholarlyProfileVerified: Boolean(
-        payload.scholarlyProfileVerified,
-      ),
+      scholarlyProfileVerified: Boolean(payload.scholarlyProfileVerified),
       publicationsVerified: Boolean(payload.publicationsVerified),
       expertiseVerified: Boolean(payload.expertiseVerified),
       verificationNote: payload.verificationNote ?? "",
@@ -293,13 +276,10 @@ export function ReviewerApplicationEditorialDetail({
 
       const response = await authFetch(path, {
         method,
-        ...(body !== undefined
-          ? { body: JSON.stringify(body) }
-          : {}),
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
 
-      const updated =
-        await parseResponse<ReviewerApplication>(response);
+      const updated = await parseResponse<ReviewerApplication>(response);
 
       setApplication(updated);
 
@@ -349,11 +329,7 @@ export function ReviewerApplicationEditorialDetail({
 
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to open CV.",
-      );
+      setError(err instanceof Error ? err.message : "Unable to open CV.");
     }
   }
 
@@ -400,9 +376,7 @@ export function ReviewerApplicationEditorialDetail({
     const note = decisionNote.trim();
 
     if (!note) {
-      setError(
-        "Please explain what additional information is required.",
-      );
+      setError("Please explain what additional information is required.");
       return;
     }
 
@@ -445,9 +419,7 @@ export function ReviewerApplicationEditorialDetail({
               </h2>
               <p className="mt-1 text-sm text-stone-600">
                 {application.academicTitle || "Reviewer candidate"}
-                {application.institution
-                  ? ` · ${application.institution}`
-                  : ""}
+                {application.institution ? ` · ${application.institution}` : ""}
               </p>
             </div>
 
@@ -485,14 +457,8 @@ export function ReviewerApplicationEditorialDetail({
                     label="Institutional email"
                     value={application.institutionalEmail}
                   />
-                  <Info
-                    label="Institution"
-                    value={application.institution}
-                  />
-                  <Info
-                    label="Department"
-                    value={application.department}
-                  />
+                  <Info label="Institution" value={application.institution} />
+                  <Info label="Department" value={application.department} />
                   <Info
                     label="Academic title"
                     value={application.academicTitle}
@@ -501,10 +467,7 @@ export function ReviewerApplicationEditorialDetail({
                     label="Highest degree"
                     value={application.highestAcademicDegree}
                   />
-                  <Info
-                    label="Country"
-                    value={application.country}
-                  />
+                  <Info label="Country" value={application.country} />
                   <Info
                     label="Years of research experience"
                     value={
@@ -518,10 +481,7 @@ export function ReviewerApplicationEditorialDetail({
 
                 {application.biography ? (
                   <div className="mt-5 border-t border-stone-200 pt-5">
-                    <Info
-                      label="Biography"
-                      value={application.biography}
-                    />
+                    <Info label="Biography" value={application.biography} />
                   </div>
                 ) : null}
               </Section>
@@ -631,11 +591,7 @@ export function ReviewerApplicationEditorialDetail({
 
                   <Info
                     label="Previous review experience"
-                    value={
-                      application.previousReviewExperience
-                        ? "Yes"
-                        : "No"
-                    }
+                    value={application.previousReviewExperience ? "Yes" : "No"}
                   />
                 </div>
 
@@ -662,9 +618,7 @@ export function ReviewerApplicationEditorialDetail({
 
                           <p className="mt-1 text-sm text-stone-600">
                             {publication.journal}
-                            {publication.year
-                              ? ` · ${publication.year}`
-                              : ""}
+                            {publication.year ? ` · ${publication.year}` : ""}
                           </p>
 
                           {publication.doi ? (
@@ -706,18 +660,13 @@ export function ReviewerApplicationEditorialDetail({
                 {activeCv ? (
                   <div className="flex flex-col gap-3 border border-stone-200 bg-stone-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3">
-                      <FileText
-                        size={20}
-                        className="text-stone-500"
-                      />
+                      <FileText size={20} className="text-stone-500" />
 
                       <div>
                         <p className="font-medium text-stone-950">
                           {activeCv.originalFilename}
                         </p>
-                        <p className="text-xs text-stone-500">
-                          Academic CV
-                        </p>
+                        <p className="text-xs text-stone-500">Academic CV</p>
                       </div>
                     </div>
 
@@ -730,9 +679,7 @@ export function ReviewerApplicationEditorialDetail({
                     </button>
                   </div>
                 ) : (
-                  <p className="text-sm text-stone-500">
-                    No CV available.
-                  </p>
+                  <p className="text-sm text-stone-500">No CV available.</p>
                 )}
               </Section>
 
@@ -859,15 +806,13 @@ export function ReviewerApplicationEditorialDetail({
 
                   {allVerified ? (
                     <div className="flex items-start gap-2 border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-                      <CheckCircle2
-                        size={17}
-                        className="mt-0.5 shrink-0"
-                      />
+                      <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
                       All verification checks are complete.
                     </div>
                   ) : decisionAllowed ? (
                     <div className="border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                      Complete the verification checklist before approving the reviewer.
+                      Complete the verification checklist before approving the
+                      reviewer.
                     </div>
                   ) : null}
                 </div>
@@ -944,9 +889,7 @@ export function ReviewerApplicationEditorialDetail({
                   ) : (
                     <div className="text-sm text-stone-600">
                       Current status:{" "}
-                      <strong>
-                        {formatStatus(application.status)}
-                      </strong>
+                      <strong>{formatStatus(application.status)}</strong>
                     </div>
                   )}
                 </div>
@@ -990,12 +933,8 @@ function Section({
   return (
     <section className="border border-stone-200 bg-white shadow-sm">
       <div className="border-b border-stone-200 px-5 py-4">
-        <h3 className="font-semibold text-stone-950">
-          {title}
-        </h3>
-        <p className="mt-1 text-sm text-stone-500">
-          {description}
-        </p>
+        <h3 className="font-semibold text-stone-950">{title}</h3>
+        <p className="mt-1 text-sm text-stone-500">{description}</p>
       </div>
 
       <div className="p-5">{children}</div>
@@ -1003,13 +942,7 @@ function Section({
   );
 }
 
-function Info({
-  label,
-  value,
-}: {
-  label: string;
-  value?: string | null;
-}) {
+function Info({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
       <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
@@ -1048,21 +981,13 @@ function ExternalInfo({
           <ExternalLink size={13} />
         </a>
       ) : (
-        <p className="mt-2 text-sm text-stone-900">
-          {value || "—"}
-        </p>
+        <p className="mt-2 text-sm text-stone-900">{value || "—"}</p>
       )}
     </div>
   );
 }
 
-function Declaration({
-  checked,
-  label,
-}: {
-  checked?: boolean;
-  label: string;
-}) {
+function Declaration({ checked, label }: { checked?: boolean; label: string }) {
   return (
     <div className="flex items-start gap-3">
       <span
@@ -1075,9 +1000,7 @@ function Declaration({
         {checked ? <CheckCircle2 size={14} /> : "—"}
       </span>
 
-      <span className="text-sm text-stone-700">
-        {label}
-      </span>
+      <span className="text-sm text-stone-700">{label}</span>
     </div>
   );
 }

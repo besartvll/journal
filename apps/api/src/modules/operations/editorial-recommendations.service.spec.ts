@@ -72,10 +72,7 @@ describe("EditorialRecommendationsService initial editorial review", () => {
       events as never,
     );
 
-    await service.startInitialReview(
-      "manuscript-1",
-      handlingEditor as never,
-    );
+    await service.startInitialReview("manuscript-1", handlingEditor as never);
 
     expect(transaction.manuscript.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -219,9 +216,7 @@ describe("EditorialRecommendationsService initial editorial review", () => {
           assignmentRole: "HANDLING_EDITOR",
           active: true,
           initialEditorialRecommendation: "REJECT",
-          initialEditorialRecommendedAt: new Date(
-            "2026-08-23T20:00:00.000Z",
-          ),
+          initialEditorialRecommendedAt: new Date("2026-08-23T20:00:00.000Z"),
           initialEditorialResolvedAt: null,
         }),
         update: jest.fn().mockImplementation(({ data }) =>

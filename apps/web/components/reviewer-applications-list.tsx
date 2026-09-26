@@ -73,11 +73,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => undefined);
 
   if (!response.ok) {
-    if (
-      payload &&
-      typeof payload === "object" &&
-      "message" in payload
-    ) {
+    if (payload && typeof payload === "object" && "message" in payload) {
       const message = (payload as { message: unknown }).message;
 
       throw new Error(
@@ -100,9 +96,9 @@ export function ReviewerApplicationsList({
 }) {
   const { accessToken, authFetch } = useAuth();
 
-  const [applications, setApplications] = useState<
-    ReviewerApplicationRow[]
-  >([]);
+  const [applications, setApplications] = useState<ReviewerApplicationRow[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -134,8 +130,7 @@ export function ReviewerApplicationsList({
           `/reviewer-applications${query ? `?${query}` : ""}`,
         );
 
-        const payload =
-          await parseResponse<ReviewerApplicationRow[]>(response);
+        const payload = await parseResponse<ReviewerApplicationRow[]>(response);
 
         if (!cancelled) {
           setApplications(payload);
@@ -198,8 +193,8 @@ export function ReviewerApplicationsList({
                 Reviewer candidate queue
               </h2>
               <p className="mt-1 text-sm text-stone-500">
-                Evaluate reviewer applications, scholarly profiles,
-                expertise and supporting documentation.
+                Evaluate reviewer applications, scholarly profiles, expertise
+                and supporting documentation.
               </p>
             </div>
 
@@ -270,10 +265,7 @@ export function ReviewerApplicationsList({
 
                 <tbody className="divide-y divide-stone-200 bg-white">
                   {applications.map((application) => (
-                    <tr
-                      key={application.id}
-                      className="hover:bg-stone-50"
-                    >
+                    <tr key={application.id} className="hover:bg-stone-50">
                       <td className="px-5 py-4">
                         <div className="font-medium text-stone-950">
                           {application.fullName}
@@ -329,30 +321,18 @@ export function ReviewerApplicationsList({
   );
 }
 
-function Metric({
-  label,
-  value,
-}: {
-  label: string;
-  value: number;
-}) {
+function Metric({ label, value }: { label: string; value: number }) {
   return (
     <div className="border border-stone-200 bg-white p-5 shadow-sm">
       <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
         {label}
       </p>
-      <p className="mt-2 text-2xl font-semibold text-stone-950">
-        {value}
-      </p>
+      <p className="mt-2 text-2xl font-semibold text-stone-950">{value}</p>
     </div>
   );
 }
 
-function Header({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function Header({ children }: { children: React.ReactNode }) {
   return (
     <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-stone-500">
       {children}

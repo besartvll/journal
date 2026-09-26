@@ -30,16 +30,9 @@ class ReviewerSearchDto {
   manuscriptId?: string;
 }
 
-type JelMatchType =
-  | "EXACT"
-  | "SUBCATEGORY"
-  | "MAIN_CATEGORY"
-  | "NONE";
+type JelMatchType = "EXACT" | "SUBCATEGORY" | "MAIN_CATEGORY" | "NONE";
 
-type ExpertiseLevel =
-  | "HIGH"
-  | "MODERATE"
-  | "WORKING_KNOWLEDGE";
+type ExpertiseLevel = "HIGH" | "MODERATE" | "WORKING_KNOWLEDGE";
 
 type ReviewerJelEntry = {
   expertiseLevel: ExpertiseLevel;
@@ -162,15 +155,15 @@ export class ReviewersController {
             }
           : {}),
 
-          ...(query.manuscriptId
-            ? {
-                assignments: {
-                  none: {
-                    manuscriptId: query.manuscriptId,
-                  },
+        ...(query.manuscriptId
+          ? {
+              assignments: {
+                none: {
+                  manuscriptId: query.manuscriptId,
                 },
-              }
-            : {}),
+              },
+            }
+          : {}),
 
         ...(query.q
           ? {
@@ -319,36 +312,28 @@ export class ReviewersController {
       ],
     });
 
-    const manuscriptJelCodes =
-      (manuscript?.jelCodes ?? []) as ManuscriptJelEntry[];
+    const manuscriptJelCodes = (manuscript?.jelCodes ??
+      []) as ManuscriptJelEntry[];
 
     const results = reviewers.map((reviewer) => {
-      const reviewerJelCodes =
-        reviewer.jelCodes as ReviewerJelEntry[];
+      const reviewerJelCodes = reviewer.jelCodes as ReviewerJelEntry[];
 
-      const jelResult = calculateJelScore(
-        manuscriptJelCodes,
-        reviewerJelCodes,
+      const jelResult = calculateJelScore(manuscriptJelCodes, reviewerJelCodes);
+
+      const qualityScore = calculateQualityScore(reviewer.reviewerRating);
+
+      const availabilityScore = calculateAvailabilityScore(
+        reviewer.currentActiveReviews,
+        reviewer.maximumActiveReviews,
       );
 
-      const qualityScore =
-        calculateQualityScore(reviewer.reviewerRating);
-
-      const availabilityScore =
-        calculateAvailabilityScore(
-          reviewer.currentActiveReviews,
-          reviewer.maximumActiveReviews,
-        );
-
-      const reliabilityScore =
-        calculateReliabilityScore(
-          reviewer.onTimeReviewRate,
-          reviewer.invitationAcceptanceRate,
-        );
+      const reliabilityScore = calculateReliabilityScore(
+        reviewer.onTimeReviewRate,
+        reviewer.invitationAcceptanceRate,
+      );
 
       const available =
-        reviewer.currentActiveReviews <
-        reviewer.maximumActiveReviews;
+        reviewer.currentActiveReviews < reviewer.maximumActiveReviews;
 
       const overallScore =
         manuscriptJelCodes.length > 0
@@ -376,10 +361,8 @@ export class ReviewersController {
 
           coverage: jelResult.coverage,
           exactMatches: jelResult.exactMatches,
-          subcategoryMatches:
-            jelResult.subcategoryMatches,
-          mainCategoryMatches:
-            jelResult.mainCategoryMatches,
+          subcategoryMatches: jelResult.subcategoryMatches,
+          mainCategoryMatches: jelResult.mainCategoryMatches,
 
           jelMatches: jelResult.matches,
         },
@@ -407,17 +390,13 @@ export class ReviewersController {
       }
 
       const jelDifference =
-        b.recommendation.jelMatchScore -
-        a.recommendation.jelMatchScore;
+        b.recommendation.jelMatchScore - a.recommendation.jelMatchScore;
 
       if (jelDifference !== 0) {
         return jelDifference;
       }
 
-      return (
-        a.currentActiveReviews -
-        b.currentActiveReviews
-      );
+      return a.currentActiveReviews - b.currentActiveReviews;
     });
   }
 }
@@ -437,8 +416,7 @@ function calculateJelScore(
     };
   }
 
-  const maximumPerManuscriptCode =
-    100 / manuscriptCodes.length;
+  const maximumPerManuscriptCode = 100 / manuscriptCodes.length;
 
   let totalScore = 0;
 
@@ -447,110 +425,92 @@ function calculateJelScore(
   let mainCategoryMatches = 0;
   let coveredCodes = 0;
 
-  const matches = manuscriptCodes.map(
-    ({ jelCode: manuscriptCode }) => {
-      let best:
-        | {
-            reviewerCode: ReviewerJelEntry;
-            matchType: JelMatchType;
-            hierarchyWeight: number;
-            expertiseWeight: number;
-            points: number;
-          }
-        | undefined;
-
-      for (const reviewerCode of reviewerCodes) {
-        const hierarchy =
-          calculateHierarchyMatch(
-            manuscriptCode.code,
-            reviewerCode.jelCode.code,
-          );
-
-        const expertiseWeight =
-          expertiseMultiplier(
-            reviewerCode.expertiseLevel,
-          );
-
-        const points =
-          maximumPerManuscriptCode *
-          hierarchy.weight *
-          expertiseWeight;
-
-        if (!best || points > best.points) {
-          best = {
-            reviewerCode,
-            matchType: hierarchy.type,
-            hierarchyWeight: hierarchy.weight,
-            expertiseWeight,
-            points,
-          };
+  const matches = manuscriptCodes.map(({ jelCode: manuscriptCode }) => {
+    let best:
+      | {
+          reviewerCode: ReviewerJelEntry;
+          matchType: JelMatchType;
+          hierarchyWeight: number;
+          expertiseWeight: number;
+          points: number;
         }
-      }
+      | undefined;
 
-      if (!best || best.matchType === "NONE") {
-        return {
-          manuscriptCode: manuscriptCode.code,
-          manuscriptLabel: manuscriptCode.label,
-          reviewerCode: null,
-          reviewerLabel: null,
-          matchType: "NONE" as JelMatchType,
-          expertiseLevel: null,
-          verified: false,
-          points: 0,
-          maximumPoints: round2(
-            maximumPerManuscriptCode,
-          ),
+    for (const reviewerCode of reviewerCodes) {
+      const hierarchy = calculateHierarchyMatch(
+        manuscriptCode.code,
+        reviewerCode.jelCode.code,
+      );
+
+      const expertiseWeight = expertiseMultiplier(reviewerCode.expertiseLevel);
+
+      const points =
+        maximumPerManuscriptCode * hierarchy.weight * expertiseWeight;
+
+      if (!best || points > best.points) {
+        best = {
+          reviewerCode,
+          matchType: hierarchy.type,
+          hierarchyWeight: hierarchy.weight,
+          expertiseWeight,
+          points,
         };
       }
+    }
 
-      totalScore += best.points;
-      coveredCodes += 1;
-
-      if (best.matchType === "EXACT") {
-        exactMatches += 1;
-      }
-
-      if (best.matchType === "SUBCATEGORY") {
-        subcategoryMatches += 1;
-      }
-
-      if (best.matchType === "MAIN_CATEGORY") {
-        mainCategoryMatches += 1;
-      }
-
+    if (!best || best.matchType === "NONE") {
       return {
         manuscriptCode: manuscriptCode.code,
         manuscriptLabel: manuscriptCode.label,
-
-        reviewerCode:
-          best.reviewerCode.jelCode.code,
-
-        reviewerLabel:
-          best.reviewerCode.jelCode.label,
-
-        matchType: best.matchType,
-
-        expertiseLevel:
-          best.reviewerCode.expertiseLevel,
-
-        verified:
-          best.reviewerCode.verified,
-
-        points: round2(best.points),
-
-        maximumPoints: round2(
-          maximumPerManuscriptCode,
-        ),
+        reviewerCode: null,
+        reviewerLabel: null,
+        matchType: "NONE" as JelMatchType,
+        expertiseLevel: null,
+        verified: false,
+        points: 0,
+        maximumPoints: round2(maximumPerManuscriptCode),
       };
-    },
-  );
+    }
+
+    totalScore += best.points;
+    coveredCodes += 1;
+
+    if (best.matchType === "EXACT") {
+      exactMatches += 1;
+    }
+
+    if (best.matchType === "SUBCATEGORY") {
+      subcategoryMatches += 1;
+    }
+
+    if (best.matchType === "MAIN_CATEGORY") {
+      mainCategoryMatches += 1;
+    }
+
+    return {
+      manuscriptCode: manuscriptCode.code,
+      manuscriptLabel: manuscriptCode.label,
+
+      reviewerCode: best.reviewerCode.jelCode.code,
+
+      reviewerLabel: best.reviewerCode.jelCode.label,
+
+      matchType: best.matchType,
+
+      expertiseLevel: best.reviewerCode.expertiseLevel,
+
+      verified: best.reviewerCode.verified,
+
+      points: round2(best.points),
+
+      maximumPoints: round2(maximumPerManuscriptCode),
+    };
+  });
 
   return {
     score: round2(totalScore),
 
-    coverage: round2(
-      (coveredCodes / manuscriptCodes.length) * 100,
-    ),
+    coverage: round2((coveredCodes / manuscriptCodes.length) * 100),
 
     exactMatches,
     subcategoryMatches,
@@ -566,16 +526,11 @@ function calculateHierarchyMatch(
   type: JelMatchType;
   weight: number;
 } {
-  const manuscriptCode =
-    normalizeJelCode(manuscriptCodeValue);
+  const manuscriptCode = normalizeJelCode(manuscriptCodeValue);
 
-  const reviewerCode =
-    normalizeJelCode(reviewerCodeValue);
+  const reviewerCode = normalizeJelCode(reviewerCodeValue);
 
-  if (
-    !manuscriptCode ||
-    !reviewerCode
-  ) {
+  if (!manuscriptCode || !reviewerCode) {
     return {
       type: "NONE",
       weight: 0,
@@ -589,17 +544,14 @@ function calculateHierarchyMatch(
     };
   }
 
-  const manuscriptSubcategory =
-    jelSubcategory(manuscriptCode);
+  const manuscriptSubcategory = jelSubcategory(manuscriptCode);
 
-  const reviewerSubcategory =
-    jelSubcategory(reviewerCode);
+  const reviewerSubcategory = jelSubcategory(reviewerCode);
 
   if (
     manuscriptSubcategory &&
     reviewerSubcategory &&
-    manuscriptSubcategory ===
-      reviewerSubcategory
+    manuscriptSubcategory === reviewerSubcategory
   ) {
     return {
       type: "SUBCATEGORY",
@@ -607,10 +559,7 @@ function calculateHierarchyMatch(
     };
   }
 
-  if (
-    manuscriptCode.charAt(0) ===
-    reviewerCode.charAt(0)
-  ) {
+  if (manuscriptCode.charAt(0) === reviewerCode.charAt(0)) {
     return {
       type: "MAIN_CATEGORY",
       weight: 0.3,
@@ -632,15 +581,10 @@ function jelSubcategory(code: string) {
 }
 
 function normalizeJelCode(code: string) {
-  return code
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, "");
+  return code.trim().toUpperCase().replace(/\s+/g, "");
 }
 
-function expertiseMultiplier(
-  level: ExpertiseLevel,
-) {
+function expertiseMultiplier(level: ExpertiseLevel) {
   switch (level) {
     case "HIGH":
       return 1;
@@ -656,18 +600,14 @@ function expertiseMultiplier(
   }
 }
 
-function calculateQualityScore(
-  rating: unknown,
-) {
+function calculateQualityScore(rating: unknown) {
   const value = numericValue(rating);
 
   if (value === null) {
     return 50;
   }
 
-  return round2(
-    clamp((value / 5) * 100, 0, 100),
-  );
+  return round2(clamp((value / 5) * 100, 0, 100));
 }
 
 function calculateAvailabilityScore(
@@ -678,80 +618,48 @@ function calculateAvailabilityScore(
     return 0;
   }
 
-  const score =
-    100 *
-    (1 -
-      currentActiveReviews /
-        maximumActiveReviews);
+  const score = 100 * (1 - currentActiveReviews / maximumActiveReviews);
 
-  return round2(
-    clamp(score, 0, 100),
-  );
+  return round2(clamp(score, 0, 100));
 }
 
 function calculateReliabilityScore(
   onTimeRate: unknown,
   acceptanceRate: unknown,
 ) {
-  const onTime =
-    normalizedPercentage(onTimeRate) ?? 50;
+  const onTime = normalizedPercentage(onTimeRate) ?? 50;
 
-  const acceptance =
-    normalizedPercentage(acceptanceRate) ?? 50;
+  const acceptance = normalizedPercentage(acceptanceRate) ?? 50;
 
-  return round2(
-    onTime * 0.7 +
-      acceptance * 0.3,
-  );
+  return round2(onTime * 0.7 + acceptance * 0.3);
 }
 
-function normalizedPercentage(
-  input: unknown,
-) {
+function normalizedPercentage(input: unknown) {
   const value = numericValue(input);
 
   if (value === null) {
     return null;
   }
 
-  const normalized =
-    value >= 0 && value <= 1
-      ? value * 100
-      : value;
+  const normalized = value >= 0 && value <= 1 ? value * 100 : value;
 
   return clamp(normalized, 0, 100);
 }
 
-function numericValue(
-  input: unknown,
-): number | null {
+function numericValue(input: unknown): number | null {
   if (input === null || input === undefined) {
     return null;
   }
 
-  const value =
-    typeof input === "number"
-      ? input
-      : Number(String(input));
+  const value = typeof input === "number" ? input : Number(String(input));
 
-  return Number.isFinite(value)
-    ? value
-    : null;
+  return Number.isFinite(value) ? value : null;
 }
 
-function clamp(
-  value: number,
-  min: number,
-  max: number,
-) {
-  return Math.min(
-    Math.max(value, min),
-    max,
-  );
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
 }
 
 function round2(value: number) {
-  return Math.round(
-    (value + Number.EPSILON) * 100,
-  ) / 100;
+  return Math.round((value + Number.EPSILON) * 100) / 100;
 }

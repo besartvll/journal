@@ -1,10 +1,7 @@
 import { Controller, Param, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { PERMISSIONS } from "@jms/shared";
-import {
-  CurrentUser,
-  RequestUser,
-} from "../../common/current-user.decorator";
+import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import { RevisionsService } from "./revisions.service";
 

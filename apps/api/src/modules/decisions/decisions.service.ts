@@ -74,9 +74,7 @@ type ParsedCriterion = {
   comment: string;
 };
 
-function buildAuthorReviewerComments(
-  reports: AuthorVisibleReviewReport[],
-) {
+function buildAuthorReviewerComments(reports: AuthorVisibleReviewReport[]) {
   return reports.map((report, reviewerIndex) => {
     const criteria = parseStructuredCriteria(report);
     const comments = splitAuthorVisibleComments(report.commentsToAuthors);
@@ -84,7 +82,7 @@ function buildAuthorReviewerComments(
     const criterionLines = evaluationCriteria.map((criterion, index) => {
       const item = criteria[index];
       const rating = item?.rating
-        ? ratingLabels[item.rating] ?? item.rating
+        ? (ratingLabels[item.rating] ?? item.rating)
         : "Not recorded";
       const comment = item?.comment?.trim();
 
@@ -101,21 +99,16 @@ function buildAuthorReviewerComments(
       "",
       "Overall Assessment",
       report.overallAssessment?.trim() || "No overall assessment provided.",
-      ...(comments.major
-        ? ["", "Major Comments", comments.major]
-        : []),
-      ...(comments.minor
-        ? ["", "Minor Comments", comments.minor]
-        : []),
+      ...(comments.major ? ["", "Major Comments", comments.major] : []),
+      ...(comments.minor ? ["", "Minor Comments", comments.minor] : []),
     ].join("\n");
   });
 }
 
-function parseStructuredCriteria(
-  report: AuthorVisibleReviewReport,
-) {
-  const criteria: Array<ParsedCriterion | undefined> =
-    new Array(evaluationCriteria.length);
+function parseStructuredCriteria(report: AuthorVisibleReviewReport) {
+  const criteria: Array<ParsedCriterion | undefined> = new Array(
+    evaluationCriteria.length,
+  );
 
   for (const [field, indexes] of Object.entries(assessmentGroups) as Array<
     [keyof typeof assessmentGroups, readonly number[]]
@@ -156,11 +149,11 @@ function splitAuthorVisibleComments(value: string) {
   );
 
   return {
-    major: majorMatch?.[1]?.trim() ?? (value && !majorMatch ? value.trim() : ""),
+    major:
+      majorMatch?.[1]?.trim() ?? (value && !majorMatch ? value.trim() : ""),
     minor: minorMatch?.[1]?.trim() ?? "",
   };
 }
-
 
 type DecisionLetterTemplateContext = {
   authorNames: string[];
@@ -174,17 +167,12 @@ type DecisionLetterTemplateContext = {
   managingEditorAcademicTitle: string | null;
 };
 
-function decisionJournalDisplayName(
-  name: string,
-  shortName: string,
-) {
+function decisionJournalDisplayName(name: string, shortName: string) {
   const normalizedShortName = shortName.trim();
 
   if (
     !normalizedShortName ||
-    name.toLowerCase().includes(
-      `(${normalizedShortName.toLowerCase()})`,
-    )
+    name.toLowerCase().includes(`(${normalizedShortName.toLowerCase()})`)
   ) {
     return name.trim();
   }
@@ -192,9 +180,7 @@ function decisionJournalDisplayName(
   return `${name.trim()} (${normalizedShortName})`;
 }
 
-function buildDecisionLetterTemplate(
-  context: DecisionLetterTemplateContext,
-) {
+function buildDecisionLetterTemplate(context: DecisionLetterTemplateContext) {
   const journalName = decisionJournalDisplayName(
     context.journalName,
     context.journalShortName,
@@ -275,9 +261,7 @@ function buildDecisionLetterTemplate(
     managingEditor,
     "Managing Editor",
     journalName,
-    ...(context.publisher?.trim()
-      ? [context.publisher.trim()]
-      : []),
+    ...(context.publisher?.trim() ? [context.publisher.trim()] : []),
   ].join("\n");
 }
 
@@ -291,10 +275,7 @@ export class DecisionsService {
     private readonly events: WorkflowEventsService,
   ) {}
 
-  async previewLetter(
-    dto: PreviewDecisionLetterDto,
-    user: RequestUser,
-  ) {
+  async previewLetter(dto: PreviewDecisionLetterDto, user: RequestUser) {
     const manuscript = await this.prisma.manuscript.findUnique({
       where: {
         id: dto.manuscriptId,
@@ -316,9 +297,7 @@ export class DecisionsService {
       throw new NotFoundException("Manuscript not found");
     }
 
-    const globalAdministrator = user.roleKeys.includes(
-      "SYSTEM_ADMINISTRATOR",
-    );
+    const globalAdministrator = user.roleKeys.includes("SYSTEM_ADMINISTRATOR");
 
     const journalAllowed =
       globalAdministrator ||
@@ -329,37 +308,36 @@ export class DecisionsService {
       throw new NotFoundException("Manuscript not found");
     }
 
-    const managingEditorAssignment =
-      await this.prisma.userRole.findFirst({
-        where: {
-          journalId: manuscript.journalId,
+    const managingEditorAssignment = await this.prisma.userRole.findFirst({
+      where: {
+        journalId: manuscript.journalId,
+        active: true,
+        role: {
+          key: ROLE_KEYS.managingEditor,
           active: true,
-          role: {
-            key: ROLE_KEYS.managingEditor,
-            active: true,
-          },
-          user: {
-            active: true,
-            deletedAt: null,
+        },
+        user: {
+          active: true,
+          deletedAt: null,
+        },
+      },
+      include: {
+        user: {
+          select: {
+            fullName: true,
+            academicTitle: true,
           },
         },
-        include: {
-          user: {
-            select: {
-              fullName: true,
-              academicTitle: true,
-            },
-          },
+      },
+      orderBy: [
+        {
+          primary: "desc",
         },
-        orderBy: [
-          {
-            primary: "desc",
-          },
-          {
-            createdAt: "desc",
-          },
-        ],
-      });
+        {
+          createdAt: "desc",
+        },
+      ],
+    });
 
     if (!managingEditorAssignment) {
       throw new BadRequestException(
@@ -374,19 +352,15 @@ export class DecisionsService {
     }
 
     const decisionLetter = buildDecisionLetterTemplate({
-      authorNames: manuscript.authors.map(
-        (entry) => entry.author.fullName,
-      ),
+      authorNames: manuscript.authors.map((entry) => entry.author.fullName),
       manuscriptTitle: manuscript.title,
       manuscriptId: manuscript.manuscriptId,
       decisionType: dto.decisionType,
       journalName: manuscript.journal.name,
       journalShortName: manuscript.journal.shortName,
       publisher: manuscript.journal.publisher,
-      managingEditorName:
-        managingEditorAssignment.user.fullName,
-      managingEditorAcademicTitle:
-        managingEditorAssignment.user.academicTitle,
+      managingEditorName: managingEditorAssignment.user.fullName,
+      managingEditorAcademicTitle: managingEditorAssignment.user.academicTitle,
     });
 
     return {
@@ -396,9 +370,7 @@ export class DecisionsService {
   async create(dto: CreateDecisionDto, user: RequestUser) {
     const action = finalDecisionActions[dto.decisionType];
 
-    if (
-      ["MINOR_REVISION", "MAJOR_REVISION"].includes(dto.decisionType)
-    ) {
+    if (["MINOR_REVISION", "MAJOR_REVISION"].includes(dto.decisionType)) {
       if (!dto.revisionDueAt) {
         throw new BadRequestException(
           "A revision due date is required for revision decisions",
@@ -515,9 +487,7 @@ export class DecisionsService {
       }
 
       if (!manuscript.versions.length) {
-        throw new BadRequestException(
-          "Version does not belong to manuscript",
-        );
+        throw new BadRequestException("Version does not belong to manuscript");
       }
 
       if (manuscript.currentVersionId !== dto.versionId) {
@@ -609,7 +579,6 @@ export class DecisionsService {
         }
       }
 
-
       const finalReviewReports =
         round && "reviewReport" in tx
           ? await tx.reviewReport.findMany({
@@ -645,9 +614,7 @@ export class DecisionsService {
       const decisionVersion = manuscript.versions[0];
 
       if (!decisionVersion) {
-        throw new BadRequestException(
-          "Decision version could not be loaded",
-        );
+        throw new BadRequestException("Decision version could not be loaded");
       }
 
       const linkedDecisionFiles = (decisionVersion.versionFiles ?? []).map(
@@ -699,16 +666,12 @@ export class DecisionsService {
             decisionSource: "PEER_REVIEW",
             decisionType: dto.decisionType,
             decisionLetter: dto.decisionLetter,
-            includedReviewerComments:
-              authorReviewerComments,
+            includedReviewerComments: authorReviewerComments,
             reviewRoundId: round.id,
             roundNumber: round.roundNumber,
-            handlingEditorRecommendation:
-              round.handlingEditorRecommendation,
-            handlingEditorRationale:
-              round.handlingEditorRationale,
-            handlingEditorRecommendedById:
-              round.handlingEditorRecommendedById,
+            handlingEditorRecommendation: round.handlingEditorRecommendation,
+            handlingEditorRationale: round.handlingEditorRationale,
+            handlingEditorRecommendedById: round.handlingEditorRecommendedById,
             handlingEditorRecommendedAt:
               round.handlingEditorRecommendedAt!.toISOString(),
             approvedBy: user.email,
@@ -727,8 +690,7 @@ export class DecisionsService {
             decisionSource: "PRE_REVIEW",
             decisionType: dto.decisionType,
             decisionLetter: dto.decisionLetter,
-            includedReviewerComments:
-              dto.includedReviewerComments,
+            includedReviewerComments: dto.includedReviewerComments,
             editorAssignmentId: preReviewAssignment!.id,
             handlingEditorRecommendation:
               preReviewAssignment!.initialEditorialRecommendation,
@@ -751,12 +713,9 @@ export class DecisionsService {
           decisionMakerId: user.sub,
           handlingEditorRecommendation,
           editorInChiefApprovalId:
-            user.activeRoleKey === "EDITOR_IN_CHIEF"
-              ? user.sub
-              : undefined,
+            user.activeRoleKey === "EDITOR_IN_CHIEF" ? user.sub : undefined,
           decisionLetter: dto.decisionLetter,
-          includedReviewerComments:
-            authorReviewerComments,
+          includedReviewerComments: authorReviewerComments,
           revisionDueAt: dto.revisionDueAt
             ? new Date(dto.revisionDueAt)
             : undefined,
@@ -801,11 +760,7 @@ export class DecisionsService {
         },
       });
 
-      if (
-        ["MAJOR_REVISION", "MINOR_REVISION"].includes(
-          dto.decisionType,
-        )
-      ) {
+      if (["MAJOR_REVISION", "MINOR_REVISION"].includes(dto.decisionType)) {
         const previousRevision = await tx.revisionRequest.aggregate({
           where: {
             manuscriptId: manuscript.id,
@@ -815,8 +770,7 @@ export class DecisionsService {
           },
         });
 
-        const revisionNumber =
-          (previousRevision._max.versionNumber ?? 0) + 1;
+        const revisionNumber = (previousRevision._max.versionNumber ?? 0) + 1;
 
         await tx.revisionRequest.create({
           data: {
@@ -851,8 +805,7 @@ export class DecisionsService {
           manuscriptId: manuscript.id,
           versionId: dto.versionId,
           toEmail:
-            corresponding?.author.email ??
-            manuscript.journal.contactEmail,
+            corresponding?.author.email ?? manuscript.journal.contactEmail,
           ccEmails: manuscript.authors
             .filter((author) => !author.isCorresponding)
             .map((author) => author.author.email),
@@ -901,8 +854,7 @@ export class DecisionsService {
       subject: result.communication.subject,
       relatedEditorialDecisionId: result.decision.id,
       plainTextBody: decisionEmailBody,
-      notes:
-        "Decision letter queued and immutable decision record saved.",
+      notes: "Decision letter queued and immutable decision record saved.",
     });
 
     await this.audit.log({
@@ -987,11 +939,7 @@ export class DecisionsService {
         );
       }
 
-      if (
-        user.permissions.includes(
-          PERMISSIONS.manuscriptsReadAssigned,
-        )
-      ) {
+      if (user.permissions.includes(PERMISSIONS.manuscriptsReadAssigned)) {
         manuscriptAccess.push(
           {
             handlingEditorId: user.sub,
@@ -1067,6 +1015,3 @@ export class DecisionsService {
     });
   }
 }
-
-
-

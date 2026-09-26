@@ -7,7 +7,12 @@ import { RevisionsController } from "./revisions.controller";
 import { RevisionsService } from "./revisions.service";
 
 @Module({
-  imports: [AuditModule, CommunicationsModule, EditorAssignmentsModule, WorkflowModule],
+  imports: [
+    AuditModule,
+    CommunicationsModule,
+    EditorAssignmentsModule,
+    WorkflowModule,
+  ],
   controllers: [RevisionsController],
   providers: [RevisionsService],
 })

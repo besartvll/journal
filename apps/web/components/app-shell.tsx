@@ -31,9 +31,7 @@ import {
 } from "../lib/workspaces";
 
 function roleDisplayName(role: { key: string; name: string }) {
-  return role.key === ROLE_KEYS.registeredUser
-    ? "Author"
-    : role.name;
+  return role.key === ROLE_KEYS.registeredUser ? "Author" : role.name;
 }
 const NAV_ICONS: Record<NavigationConfig["icon"], LucideIcon> = {
   dashboard: Gauge,
@@ -127,17 +125,14 @@ export function AppShell({
   }
 
   const activeJournal =
-    user.journals?.find(
-      (journal) => journal.id === user.activeJournalId,
-    ) ?? null;
+    user.journals?.find((journal) => journal.id === user.activeJournalId) ??
+    null;
 
   const rolesForActiveJournal = user.roles.filter(
     (role) =>
       role.active &&
-      (
-        role.journalId === user.activeJournalId ||
-        (role.key === "REGISTERED_USER" && role.journalId === null)
-      ),
+      (role.journalId === user.activeJournalId ||
+        (role.key === "REGISTERED_USER" && role.journalId === null)),
   );
 
   const visibleNav = NAVIGATION.filter(

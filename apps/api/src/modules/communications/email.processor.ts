@@ -15,13 +15,11 @@ export class EmailProcessor extends WorkerHost {
       communicationLogId: string;
     }>,
   ) {
-    const queued =
-      await this.prisma.emailQueue.findUniqueOrThrow({
-        where: {
-          idempotencyKey:
-            job.data.idempotencyKey,
-        },
-      });
+    const queued = await this.prisma.emailQueue.findUniqueOrThrow({
+      where: {
+        idempotencyKey: job.data.idempotencyKey,
+      },
+    });
 
     if (queued.status === "SENT") {
       await this.prisma.communicationLog.updateMany({
@@ -30,65 +28,46 @@ export class EmailProcessor extends WorkerHost {
         },
         data: {
           deliveryStatus: "SENT",
-          smtpMessageId:
-            queued.smtpMessageId,
+          smtpMessageId: queued.smtpMessageId,
         },
       });
 
       return;
     }
 
-    const transporter =
-      nodemailer.createTransport({
-        host: smtpHost(
-          process.env.SMTP_HOST,
-        ),
-        port: Number(
-          process.env.SMTP_PORT ?? 1025,
-        ),
-        connectionTimeout: 5_000,
-        greetingTimeout: 5_000,
-        socketTimeout: 10_000,
-        auth: process.env.SMTP_USER
-          ? {
-              user: process.env.SMTP_USER,
-              pass: process.env.SMTP_PASS,
-            }
-          : undefined,
-      });
+    const transporter = nodemailer.createTransport({
+      host: smtpHost(process.env.SMTP_HOST),
+      port: Number(process.env.SMTP_PORT ?? 1025),
+      connectionTimeout: 5_000,
+      greetingTimeout: 5_000,
+      socketTimeout: 10_000,
+      auth: process.env.SMTP_USER
+        ? {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS,
+          }
+        : undefined,
+    });
 
-    const fromAddress =
-      queued.fromEmail
-        ? formatAddress(
-            queued.fromName,
-            queued.fromEmail,
-          )
-        : process.env.SMTP_FROM;
+    const fromAddress = queued.fromEmail
+      ? formatAddress(queued.fromName, queued.fromEmail)
+      : process.env.SMTP_FROM;
 
-    let sent: Awaited<
-      ReturnType<
-        typeof transporter.sendMail
-      >
-    >;
+    let sent: Awaited<ReturnType<typeof transporter.sendMail>>;
 
     try {
-      sent =
-        await transporter.sendMail({
-          from: fromAddress,
-          replyTo:
-            queued.replyToEmail ??
-            undefined,
-          to: queued.toEmail,
-          cc: queued.ccEmails,
-          subject: queued.subject,
-          html: queued.htmlBody,
-          text: queued.plainTextBody,
-        });
+      sent = await transporter.sendMail({
+        from: fromAddress,
+        replyTo: queued.replyToEmail ?? undefined,
+        to: queued.toEmail,
+        cc: queued.ccEmails,
+        subject: queued.subject,
+        html: queued.htmlBody,
+        text: queued.plainTextBody,
+      });
     } catch (error) {
       const message =
-        error instanceof Error
-          ? error.message
-          : "Unknown email failure";
+        error instanceof Error ? error.message : "Unknown email failure";
 
       await this.prisma.emailQueue.update({
         where: {
@@ -139,10 +118,7 @@ export class EmailProcessor extends WorkerHost {
   }
 }
 
-function formatAddress(
-  name: string | null,
-  email: string,
-) {
+function formatAddress(name: string | null, email: string) {
   if (!name) return email;
 
   const safeName = name.replace(/"/g, "'");
@@ -150,7 +126,5 @@ function formatAddress(
 }
 
 export function smtpHost(value?: string) {
-  return !value || value === "localhost"
-    ? "127.0.0.1"
-    : value;
+  return !value || value === "localhost" ? "127.0.0.1" : value;
 }

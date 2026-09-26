@@ -106,11 +106,7 @@ export class ReviewDeadlineReminderProcessor
         reviewSubmittedAt: null,
         reviewDueAt: { lt: now },
         status: {
-          in: [
-            "ACCEPTED",
-            "REVIEW_IN_PROGRESS",
-            "DUE_SOON",
-          ],
+          in: ["ACCEPTED", "REVIEW_IN_PROGRESS", "DUE_SOON"],
         },
       },
       data: {
@@ -136,51 +132,41 @@ export class ReviewDeadlineReminderProcessor
     });
 
     for (const rule of rules) {
-      const reminderDays = Math.max(
-        1,
-        Math.abs(rule.offsetDays),
-      );
+      const reminderDays = Math.max(1, Math.abs(rule.offsetDays));
 
-      const windowEnd = new Date(
-        now.getTime() + reminderDays * ONE_DAY_MS,
-      );
+      const windowEnd = new Date(now.getTime() + reminderDays * ONE_DAY_MS);
 
-      const assignments =
-        await this.prisma.reviewerAssignment.findMany({
-          where: {
-            active: true,
-            invitationResponse: "ACCEPTED",
-            reviewSubmittedAt: null,
-            reviewDueAt: {
-              gt: now,
-              lte: windowEnd,
-            },
-            status: {
-              in: [
-                "ACCEPTED",
-                "REVIEW_IN_PROGRESS",
-                "DUE_SOON",
-              ],
-            },
-            manuscript: {
-              journalId: rule.journalId,
+      const assignments = await this.prisma.reviewerAssignment.findMany({
+        where: {
+          active: true,
+          invitationResponse: "ACCEPTED",
+          reviewSubmittedAt: null,
+          reviewDueAt: {
+            gt: now,
+            lte: windowEnd,
+          },
+          status: {
+            in: ["ACCEPTED", "REVIEW_IN_PROGRESS", "DUE_SOON"],
+          },
+          manuscript: {
+            journalId: rule.journalId,
+          },
+        },
+        include: {
+          reviewer: {
+            include: {
+              user: true,
             },
           },
-          include: {
-            reviewer: {
-              include: {
-                user: true,
-              },
-            },
-            manuscript: {
-              select: {
-                id: true,
-                manuscriptId: true,
-                title: true,
-              },
+          manuscript: {
+            select: {
+              id: true,
+              manuscriptId: true,
+              title: true,
             },
           },
-        });
+        },
+      });
 
       for (const assignment of assignments) {
         if (!assignment.reviewDueAt) continue;
@@ -192,24 +178,22 @@ export class ReviewDeadlineReminderProcessor
           assignment.reviewDueAt.toISOString(),
         ].join(":");
 
-        const alreadyExecuted =
-          await this.prisma.reminderExecution.findUnique({
-            where: { executionKey },
-            select: { id: true },
-          });
+        const alreadyExecuted = await this.prisma.reminderExecution.findUnique({
+          where: { executionKey },
+          select: { id: true },
+        });
 
         if (alreadyExecuted) continue;
 
-        const execution =
-          await this.prisma.reminderExecution.create({
-            data: {
-              ruleId: rule.id,
-              reviewerAssignmentId: assignment.id,
-              manuscriptId: assignment.manuscriptId,
-              executionKey,
-              dueAt: assignment.reviewDueAt,
-            },
-          });
+        const execution = await this.prisma.reminderExecution.create({
+          data: {
+            ruleId: rule.id,
+            reviewerAssignmentId: assignment.id,
+            manuscriptId: assignment.manuscriptId,
+            executionKey,
+            dueAt: assignment.reviewDueAt,
+          },
+        });
 
         try {
           const reminderSentAt = new Date();
@@ -224,19 +208,14 @@ export class ReviewDeadlineReminderProcessor
           });
 
           const reviewerEmail =
-            assignment.reviewer.user?.email ??
-            assignment.reviewer.email;
+            assignment.reviewer.user?.email ?? assignment.reviewer.email;
 
-          const dueDate =
-            assignment.reviewDueAt.toLocaleDateString(
-              "en-GB",
-              {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-                timeZone: "UTC",
-              },
-            );
+          const dueDate = assignment.reviewDueAt.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          });
 
           await this.communications.logSystemEmail({
             manuscriptId: assignment.manuscriptId,
@@ -278,9 +257,7 @@ export class ReviewDeadlineReminderProcessor
           });
         } catch (error) {
           const message =
-            error instanceof Error
-              ? error.message
-              : "Unknown reminder failure";
+            error instanceof Error ? error.message : "Unknown reminder failure";
 
           await this.prisma.reminderExecution.update({
             where: { id: execution.id },

@@ -1,7 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-} from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
 import { RevisionsService } from "./revisions.service";
 
@@ -112,10 +109,7 @@ describe("RevisionsService", () => {
       } as never,
     );
 
-    const result = await service.startRevision(
-      "manuscript-1",
-      authorUser,
-    );
+    const result = await service.startRevision("manuscript-1", authorUser);
 
     expect(transaction.manuscriptVersion.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -127,9 +121,7 @@ describe("RevisionsService", () => {
       }),
     });
 
-    expect(
-      transaction.manuscriptVersionFile.createMany,
-    ).toHaveBeenCalledWith({
+    expect(transaction.manuscriptVersionFile.createMany).toHaveBeenCalledWith({
       data: [
         {
           manuscriptVersionId: "version-2",
@@ -323,10 +315,7 @@ describe("RevisionsService", () => {
       } as never,
     );
 
-    const result = await service.submitRevision(
-      "manuscript-1",
-      authorUser,
-    );
+    const result = await service.submitRevision("manuscript-1", authorUser);
 
     expect(transaction.manuscriptVersionFile.findMany).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -125,9 +125,7 @@ export class RbacGuard implements CanActivate {
       roleKeys: activeRoleKey ? [activeRoleKey] : [],
       activeRoleKey,
       activeJournalId: session.activeJournalId ?? null,
-      journalIds: session.activeJournalId
-        ? [session.activeJournalId]
-        : [],
+      journalIds: session.activeJournalId ? [session.activeJournalId] : [],
     };
 
     const required =

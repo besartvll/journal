@@ -163,27 +163,19 @@ describe("ProductionDocumentService", () => {
       correspondingAuthor: null,
     });
 
-    expect(xml).toContain(
-      "Digital Trade &amp; Small Economy Growth",
-    );
+    expect(xml).toContain("Digital Trade &amp; Small Economy Growth");
 
-    expect(
-      xml.indexOf("Arta Krasniqi"),
-    ).toBeLessThan(
+    expect(xml.indexOf("Arta Krasniqi")).toBeLessThan(
       xml.indexOf("Besnik Gashi"),
     );
 
     expect(xml).toContain("Associate Professor");
     expect(xml).toContain("University of Pristina");
-    expect(xml).toContain(
-      "Faculty of Economics, Pristina",
-    );
+    expect(xml).toContain("Faculty of Economics, Pristina");
     expect(xml).toContain("author@example.org");
     expect(xml).not.toContain("ORCID:");
     expect(xml).toContain("Corresponding author");
-    expect(xml).toContain(
-      "Accepted &lt;abstract&gt; for production.",
-    );
+    expect(xml).toContain("Accepted &lt;abstract&gt; for production.");
     expect(xml).toContain("Keywords");
     expect(xml).toContain("trade; growth");
     expect(xml).toContain("JEL Classification");
@@ -228,10 +220,10 @@ describe("ProductionDocumentService", () => {
     );
 
     const originalBodyXml = [
-      '<w:p><w:r><w:t>Introduction</w:t></w:r></w:p>',
-      '<w:p><w:r><w:t>Existing manuscript body</w:t></w:r></w:p>',
-      '<w:p><w:r><w:t>References</w:t></w:r></w:p>',
-      '<w:p><w:r><w:t>Reference A.</w:t></w:r></w:p>',
+      "<w:p><w:r><w:t>Introduction</w:t></w:r></w:p>",
+      "<w:p><w:r><w:t>Existing manuscript body</w:t></w:r></w:p>",
+      "<w:p><w:r><w:t>References</w:t></w:r></w:p>",
+      "<w:p><w:r><w:t>Reference A.</w:t></w:r></w:p>",
       "<w:sectPr/>",
     ].join("");
 
@@ -247,10 +239,7 @@ describe("ProductionDocumentService", () => {
       ].join(""),
     );
 
-    zip.file(
-      "word/preserved-part.xml",
-      "<preserved>unchanged</preserved>",
-    );
+    zip.file("word/preserved-part.xml", "<preserved>unchanged</preserved>");
 
     const sourceBuffer = await zip.generateAsync({
       type: "nodebuffer",
@@ -259,81 +248,62 @@ describe("ProductionDocumentService", () => {
 
     getObjectBuffer.mockResolvedValue(sourceBuffer);
 
-    const resultBuffer =
-      await service.buildWorkingDocxBuffer(
-        {
-          storagePath:
-            "manuscripts/test/accepted.docx",
-          originalFilename: "accepted.docx",
-          mimeType:
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        },
-        {
-          schemaVersion: 1,
-          manuscript: {
-            title: "Production Article Title",
-            abstract:
-              "Accepted abstract for production.",
-            keywords: ["trade", "growth"],
-            jelClassification: [
-              {
-                code: "F14",
-                label: "Empirical Studies of Trade",
-              },
-            ],
-          },
-          authors: [
+    const resultBuffer = await service.buildWorkingDocxBuffer(
+      {
+        storagePath: "manuscripts/test/accepted.docx",
+        originalFilename: "accepted.docx",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      },
+      {
+        schemaVersion: 1,
+        manuscript: {
+          title: "Production Article Title",
+          abstract: "Accepted abstract for production.",
+          keywords: ["trade", "growth"],
+          jelClassification: [
             {
-              authorOrder: 1,
-              authorRole: "Corresponding Author",
-              isCorresponding: true,
-              firstName: "Arta",
-              lastName: "Krasniqi",
-              fullName: "Arta Krasniqi",
-              email: "author@example.org",
-              affiliation:
-                "University of Pristina",
-              country: "Kosovo",
+              code: "F14",
+              label: "Empirical Studies of Trade",
             },
           ],
-          correspondingAuthor: null,
         },
-      );
+        authors: [
+          {
+            authorOrder: 1,
+            authorRole: "Corresponding Author",
+            isCorresponding: true,
+            firstName: "Arta",
+            lastName: "Krasniqi",
+            fullName: "Arta Krasniqi",
+            email: "author@example.org",
+            affiliation: "University of Pristina",
+            country: "Kosovo",
+          },
+        ],
+        correspondingAuthor: null,
+      },
+    );
 
-    const resultZip =
-      await JSZip.loadAsync(resultBuffer);
+    const resultZip = await JSZip.loadAsync(resultBuffer);
 
-    const resultDocumentPart =
-      resultZip.file("word/document.xml");
+    const resultDocumentPart = resultZip.file("word/document.xml");
 
     expect(resultDocumentPart).not.toBeNull();
 
-    const resultXml =
-      await resultDocumentPart!.async("string");
+    const resultXml = await resultDocumentPart!.async("string");
 
-    expect(resultXml).toContain(
-      "Production Article Title",
-    );
-    expect(resultXml).toContain(
-      "Accepted abstract for production.",
-    );
-    expect(resultXml).toContain(
-      "Arta Krasniqi",
-    );
+    expect(resultXml).toContain("Production Article Title");
+    expect(resultXml).toContain("Accepted abstract for production.");
+    expect(resultXml).toContain("Arta Krasniqi");
 
-    const frontMatterIndex =
-      resultXml.indexOf(
-        "Production Article Title",
-      );
+    const frontMatterIndex = resultXml.indexOf("Production Article Title");
 
-    const introductionIndex =
-      resultXml.indexOf("Introduction");
+    const introductionIndex = resultXml.indexOf("Introduction");
 
     expect(frontMatterIndex).toBeGreaterThan(-1);
     expect(introductionIndex).toBeGreaterThan(-1);
-    expect(frontMatterIndex).toBeLessThan(
-      introductionIndex,
-    );
+    expect(frontMatterIndex).toBeLessThan(introductionIndex);
 
     expect(resultXml).toContain("Introduction");
     expect(resultXml).toContain("Existing manuscript body");
@@ -341,86 +311,60 @@ describe("ProductionDocumentService", () => {
     expect(resultXml).toContain("Reference A.");
     expect(resultXml).toContain("<w:sectPr>");
     expect(resultXml).toContain("<w:headerReference");
-    expect(resultXml).toContain(
-      '<w:pgSz w:w="11906" w:h="16838"/>',
-    );
+    expect(resultXml).toContain('<w:pgSz w:w="11906" w:h="16838"/>');
     expect(resultXml).toContain(
       '<w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="567" w:footer="567" w:gutter="0"/>',
     );
 
-    expect(
-      (
-        resultXml.match(
-          /<w:sectPr\b/g,
-        ) ?? []
-      ).length,
-    ).toBe(1);
+    expect((resultXml.match(/<w:sectPr\b/g) ?? []).length).toBe(1);
 
-    const preservedPart =
-      resultZip.file(
-        "word/preserved-part.xml",
-      );
+    const preservedPart = resultZip.file("word/preserved-part.xml");
 
     expect(preservedPart).not.toBeNull();
 
-    expect(
-      await preservedPart!.async("string"),
-    ).toBe(
+    expect(await preservedPart!.async("string")).toBe(
       "<preserved>unchanged</preserved>",
     );
   });
 
   it("returns a valid DOCX package after front matter insertion", async () => {
-    const sourceBuffer =
-      await createMinimalDocx();
+    const sourceBuffer = await createMinimalDocx();
 
-    getObjectBuffer.mockResolvedValue(
-      sourceBuffer,
-    );
+    getObjectBuffer.mockResolvedValue(sourceBuffer);
 
-    const resultBuffer =
-      await service.buildWorkingDocxBuffer(
-        {
-          storagePath:
-            "manuscripts/test/accepted.docx",
-          originalFilename:
-            "accepted.docx",
+    const resultBuffer = await service.buildWorkingDocxBuffer(
+      {
+        storagePath: "manuscripts/test/accepted.docx",
+        originalFilename: "accepted.docx",
+      },
+      {
+        schemaVersion: 1,
+        manuscript: {
+          title: "Working DOCX Test",
+          abstract: "Accepted abstract.",
+          keywords: [],
+          jelClassification: [],
         },
-        {
-          schemaVersion: 1,
-          manuscript: {
-            title: "Working DOCX Test",
-            abstract: "Accepted abstract.",
-            keywords: [],
-            jelClassification: [],
+        authors: [
+          {
+            authorOrder: 1,
+            isCorresponding: true,
+            firstName: "Arta",
+            lastName: "Krasniqi",
+            fullName: "Arta Krasniqi",
+            email: "author@example.org",
           },
-          authors: [
-            {
-              authorOrder: 1,
-              isCorresponding: true,
-              firstName: "Arta",
-              lastName: "Krasniqi",
-              fullName: "Arta Krasniqi",
-              email: "author@example.org",
-            },
-          ],
-        },
-      );
-
-    expect(Buffer.isBuffer(resultBuffer)).toBe(
-      true,
+        ],
+      },
     );
 
-    const resultZip =
-      await JSZip.loadAsync(resultBuffer);
+    expect(Buffer.isBuffer(resultBuffer)).toBe(true);
 
-    expect(
-      resultZip.file("[Content_Types].xml"),
-    ).not.toBeNull();
+    const resultZip = await JSZip.loadAsync(resultBuffer);
 
-    expect(
-      resultZip.file("word/document.xml"),
-    ).not.toBeNull();
+    expect(resultZip.file("[Content_Types].xml")).not.toBeNull();
+
+    expect(resultZip.file("word/document.xml")).not.toBeNull();
   });
 
   it("removes the old manuscript front matter and preserves the document from Introduction onward", async () => {
@@ -461,103 +405,70 @@ describe("ProductionDocumentService", () => {
       compression: "DEFLATE",
     });
 
-    getObjectBuffer.mockResolvedValue(
-      sourceBuffer,
-    );
+    getObjectBuffer.mockResolvedValue(sourceBuffer);
 
-    const resultBuffer =
-      await service.buildWorkingDocxBuffer(
-        {
-          storagePath:
-            "manuscripts/test/accepted.docx",
-          originalFilename:
-            "accepted.docx",
-        },
-        {
-          schemaVersion: 1,
-          manuscript: {
-            title: "Official Production Title",
-            abstract:
-              "Official accepted abstract.",
-            keywords: ["official", "keywords"],
-            jelClassification: [
-              {
-                code: "F14",
-                label: "Trade",
-              },
-            ],
-          },
-          authors: [
+    const resultBuffer = await service.buildWorkingDocxBuffer(
+      {
+        storagePath: "manuscripts/test/accepted.docx",
+        originalFilename: "accepted.docx",
+      },
+      {
+        schemaVersion: 1,
+        manuscript: {
+          title: "Official Production Title",
+          abstract: "Official accepted abstract.",
+          keywords: ["official", "keywords"],
+          jelClassification: [
             {
-              authorOrder: 1,
-              isCorresponding: true,
-              firstName: "Arta",
-              lastName: "Krasniqi",
-              fullName: "Arta Krasniqi",
-              email: "author@example.org",
+              code: "F14",
+              label: "Trade",
             },
           ],
         },
-      );
+        authors: [
+          {
+            authorOrder: 1,
+            isCorresponding: true,
+            firstName: "Arta",
+            lastName: "Krasniqi",
+            fullName: "Arta Krasniqi",
+            email: "author@example.org",
+          },
+        ],
+      },
+    );
 
-    const resultZip =
-      await JSZip.loadAsync(resultBuffer);
+    const resultZip = await JSZip.loadAsync(resultBuffer);
 
-    const documentPart =
-      resultZip.file("word/document.xml");
+    const documentPart = resultZip.file("word/document.xml");
 
     expect(documentPart).not.toBeNull();
 
-    const xml =
-      await documentPart!.async("string");
+    const xml = await documentPart!.async("string");
 
-    expect(xml).toContain(
-      "Official Production Title",
-    );
+    expect(xml).toContain("Official Production Title");
 
-    expect(xml).toContain(
-      "Official accepted abstract.",
-    );
+    expect(xml).toContain("Official accepted abstract.");
 
-    expect(xml).not.toContain(
-      "Old Author Name",
-    );
+    expect(xml).not.toContain("Old Author Name");
 
-    expect(xml).not.toContain(
-      "OLD MANUSCRIPT TITLE",
-    );
+    expect(xml).not.toContain("OLD MANUSCRIPT TITLE");
 
-    expect(xml).not.toContain(
-      "Old abstract text.",
-    );
+    expect(xml).not.toContain("Old abstract text.");
 
-    expect(xml).not.toContain(
-      "Keywords: old; metadata",
-    );
+    expect(xml).not.toContain("Keywords: old; metadata");
 
-    expect(xml).toContain(
-      "1. Introduction",
-    );
+    expect(xml).toContain("1. Introduction");
 
-    expect(xml).toContain(
-      "First scientific paragraph.",
-    );
+    expect(xml).toContain("First scientific paragraph.");
 
-    expect(xml).toContain(
-      "References",
-    );
+    expect(xml).toContain("References");
 
-    expect(xml).toContain(
-      "<w:sectPr>",
-    );
+    expect(xml).toContain("<w:sectPr>");
 
-    expect(xml).toContain(
-      "<w:headerReference",
-    );
+    expect(xml).toContain("<w:headerReference");
 
-    expect(
-      xml.indexOf("Official Production Title"),
-    ).toBeLessThan(
+    expect(xml.indexOf("Official Production Title")).toBeLessThan(
       xml.indexOf("1. Introduction"),
     );
   });
@@ -592,10 +503,8 @@ describe("ProductionDocumentService", () => {
     await expect(
       service.buildWorkingDocxBuffer(
         {
-          storagePath:
-            "manuscripts/test/no-introduction.docx",
-          originalFilename:
-            "no-introduction.docx",
+          storagePath: "manuscripts/test/no-introduction.docx",
+          originalFilename: "no-introduction.docx",
         },
         {
           schemaVersion: 1,
@@ -639,8 +548,7 @@ describe("ProductionDocumentService", () => {
           lastName: "Gashi",
           fullName: "Besnik Gashi",
           email: "besnik@example.org",
-          contributionStatement:
-            "Validation and writing - review and editing.",
+          contributionStatement: "Validation and writing - review and editing.",
         },
         {
           authorOrder: 1,
@@ -649,15 +557,12 @@ describe("ProductionDocumentService", () => {
           lastName: "Krasniqi",
           fullName: "Arta Krasniqi",
           email: "author@example.org",
-          contributionStatement:
-            "Conceptualization and methodology.",
+          contributionStatement: "Conceptualization and methodology.",
         },
       ],
       declarations: {
-        fundingInformation:
-          "This research received no external funding.",
-        conflictOfInterest:
-          "The authors declare no conflict of interest.",
+        fundingInformation: "This research received no external funding.",
+        conflictOfInterest: "The authors declare no conflict of interest.",
         dataAvailability:
           "Data are available from the corresponding author upon reasonable request.",
         ethicalDeclarations:
@@ -666,14 +571,10 @@ describe("ProductionDocumentService", () => {
     });
 
     expect(xml).toContain("Funding");
-    expect(xml).toContain(
-      "This research received no external funding.",
-    );
+    expect(xml).toContain("This research received no external funding.");
 
     expect(xml).toContain("Conflict of Interest");
-    expect(xml).toContain(
-      "The authors declare no conflict of interest.",
-    );
+    expect(xml).toContain("The authors declare no conflict of interest.");
 
     expect(xml).toContain("Data Availability Statement");
     expect(xml).toContain(
@@ -687,19 +588,13 @@ describe("ProductionDocumentService", () => {
 
     expect(xml).toContain("Author Contributions");
 
-    expect(
-      xml.indexOf("Arta Krasniqi"),
-    ).toBeLessThan(
+    expect(xml.indexOf("Arta Krasniqi")).toBeLessThan(
       xml.indexOf("Besnik Gashi"),
     );
 
-    expect(xml).toContain(
-      "Conceptualization and methodology.",
-    );
+    expect(xml).toContain("Conceptualization and methodology.");
 
-    expect(xml).toContain(
-      "Validation and writing - review and editing.",
-    );
+    expect(xml).toContain("Validation and writing - review and editing.");
   });
 
   it("omits empty production end matter fields instead of inventing content", () => {
@@ -769,102 +664,73 @@ describe("ProductionDocumentService", () => {
       }),
     );
 
-    const resultBuffer =
-      await service.buildWorkingDocxBuffer(
-        {
-          storagePath:
-            "manuscripts/test/accepted.docx",
-          originalFilename:
-            "accepted.docx",
-        },
-        {
-          schemaVersion: 1,
-          manuscript: {
-            title: "Official Production Title",
-            abstract: "Accepted abstract.",
-            keywords: ["trade"],
-            jelClassification: [
-              {
-                code: "F14",
-                label: "Trade",
-              },
-            ],
-          },
-          authors: [
+    const resultBuffer = await service.buildWorkingDocxBuffer(
+      {
+        storagePath: "manuscripts/test/accepted.docx",
+        originalFilename: "accepted.docx",
+      },
+      {
+        schemaVersion: 1,
+        manuscript: {
+          title: "Official Production Title",
+          abstract: "Accepted abstract.",
+          keywords: ["trade"],
+          jelClassification: [
             {
-              authorOrder: 1,
-              isCorresponding: true,
-              firstName: "Arta",
-              lastName: "Krasniqi",
-              fullName: "Arta Krasniqi",
-              email: "author@example.org",
-              contributionStatement:
-                "Conceptualization and methodology.",
+              code: "F14",
+              label: "Trade",
             },
           ],
-          declarations: {
-            fundingInformation:
-              "No external funding.",
-            conflictOfInterest:
-              "No conflict of interest.",
-            dataAvailability:
-              "Data available on request.",
-            ethicalDeclarations:
-              "Applicable ethical requirements were followed.",
-          },
         },
-      );
+        authors: [
+          {
+            authorOrder: 1,
+            isCorresponding: true,
+            firstName: "Arta",
+            lastName: "Krasniqi",
+            fullName: "Arta Krasniqi",
+            email: "author@example.org",
+            contributionStatement: "Conceptualization and methodology.",
+          },
+        ],
+        declarations: {
+          fundingInformation: "No external funding.",
+          conflictOfInterest: "No conflict of interest.",
+          dataAvailability: "Data available on request.",
+          ethicalDeclarations: "Applicable ethical requirements were followed.",
+        },
+      },
+    );
 
-    const resultZip =
-      await JSZip.loadAsync(resultBuffer);
+    const resultZip = await JSZip.loadAsync(resultBuffer);
 
-    const documentPart =
-      resultZip.file("word/document.xml");
+    const documentPart = resultZip.file("word/document.xml");
 
     expect(documentPart).not.toBeNull();
 
-    const xml =
-      await documentPart!.async("string");
+    const xml = await documentPart!.async("string");
 
-    expect(xml).toContain(
-      "List of references",
-    );
+    expect(xml).toContain("List of references");
 
-    expect(xml).toContain(
-      "Reference B.",
-    );
+    expect(xml).toContain("Reference B.");
 
-    expect(xml).toContain(
-      "Funding",
-    );
+    expect(xml).toContain("Funding");
 
-    expect(xml).toContain(
-      "Author Contributions",
-    );
+    expect(xml).toContain("Author Contributions");
 
-    expect(
-      xml.indexOf("Declarations"),
-    ).toBeLessThan(
+    expect(xml.indexOf("Declarations")).toBeLessThan(
       xml.indexOf("List of references"),
     );
 
-    expect(
-      xml.indexOf("Data Availability Statement"),
-    ).toBeLessThan(
+    expect(xml.indexOf("Data Availability Statement")).toBeLessThan(
       xml.indexOf("List of references"),
     );
 
-    expect(
-      xml.indexOf("Funding information"),
-    ).toBeLessThan(
+    expect(xml.indexOf("Funding information")).toBeLessThan(
       xml.indexOf("<w:sectPr>"),
     );
 
-    expect(
-      (
-        xml.match(/<w:sectPr\b/g) ?? []
-      ).length,
-    ).toBe(1);
+    expect((xml.match(/<w:sectPr\b/g) ?? []).length).toBe(1);
   });
 
   it("accepts a standard References heading", async () => {
@@ -900,10 +766,8 @@ describe("ProductionDocumentService", () => {
     await expect(
       service.buildWorkingDocxBuffer(
         {
-          storagePath:
-            "manuscripts/test/references.docx",
-          originalFilename:
-            "references.docx",
+          storagePath: "manuscripts/test/references.docx",
+          originalFilename: "references.docx",
         },
         {
           schemaVersion: 1,
@@ -959,10 +823,8 @@ describe("ProductionDocumentService", () => {
     await expect(
       service.buildWorkingDocxBuffer(
         {
-          storagePath:
-            "manuscripts/test/no-references.docx",
-          originalFilename:
-            "no-references.docx",
+          storagePath: "manuscripts/test/no-references.docx",
+          originalFilename: "no-references.docx",
         },
         {
           schemaVersion: 1,

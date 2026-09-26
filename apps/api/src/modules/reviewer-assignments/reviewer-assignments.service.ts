@@ -16,12 +16,12 @@ import {
   WorkflowEventsService,
 } from "../workflow/workflow-events.service";
 import type {
-  ConfirmReviewerSetDto,
-    ExtendReviewerInvitationDeadlineDto,
+  ConfirmReviewerSetDto,
+  ExtendReviewerInvitationDeadlineDto,
   InviteReviewerDto,
   InviteReviewersDto,
   ReplaceReviewerDto,
-  WithdrawReviewerAssignmentDto,
+  WithdrawReviewerAssignmentDto,
   ReviewerSelfWithdrawDto,
   RequestReviewDeadlineExtensionDto,
   ReviewDeadlineExtensionDecisionDto,
@@ -126,17 +126,16 @@ export class ReviewerAssignmentsService {
         );
       }
 
-      const draftAssignments =
-        await tx.reviewerAssignment.findMany({
-          where: {
-            reviewRoundId: context.id,
-            reviewerId: {
-              in: reviewers.map((reviewer) => reviewer.id),
-            },
-            status: "DRAFT",
-            active: false,
+      const draftAssignments = await tx.reviewerAssignment.findMany({
+        where: {
+          reviewRoundId: context.id,
+          reviewerId: {
+            in: reviewers.map((reviewer) => reviewer.id),
           },
-        });
+          status: "DRAFT",
+          active: false,
+        },
+      });
 
       const draftByReviewerId = new Map(
         draftAssignments.map((assignment) => [
@@ -156,13 +155,7 @@ export class ReviewerAssignmentsService {
               context,
               dto,
             )
-          : await this.createAssignment(
-              tx,
-              context,
-              reviewer,
-              dto,
-              user,
-            );
+          : await this.createAssignment(tx, context, reviewer, dto, user);
         assignments.push(assignment);
         recordedEmails.push(
           ...(await this.events.record(tx, {
@@ -178,31 +171,31 @@ export class ReviewerAssignmentsService {
               responseDueAt: assignment.invitationResponseDueAt,
               reviewDueAt: assignment.reviewDueAt,
             },
-                title: `Review Invitation - Manuscript ${context.manuscript.manuscriptId} | Journal of Economy and its Applications`,
-                body: [
-                  `Dear ${reviewer.name},`,
-                  "",
-                  `We would like to invite you to review the manuscript entitled "${context.manuscript.title}" submitted to the Journal of Economy and its Applications (JEA).`,
-                  "",
-                  "Based on your academic expertise and research background, we believe that your evaluation would provide valuable insight into the quality and scientific contribution of this manuscript.",
-                  "",
-                  `Manuscript ID: ${context.manuscript.manuscriptId}`,
-                  `Title: ${context.manuscript.title}`,
-                  "",
-                  `We kindly ask you to accept or decline this review invitation by ${assignment.invitationResponseDueAt ? assignment.invitationResponseDueAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "the deadline shown in your reviewer workspace"}.`,
-                  "",
-                  "If you accept the invitation, your review deadline will be calculated from the date of acceptance and displayed in your reviewer workspace.",
-                  "",
-                  "Before accepting the assignment, please confirm that you have no conflict of interest and that you agree to maintain the confidentiality of the manuscript and the peer-review process.",
-                  "",
-                  "Please access your reviewer account to respond to this invitation and, if accepted, to access the manuscript and submit your review.",
-                  "",
-                  "Thank you for considering this invitation and for your contribution to the peer-review process of the Journal of Economy and its Applications.",
-                  "",
-                  "Kind regards,",
-                  "Editorial Office",
-                  "Journal of Economy and its Applications (JEA)",
-                ].join("\n"),
+            title: `Review Invitation - Manuscript ${context.manuscript.manuscriptId} | Journal of Economy and its Applications`,
+            body: [
+              `Dear ${reviewer.name},`,
+              "",
+              `We would like to invite you to review the manuscript entitled "${context.manuscript.title}" submitted to the Journal of Economy and its Applications (JEA).`,
+              "",
+              "Based on your academic expertise and research background, we believe that your evaluation would provide valuable insight into the quality and scientific contribution of this manuscript.",
+              "",
+              `Manuscript ID: ${context.manuscript.manuscriptId}`,
+              `Title: ${context.manuscript.title}`,
+              "",
+              `We kindly ask you to accept or decline this review invitation by ${assignment.invitationResponseDueAt ? assignment.invitationResponseDueAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "the deadline shown in your reviewer workspace"}.`,
+              "",
+              "If you accept the invitation, your review deadline will be calculated from the date of acceptance and displayed in your reviewer workspace.",
+              "",
+              "Before accepting the assignment, please confirm that you have no conflict of interest and that you agree to maintain the confidentiality of the manuscript and the peer-review process.",
+              "",
+              "Please access your reviewer account to respond to this invitation and, if accepted, to access the manuscript and submit your review.",
+              "",
+              "Thank you for considering this invitation and for your contribution to the peer-review process of the Journal of Economy and its Applications.",
+              "",
+              "Kind regards,",
+              "Editorial Office",
+              "Journal of Economy and its Applications (JEA)",
+            ].join("\n"),
             recipients: [
               {
                 userId: reviewer.userId ?? undefined,
@@ -240,37 +233,33 @@ export class ReviewerAssignmentsService {
     return result.assignments;
   }
 
-  async confirmReviewerSet(
-    dto: ConfirmReviewerSetDto,
-    user: RequestUser,
-  ) {
+  async confirmReviewerSet(dto: ConfirmReviewerSetDto, user: RequestUser) {
     this.assertHandlingEditor(user);
 
     const reviewerIds = [...new Set(dto.reviewerIds)];
 
     const result = await this.prisma.$transaction(async (tx) => {
       const context = await this.loadRound(tx, dto, user);
-        const retainedAssignmentCount =
-          await tx.reviewerAssignment.count({
-            where: {
-              reviewRoundId: context.id,
-              active: true,
-              status: {
-                notIn: ["DECLINED", "CANCELLED"],
-              },
-            },
-          });
+      const retainedAssignmentCount = await tx.reviewerAssignment.count({
+        where: {
+          reviewRoundId: context.id,
+          active: true,
+          status: {
+            notIn: ["DECLINED", "CANCELLED"],
+          },
+        },
+      });
 
-        const reviewersStillNeeded = Math.max(
-          0,
-          context.requiredReviewCount - retainedAssignmentCount,
+      const reviewersStillNeeded = Math.max(
+        0,
+        context.requiredReviewCount - retainedAssignmentCount,
+      );
+
+      if (reviewerIds.length < reviewersStillNeeded) {
+        throw new BadRequestException(
+          `${reviewersStillNeeded} additional Reviewer${reviewersStillNeeded === 1 ? "" : "s"} required to satisfy the review round`,
         );
-
-        if (reviewerIds.length < reviewersStillNeeded) {
-          throw new BadRequestException(
-            `${reviewersStillNeeded} additional Reviewer${reviewersStillNeeded === 1 ? "" : "s"} required to satisfy the review round`,
-          );
-        }
+      }
 
       const reviewers = await tx.reviewer.findMany({
         where: {
@@ -289,45 +278,40 @@ export class ReviewerAssignmentsService {
         );
       }
 
-      this.assertNoAuthorConflicts(
-        context.manuscript,
-        reviewers,
-      );
-        // Auto-expire stale Reviewer invitations before determining
-        // which Reviewers already have an active assignment in this round.
-        await tx.reviewerAssignment.updateMany({
-          where: {
-            reviewRoundId: context.id,
-            active: true,
-            status: {
-              in: ["INVITATION_PENDING", "INVITATION_SENT"],
-            },
-            invitationResponse: "NO_RESPONSE",
-            invitationResponseDueAt: {
-              lt: new Date(),
-            },
+      this.assertNoAuthorConflicts(context.manuscript, reviewers);
+      // Auto-expire stale Reviewer invitations before determining
+      // which Reviewers already have an active assignment in this round.
+      await tx.reviewerAssignment.updateMany({
+        where: {
+          reviewRoundId: context.id,
+          active: true,
+          status: {
+            in: ["INVITATION_PENDING", "INVITATION_SENT"],
           },
-          data: {
-            status: "NO_RESPONSE",
-            active: false,
-            declineReason: "Invitation expired without a response.",
+          invitationResponse: "NO_RESPONSE",
+          invitationResponseDueAt: {
+            lt: new Date(),
           },
-        });
+        },
+        data: {
+          status: "NO_RESPONSE",
+          active: false,
+          declineReason: "Invitation expired without a response.",
+        },
+      });
 
-
-      const activeAssignments =
-        await tx.reviewerAssignment.findMany({
-          where: {
-            reviewRoundId: context.id,
-            reviewerId: {
-              in: reviewerIds,
-            },
-            active: true,
-            status: {
-              notIn: ["DECLINED", "CANCELLED", "COMPLETED"],
-            },
+      const activeAssignments = await tx.reviewerAssignment.findMany({
+        where: {
+          reviewRoundId: context.id,
+          reviewerId: {
+            in: reviewerIds,
           },
-        });
+          active: true,
+          status: {
+            notIn: ["DECLINED", "CANCELLED", "COMPLETED"],
+          },
+        },
+      });
 
       const activeByReviewerId = new Map(
         activeAssignments.map((assignment) => [
@@ -335,14 +319,13 @@ export class ReviewerAssignmentsService {
           assignment,
         ]),
       );
-      const draftAssignments =
-        await tx.reviewerAssignment.findMany({
-          where: {
-            reviewRoundId: context.id,
-            status: "DRAFT",
-            active: false,
-          },
-        });
+      const draftAssignments = await tx.reviewerAssignment.findMany({
+        where: {
+          reviewRoundId: context.id,
+          status: "DRAFT",
+          active: false,
+        },
+      });
 
       const draftByReviewerId = new Map(
         draftAssignments.map((assignment) => [
@@ -382,10 +365,7 @@ export class ReviewerAssignmentsService {
 
             const reviewDueAt = dto.reviewDueAt
               ? new Date(dto.reviewDueAt)
-              : addDays(
-                  now,
-                  context.manuscript.journal.defaultReviewDays,
-                );
+              : addDays(now, context.manuscript.journal.defaultReviewDays);
 
             if (reviewDueAt <= now) {
               throw new BadRequestException(
@@ -442,19 +422,8 @@ export class ReviewerAssignmentsService {
 
         if (!assignment) {
           assignment = draft
-            ? await this.activateDraftAssignment(
-                tx,
-                draft,
-                context,
-                dto,
-              )
-            : await this.createAssignment(
-                tx,
-                context,
-                reviewer,
-                dto,
-                user,
-              );
+            ? await this.activateDraftAssignment(tx, draft, context, dto)
+            : await this.createAssignment(tx, context, reviewer, dto, user);
         }
 
         assignments.push(assignment);
@@ -474,8 +443,7 @@ export class ReviewerAssignmentsService {
                   assignmentId: assignment.assignmentId,
                   reviewerId: reviewer.id,
                   roundNumber: context.roundNumber,
-                  sourceReviewerAssignmentId:
-                    draft?.sourceReviewerAssignmentId,
+                  sourceReviewerAssignmentId: draft?.sourceReviewerAssignmentId,
                 },
                 title: `Revised Manuscript Ready for Re-review - ${context.manuscript.manuscriptId}`,
                 body: [
@@ -596,16 +564,15 @@ export class ReviewerAssignmentsService {
         });
       }
 
-      const invitationCount =
-        await tx.reviewerAssignment.count({
-          where: {
-            reviewRoundId: context.id,
-            active: true,
-            status: {
-              notIn: ["DECLINED", "CANCELLED"],
-            },
+      const invitationCount = await tx.reviewerAssignment.count({
+        where: {
+          reviewRoundId: context.id,
+          active: true,
+          status: {
+            notIn: ["DECLINED", "CANCELLED"],
           },
-        });
+        },
+      });
 
       if (invitationCount < context.requiredReviewCount) {
         throw new ConflictException(
@@ -614,47 +581,40 @@ export class ReviewerAssignmentsService {
       }
 
       if (context.manuscript.status === "REVIEWER_SELECTION") {
-        const acceptedCount =
-          await tx.reviewerAssignment.count({
-            where: {
+        const acceptedCount = await tx.reviewerAssignment.count({
+          where: {
+            reviewRoundId: context.id,
+            active: true,
+            invitationResponse: "ACCEPTED",
+            confidentialityAgreementAccepted: true,
+          },
+        });
+
+        if (acceptedCount >= context.requiredReviewCount) {
+          const transitioned = await this.transitions.apply(tx, {
+            manuscriptId: context.manuscript.id,
+            action: "START_REVIEW",
+            actor: user,
+            reason: `${acceptedCount} Reviewers continued or accepted round ${context.roundNumber}.`,
+            metadata: {
               reviewRoundId: context.id,
-              active: true,
-              invitationResponse: "ACCEPTED",
-              confidentialityAgreementAccepted: true,
+              reviewerContinuity: true,
             },
           });
 
-        if (acceptedCount >= context.requiredReviewCount) {
-          const transitioned =
-            await this.transitions.apply(tx, {
-              manuscriptId: context.manuscript.id,
-              action: "START_REVIEW",
-              actor: user,
-              reason: `${acceptedCount} Reviewers continued or accepted round ${context.roundNumber}.`,
-              metadata: {
-                reviewRoundId: context.id,
-                reviewerContinuity: true,
-              },
-            });
-
-          recordedEmails.push(
-            ...transitioned.recordedEmails,
-          );
+          recordedEmails.push(...transitioned.recordedEmails);
         } else {
-          const transitioned =
-            await this.transitions.apply(tx, {
-              manuscriptId: context.manuscript.id,
-              action: "SEND_REVIEWER_INVITATIONS",
-              actor: user,
-              reason: `${invitationCount} Reviewer assignments confirmed for round ${context.roundNumber}; new Reviewer response required.`,
-              metadata: {
-                reviewRoundId: context.id,
-              },
-            });
+          const transitioned = await this.transitions.apply(tx, {
+            manuscriptId: context.manuscript.id,
+            action: "SEND_REVIEWER_INVITATIONS",
+            actor: user,
+            reason: `${invitationCount} Reviewer assignments confirmed for round ${context.roundNumber}; new Reviewer response required.`,
+            metadata: {
+              reviewRoundId: context.id,
+            },
+          });
 
-          recordedEmails.push(
-            ...transitioned.recordedEmails,
-          );
+          recordedEmails.push(...transitioned.recordedEmails);
         }
       }
       return {
@@ -750,14 +710,13 @@ export class ReviewerAssignmentsService {
         });
       }
 
-      const remainingAssignments =
-        await tx.reviewerAssignment.count({
-          where: {
-            reviewRoundId: assignment.reviewRound.id,
-            active: true,
-            status: { notIn: ["DECLINED", "CANCELLED"] },
-          },
-        });
+      const remainingAssignments = await tx.reviewerAssignment.count({
+        where: {
+          reviewRoundId: assignment.reviewRound.id,
+          active: true,
+          status: { notIn: ["DECLINED", "CANCELLED"] },
+        },
+      });
 
       let returnedToReviewerSelection = false;
 
@@ -825,8 +784,7 @@ export class ReviewerAssignmentsService {
           returnedToReviewerSelection,
           remainingAssignments,
         },
-        title:
-          `Reviewer Assignment Withdrawn - Manuscript ${assignment.manuscript.manuscriptId}`,
+        title: `Reviewer Assignment Withdrawn - Manuscript ${assignment.manuscript.manuscriptId}`,
         body: [
           `Dear ${assignment.reviewer.name},`,
           "",
@@ -877,9 +835,7 @@ export class ReviewerAssignmentsService {
     user: RequestUser,
   ) {
     if (user.activeRoleKey !== ROLE_KEYS.reviewer) {
-      throw new ForbiddenException(
-        "The active Reviewer workspace is required",
-      );
+      throw new ForbiddenException("The active Reviewer workspace is required");
     }
 
     const comment = dto.comment.trim();
@@ -964,12 +920,9 @@ export class ReviewerAssignmentsService {
       }
 
       if (
-        ![
-          "ACCEPTED",
-          "REVIEW_IN_PROGRESS",
-          "DUE_SOON",
-          "OVERDUE",
-        ].includes(assignment.status)
+        !["ACCEPTED", "REVIEW_IN_PROGRESS", "DUE_SOON", "OVERDUE"].includes(
+          assignment.status,
+        )
       ) {
         throw new ConflictException(
           "This Reviewer assignment can no longer be withdrawn",
@@ -977,9 +930,7 @@ export class ReviewerAssignmentsService {
       }
 
       if (assignment.reviewSubmittedAt) {
-        throw new ConflictException(
-          "A submitted review cannot be withdrawn",
-        );
+        throw new ConflictException("A submitted review cannot be withdrawn");
       }
 
       const now = new Date();
@@ -1014,22 +965,20 @@ export class ReviewerAssignmentsService {
         },
       });
 
-      const remainingAssignments =
-        await tx.reviewerAssignment.count({
-          where: {
-            reviewRoundId: assignment.reviewRound.id,
-            active: true,
-            status: {
-              notIn: ["DECLINED", "CANCELLED"],
-            },
+      const remainingAssignments = await tx.reviewerAssignment.count({
+        where: {
+          reviewRoundId: assignment.reviewRound.id,
+          active: true,
+          status: {
+            notIn: ["DECLINED", "CANCELLED"],
           },
-        });
+        },
+      });
 
       let returnedToReviewerSelection = false;
 
       if (
-        remainingAssignments <
-          assignment.reviewRound.requiredReviewCount &&
+        remainingAssignments < assignment.reviewRound.requiredReviewCount &&
         [
           "UNDER_REVIEW",
           "REVIEWS_PARTIALLY_RECEIVED",
@@ -1116,8 +1065,7 @@ export class ReviewerAssignmentsService {
           remainingAssignments,
         },
 
-        title:
-          `Reviewer Withdrew from Review - Manuscript ${assignment.manuscript.manuscriptId}`,
+        title: `Reviewer Withdrew from Review - Manuscript ${assignment.manuscript.manuscriptId}`,
 
         body: [
           "Dear Handling Editor,",
@@ -1164,10 +1112,8 @@ export class ReviewerAssignmentsService {
 
     return {
       assignment: result.withdrawn,
-      returnedToReviewerSelection:
-        result.returnedToReviewerSelection,
-      remainingAssignments:
-        result.remainingAssignments,
+      returnedToReviewerSelection: result.returnedToReviewerSelection,
+      remainingAssignments: result.remainingAssignments,
     };
   }
   async replace(id: string, dto: ReplaceReviewerDto, user: RequestUser) {
@@ -1298,8 +1244,7 @@ export class ReviewerAssignmentsService {
             status: "DRAFT",
           },
           title: `Reviewer preselection changed - ${previous.reviewRound.manuscript.manuscriptId}`,
-          body:
-            "A preselected Reviewer was replaced before invitations were sent.",
+          body: "A preselected Reviewer was replaced before invitations were sent.",
           recipients: [],
         });
 
@@ -1424,8 +1369,7 @@ export class ReviewerAssignmentsService {
           status: "INVITATION_SENT",
           active: true,
         },
-        title:
-          `Review Invitation Deadline Extended - Manuscript ${assignment.manuscript.manuscriptId}`,
+        title: `Review Invitation Deadline Extended - Manuscript ${assignment.manuscript.manuscriptId}`,
         body: [
           `Dear ${assignment.reviewer.name},`,
           "",
@@ -1491,7 +1435,7 @@ export class ReviewerAssignmentsService {
         where: { id },
         data: {
           status: "NO_RESPONSE",
-            active: false,
+          active: false,
           declineReason: "Invitation expired without a response.",
         },
       });
@@ -1599,21 +1543,14 @@ export class ReviewerAssignmentsService {
       }
       const responseAt = new Date();
 
-
       const acceptedReviewDueAt =
-
         dto.response === "ACCEPTED"
-
           ? addDays(
-
               responseAt,
 
               existing.manuscript.journal.defaultReviewDays,
-
             )
-
           : undefined;
-
 
       const responseUpdate = await tx.reviewerAssignment.updateMany({
         where: {
@@ -1629,9 +1566,9 @@ export class ReviewerAssignmentsService {
             dto.conflictOfInterestDeclaration.trim(),
           confidentialityAgreementAccepted:
             dto.response === "ACCEPTED" && dto.confidentialityAgreementAccepted,
-            ...(dto.response === "ACCEPTED"
-              ? { reviewDueAt: acceptedReviewDueAt }
-              : {}),
+          ...(dto.response === "ACCEPTED"
+            ? { reviewDueAt: acceptedReviewDueAt }
+            : {}),
           declineReason:
             dto.response === "DECLINED" ? dto.declineReason?.trim() : null,
           status: dto.response === "ACCEPTED" ? "ACCEPTED" : "DECLINED",
@@ -1664,16 +1601,15 @@ export class ReviewerAssignmentsService {
         }
 
         if (existing.replacementForId) {
-          const replacedAssignment =
-            await tx.reviewerAssignment.findUnique({
-              where: { id: existing.replacementForId },
-              select: {
-                id: true,
-                reviewerId: true,
-                invitationResponse: true,
-                active: true,
-              },
-            });
+          const replacedAssignment = await tx.reviewerAssignment.findUnique({
+            where: { id: existing.replacementForId },
+            select: {
+              id: true,
+              reviewerId: true,
+              invitationResponse: true,
+              active: true,
+            },
+          });
 
           if (replacedAssignment?.active) {
             await tx.reviewerAssignment.update({
@@ -1687,9 +1623,7 @@ export class ReviewerAssignmentsService {
               },
             });
 
-            if (
-              replacedAssignment.invitationResponse === "ACCEPTED"
-            ) {
+            if (replacedAssignment.invitationResponse === "ACCEPTED") {
               await tx.reviewer.update({
                 where: { id: replacedAssignment.reviewerId },
                 data: {
@@ -1801,9 +1735,7 @@ export class ReviewerAssignmentsService {
     user: RequestUser,
   ) {
     if (user.activeRoleKey !== ROLE_KEYS.reviewer) {
-      throw new ForbiddenException(
-        "The active Reviewer workspace is required",
-      );
+      throw new ForbiddenException("The active Reviewer workspace is required");
     }
 
     const assignment = await this.prisma.reviewerAssignment.findFirst({
@@ -1889,17 +1821,16 @@ export class ReviewerAssignmentsService {
       );
     }
 
-    const request =
-      await this.prisma.reviewDeadlineExtensionRequest.create({
-        data: {
-          reviewerAssignmentId: assignment.id,
-          requestedById: user.sub,
-          currentDueAt: assignment.reviewDueAt,
-          requestedDueAt,
-          reason,
-          status: "PENDING",
-        },
-      });
+    const request = await this.prisma.reviewDeadlineExtensionRequest.create({
+      data: {
+        reviewerAssignmentId: assignment.id,
+        requestedById: user.sub,
+        currentDueAt: assignment.reviewDueAt,
+        requestedDueAt,
+        reason,
+        status: "PENDING",
+      },
+    });
 
     const editor = assignment.manuscript.handlingEditorId
       ? await this.prisma.user.findUnique({
@@ -1981,14 +1912,13 @@ export class ReviewerAssignmentsService {
         throw new ConflictException("The review has already been submitted");
       }
 
-      const request =
-        await tx.reviewDeadlineExtensionRequest.findFirst({
-          where: {
-            id: requestId,
-            reviewerAssignmentId: assignment.id,
-            status: "PENDING",
-          },
-        });
+      const request = await tx.reviewDeadlineExtensionRequest.findFirst({
+        where: {
+          id: requestId,
+          reviewerAssignmentId: assignment.id,
+          status: "PENDING",
+        },
+      });
 
       if (!request) {
         throw new NotFoundException(
@@ -1998,16 +1928,15 @@ export class ReviewerAssignmentsService {
 
       const now = new Date();
 
-      const updatedRequest =
-        await tx.reviewDeadlineExtensionRequest.update({
-          where: { id: request.id },
-          data: {
-            status: "APPROVED",
-            decidedById: user.sub,
-            decidedAt: now,
-            decisionNote: dto.decisionNote?.trim() || null,
-          },
-        });
+      const updatedRequest = await tx.reviewDeadlineExtensionRequest.update({
+        where: { id: request.id },
+        data: {
+          status: "APPROVED",
+          decidedById: user.sub,
+          decidedAt: now,
+          decisionNote: dto.decisionNote?.trim() || null,
+        },
+      });
 
       await tx.reviewerAssignment.update({
         where: { id: assignment.id },
@@ -2090,14 +2019,13 @@ export class ReviewerAssignmentsService {
         throw new NotFoundException("Assignment not found");
       }
 
-      const request =
-        await tx.reviewDeadlineExtensionRequest.findFirst({
-          where: {
-            id: requestId,
-            reviewerAssignmentId: assignment.id,
-            status: "PENDING",
-          },
-        });
+      const request = await tx.reviewDeadlineExtensionRequest.findFirst({
+        where: {
+          id: requestId,
+          reviewerAssignmentId: assignment.id,
+          status: "PENDING",
+        },
+      });
 
       if (!request) {
         throw new NotFoundException(
@@ -2105,16 +2033,15 @@ export class ReviewerAssignmentsService {
         );
       }
 
-      const updatedRequest =
-        await tx.reviewDeadlineExtensionRequest.update({
-          where: { id: request.id },
-          data: {
-            status: "REJECTED",
-            decidedById: user.sub,
-            decidedAt: new Date(),
-            decisionNote: dto.decisionNote?.trim() || null,
-          },
-        });
+      const updatedRequest = await tx.reviewDeadlineExtensionRequest.update({
+        where: { id: request.id },
+        data: {
+          status: "REJECTED",
+          decidedById: user.sub,
+          decidedAt: new Date(),
+          decisionNote: dto.decisionNote?.trim() || null,
+        },
+      });
 
       const recordedEmails = await this.events.record(tx, {
         actor: user,
@@ -2305,17 +2232,11 @@ export class ReviewerAssignmentsService {
 
     const responseDueAt = dto.invitationResponseDueAt
       ? new Date(dto.invitationResponseDueAt)
-      : addDays(
-          now,
-          context.manuscript.journal.defaultInvitationResponseDays,
-        );
+      : addDays(now, context.manuscript.journal.defaultInvitationResponseDays);
 
     const reviewDueAt = dto.reviewDueAt
       ? new Date(dto.reviewDueAt)
-      : addDays(
-          now,
-          context.manuscript.journal.defaultReviewDays,
-        );
+      : addDays(now, context.manuscript.journal.defaultReviewDays);
 
     if (responseDueAt <= now || reviewDueAt <= responseDueAt) {
       throw new BadRequestException(
@@ -2460,14 +2381,6 @@ function endOfUtcDay(value: Date) {
 function addDays(value: Date, days: number) {
   return new Date(value.getTime() + days * 86_400_000);
 }
-
-
-
-
-
-
-
-
 
 function formatReviewerWithdrawalReason(value: string) {
   switch (value) {

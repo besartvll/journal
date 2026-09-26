@@ -54,9 +54,7 @@ export default function RegisterPage() {
         acceptPrivacy,
       });
 
-      router.replace(
-        `/verify-email?email=${encodeURIComponent(result.email)}`,
-      );
+      router.replace(`/verify-email?email=${encodeURIComponent(result.email)}`);
     } catch (registrationError) {
       setError(
         registrationError instanceof Error
@@ -114,17 +112,12 @@ export default function RegisterPage() {
         </Field>
 
         <p className="text-xs leading-5 text-stone-500">
-          Use at least 12 characters. Your account will become available
-          after your email address has been verified.
+          Use at least 12 characters. Your account will become available after
+          your email address has been verified.
         </p>
 
         <label className="flex items-start gap-3 text-sm text-stone-700">
-          <input
-            name="acceptTerms"
-            type="checkbox"
-            className="mt-1"
-            required
-          />
+          <input name="acceptTerms" type="checkbox" className="mt-1" required />
           <span>
             I agree to the{" "}
             <Link

@@ -42,7 +42,7 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
     "Administration",
     "Roles",
   ),
-route(
+  route(
     "/admin/audit-log",
     [ROLE_KEYS.systemAdministrator, ROLE_KEYS.readOnlyAuditor],
     PERMISSIONS.auditRead,
@@ -67,23 +67,23 @@ route(
     "Editorial",
     "Submissions",
   ),
-    route(
-      "/editor/publication",
-      [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
-      PERMISSIONS.publicationManage,
-      "Publication",
-      "Editorial",
-      "Publication",
-    ),
+  route(
+    "/editor/publication",
+    [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
+    PERMISSIONS.publicationManage,
+    "Publication",
+    "Editorial",
+    "Publication",
+  ),
 
-    route(
-      "/editor/reviewer-applications",
-      [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
-      PERMISSIONS.reviewersManage,
-      "Reviewer applications",
-      "Editorial",
-      "Reviewer applications",
-    ),
+  route(
+    "/editor/reviewer-applications",
+    [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
+    PERMISSIONS.reviewersManage,
+    "Reviewer applications",
+    "Editorial",
+    "Reviewer applications",
+  ),
 
   route(
     "/handling-editor/dashboard",
@@ -122,10 +122,7 @@ route(
   route(
     "/dashboard",
     [ROLE_KEYS.registeredUser, ROLE_KEYS.author],
-    [
-      PERMISSIONS.dashboardRegisteredUser,
-      PERMISSIONS.dashboardAuthor,
-    ],
+    [PERMISSIONS.dashboardRegisteredUser, PERMISSIONS.dashboardAuthor],
     "User dashboard",
     "My workspace",
     "Dashboard",
@@ -218,10 +215,7 @@ route(
       ROLE_KEYS.managingEditor,
       ROLE_KEYS.handlingEditor,
     ],
-    [
-      PERMISSIONS.reviewsViewAssigned,
-      PERMISSIONS.reviewersInvite,
-    ],
+    [PERMISSIONS.reviewsViewAssigned, PERMISSIONS.reviewersInvite],
     "Review schedule",
     "Editorial",
     "Schedule",
@@ -325,8 +319,8 @@ export function isWorkspaceRedirectAllowed(
 
   return Boolean(
     metadata &&
-      metadata.workspace.includes(activeRoleKey as RoleKey) &&
-      hasAnyPermission(permissions, metadata.requiredPermission),
+    metadata.workspace.includes(activeRoleKey as RoleKey) &&
+    hasAnyPermission(permissions, metadata.requiredPermission),
   );
 }
 
@@ -360,7 +354,8 @@ function navLabel(routePath: string, title: string) {
 function navIcon(routePath: string): NavigationConfig["icon"] {
   if (routePath === "/profile") return "profile";
   if (routePath.endsWith("/dashboard")) return "dashboard";
-  if (routePath === "/admin/journals" || routePath === "/editor/journals") return "journals";
+  if (routePath === "/admin/journals" || routePath === "/editor/journals")
+    return "journals";
   if (routePath === "/manuscripts") return "manuscripts";
   if (routePath.includes("submissions") || routePath.includes("manuscripts")) {
     return "manuscripts";

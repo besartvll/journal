@@ -119,9 +119,7 @@ export class ProductionService {
             ["UPLOADED", "APPROVED"].includes(file.processingStatus),
         );
 
-      const linkedIds = new Set(
-        linkedFiles.map(({ file }) => file.id),
-      );
+      const linkedIds = new Set(linkedFiles.map(({ file }) => file.id));
 
       const directFiles = decisionVersion.files
         .filter(
@@ -136,32 +134,25 @@ export class ProductionService {
           inherited: false,
         }));
 
-      const effectiveFiles = [
-        ...linkedFiles,
-        ...directFiles,
-      ];
+      const effectiveFiles = [...linkedFiles, ...directFiles];
 
       const productionSource =
         effectiveFiles.find(
           ({ file, inherited }) =>
-            file.category === "CLEAN_REVISION" &&
-            !inherited,
+            file.category === "CLEAN_REVISION" && !inherited,
         )?.file ??
         effectiveFiles.find(
           ({ file, inherited }) =>
-            file.category === "REVISED_MANUSCRIPT" &&
-            !inherited,
+            file.category === "REVISED_MANUSCRIPT" && !inherited,
         )?.file ??
         effectiveFiles.find(
-            ({ file, inherited }) =>
-              file.category === "ORIGINAL_MANUSCRIPT" &&
-              !inherited,
-          )?.file ??
-          effectiveFiles.find(
-            ({ file, inherited }) =>
-              file.category === "ANONYMOUS_MANUSCRIPT" &&
-              !inherited,
-          )?.file;
+          ({ file, inherited }) =>
+            file.category === "ORIGINAL_MANUSCRIPT" && !inherited,
+        )?.file ??
+        effectiveFiles.find(
+          ({ file, inherited }) =>
+            file.category === "ANONYMOUS_MANUSCRIPT" && !inherited,
+        )?.file;
 
       if (!productionSource) {
         throw new ConflictException(
@@ -169,12 +160,11 @@ export class ProductionService {
         );
       }
 
-      const existing =
-        await tx.productionRecord.findUnique({
-          where: {
-            manuscriptId: manuscript.id,
-          },
-        });
+      const existing = await tx.productionRecord.findUnique({
+        where: {
+          manuscriptId: manuscript.id,
+        },
+      });
 
       if (existing) {
         throw new ConflictException(
@@ -184,25 +174,14 @@ export class ProductionService {
 
       const metadataSnapshot =
         decisionVersion.metadataSnapshot &&
-        typeof decisionVersion.metadataSnapshot ===
-          "object" &&
-        !Array.isArray(
-          decisionVersion.metadataSnapshot,
-        )
-          ? (decisionVersion.metadataSnapshot as Record<
-              string,
-              unknown
-            >)
+        typeof decisionVersion.metadataSnapshot === "object" &&
+        !Array.isArray(decisionVersion.metadataSnapshot)
+          ? (decisionVersion.metadataSnapshot as Record<string, unknown>)
           : {};
 
-      const snapshotKeywords = Array.isArray(
-        metadataSnapshot.keywords,
-      )
+      const snapshotKeywords = Array.isArray(metadataSnapshot.keywords)
         ? metadataSnapshot.keywords
-            .filter(
-              (value): value is string =>
-                typeof value === "string",
-            )
+            .filter((value): value is string => typeof value === "string")
             .map((value) => value.trim())
             .filter(Boolean)
         : [];
@@ -210,79 +189,56 @@ export class ProductionService {
       const keywords =
         snapshotKeywords.length > 0
           ? snapshotKeywords
-          : manuscript.keywords.map(
-              (entry) => entry.keyword.value,
-            );
+          : manuscript.keywords.map((entry) => entry.keyword.value);
 
-      const authors = manuscript.authors.map(
-        (entry) => {
-          const firstName =
-            entry.firstNameSnapshot?.trim() ||
-            entry.author.firstName;
+      const authors = manuscript.authors.map((entry) => {
+        const firstName =
+          entry.firstNameSnapshot?.trim() || entry.author.firstName;
 
-          const lastName =
-            entry.lastNameSnapshot?.trim() ||
-            entry.author.lastName;
+        const lastName =
+          entry.lastNameSnapshot?.trim() || entry.author.lastName;
 
-          return {
-            authorOrder: entry.authorOrder,
-            authorRole: entry.authorRole,
-            isCorresponding:
-              entry.isCorresponding,
-            firstName,
-            lastName,
-            fullName: [firstName, lastName]
-              .filter(Boolean)
-              .join(" "),
-            email:
-              entry.emailSnapshot?.trim() ||
-              entry.author.email,
-            affiliation:
-              entry.affiliation?.trim() ||
-              entry.institutionSnapshot?.trim() ||
-              entry.author.institution ||
-              null,
-            institution:
-              entry.institutionSnapshot?.trim() ||
-              entry.author.institution ||
-              null,
-            academicTitle:
-              entry.academicTitleSnapshot?.trim() ||
-              entry.author.academicTitle ||
-              null,
-            address:
-              entry.addressSnapshot?.trim() ||
-              entry.author.address ||
-              null,
-            country:
-              entry.countrySnapshot?.trim() ||
-              entry.author.country ||
-              null,
-            orcid:
-              entry.orcidSnapshot?.trim() ||
-              entry.author.orcid ||
-              null,
-            contributionStatement:
-              entry.contributionStatement?.trim() ||
-              null,
-          };
-        },
-      );
+        return {
+          authorOrder: entry.authorOrder,
+          authorRole: entry.authorRole,
+          isCorresponding: entry.isCorresponding,
+          firstName,
+          lastName,
+          fullName: [firstName, lastName].filter(Boolean).join(" "),
+          email: entry.emailSnapshot?.trim() || entry.author.email,
+          affiliation:
+            entry.affiliation?.trim() ||
+            entry.institutionSnapshot?.trim() ||
+            entry.author.institution ||
+            null,
+          institution:
+            entry.institutionSnapshot?.trim() ||
+            entry.author.institution ||
+            null,
+          academicTitle:
+            entry.academicTitleSnapshot?.trim() ||
+            entry.author.academicTitle ||
+            null,
+          address:
+            entry.addressSnapshot?.trim() || entry.author.address || null,
+          country:
+            entry.countrySnapshot?.trim() || entry.author.country || null,
+          orcid: entry.orcidSnapshot?.trim() || entry.author.orcid || null,
+          contributionStatement: entry.contributionStatement?.trim() || null,
+        };
+      });
 
       const correspondingAuthor =
-        authors.find(
-          (author) => author.isCorresponding,
-        ) ?? null;
+        authors.find((author) => author.isCorresponding) ?? null;
 
-      const reviewRoundCount =
-        await tx.reviewRound.count({
-          where: {
-            manuscriptId: manuscript.id,
-            status: {
-              not: "CANCELLED",
-            },
+      const reviewRoundCount = await tx.reviewRound.count({
+        where: {
+          manuscriptId: manuscript.id,
+          status: {
+            not: "CANCELLED",
           },
-        });
+        },
+      });
 
       const productionPackageSnapshot = {
         schemaVersion: 1,
@@ -290,228 +246,180 @@ export class ProductionService {
 
         manuscript: {
           id: manuscript.id,
-          manuscriptId:
-            manuscript.manuscriptId,
-          acceptedVersionId:
-            decisionVersion.id,
-          acceptedVersionCode:
-            decisionVersion.versionId,
-          acceptedVersionNumber:
-            decisionVersion.versionNumber,
-          title:
-            decisionVersion.titleSnapshot,
-          abstract:
-            decisionVersion.abstractSnapshot,
+          manuscriptId: manuscript.manuscriptId,
+          acceptedVersionId: decisionVersion.id,
+          acceptedVersionCode: decisionVersion.versionId,
+          acceptedVersionNumber: decisionVersion.versionNumber,
+          title: decisionVersion.titleSnapshot,
+          abstract: decisionVersion.abstractSnapshot,
           keywords,
-          jelClassification:
-            manuscript.jelCodes
-              .map((entry) => ({
-                code: entry.jelCode.code,
-                label: entry.jelCode.label,
-              }))
-              .sort((a, b) =>
-                a.code.localeCompare(b.code),
-              ),
+          jelClassification: manuscript.jelCodes
+            .map((entry) => ({
+              code: entry.jelCode.code,
+              label: entry.jelCode.label,
+            }))
+            .sort((a, b) => a.code.localeCompare(b.code)),
         },
 
         authors,
         correspondingAuthor,
 
         declarations: {
-          ethicalDeclarations:
-            manuscript.ethicalDeclarations?.trim() ||
-            null,
-          fundingInformation:
-            manuscript.fundingInformation?.trim() ||
-            null,
-          conflictOfInterest:
-            manuscript.conflictOfInterest?.trim() ||
-            null,
-          dataAvailability:
-            manuscript.dataAvailability?.trim() ||
-            null,
-          originalityConfirmed:
-            manuscript.originalityConfirmed,
-          notUnderReviewElsewhere:
-            manuscript.notUnderReviewElsewhere,
+          ethicalDeclarations: manuscript.ethicalDeclarations?.trim() || null,
+          fundingInformation: manuscript.fundingInformation?.trim() || null,
+          conflictOfInterest: manuscript.conflictOfInterest?.trim() || null,
+          dataAvailability: manuscript.dataAvailability?.trim() || null,
+          originalityConfirmed: manuscript.originalityConfirmed,
+          notUnderReviewElsewhere: manuscript.notUnderReviewElsewhere,
         },
 
         timeline: {
           originalSubmissionDate:
-            manuscript.submissionDate?.toISOString() ??
-            null,
+            manuscript.submissionDate?.toISOString() ?? null,
           reviewRoundCount,
-          acceptanceDate:
-            acceptDecision.decisionDate.toISOString(),
-          publicationDate:
-            manuscript.publicationDate?.toISOString() ??
-            null,
+          acceptanceDate: acceptDecision.decisionDate.toISOString(),
+          publicationDate: manuscript.publicationDate?.toISOString() ?? null,
         },
 
         productionSource: {
           id: productionSource.id,
-          category:
-            productionSource.category,
-          originalFilename:
-            productionSource.originalFilename,
-          mimeType:
-            productionSource.mimeType,
-          sizeBytes:
-            productionSource.sizeBytes.toString(),
-          checksum:
-            productionSource.checksum,
-          storagePath:
-            productionSource.storagePath,
-          acceptedVersionId:
-            decisionVersion.id,
-          acceptedVersionCode:
-            decisionVersion.versionId,
+          category: productionSource.category,
+          originalFilename: productionSource.originalFilename,
+          mimeType: productionSource.mimeType,
+          sizeBytes: productionSource.sizeBytes.toString(),
+          checksum: productionSource.checksum,
+          storagePath: productionSource.storagePath,
+          acceptedVersionId: decisionVersion.id,
+          acceptedVersionCode: decisionVersion.versionId,
         },
 
         acceptanceDecision: {
           id: acceptDecision.id,
-          decisionDate:
-            acceptDecision.decisionDate.toISOString(),
-          decisionType:
-            acceptDecision.decisionType,
+          decisionDate: acceptDecision.decisionDate.toISOString(),
+          decisionType: acceptDecision.decisionType,
         },
       };
 
-      const productionRecord =
-        await tx.productionRecord.create({
-          data: {
-            manuscriptId: manuscript.id,
-            status: "COPYEDITING",
-            acceptedSourceFileId:
-              productionSource.id,
-            productionPackageSnapshot:
-              productionPackageSnapshot as Prisma.InputJsonValue,
-            copyeditingStartedAt: new Date(),
-          },
-        });
-
-      const transitioned =
-        await this.transitions.apply(tx, {
+      const productionRecord = await tx.productionRecord.create({
+        data: {
           manuscriptId: manuscript.id,
-          action: "START_COPYEDITING",
-          actor: user,
-          reason:
-            "Production and copyediting started for the accepted manuscript.",
-          metadata: {
-            productionRecordId:
-              productionRecord.id,
-            acceptedSourceFileId:
-              productionSource.id,
-            acceptedVersionId:
-              decisionVersion.id,
-            acceptedVersionCode:
-              decisionVersion.versionId,
-          },
-        });
+          status: "COPYEDITING",
+          acceptedSourceFileId: productionSource.id,
+          productionPackageSnapshot:
+            productionPackageSnapshot as Prisma.InputJsonValue,
+          copyeditingStartedAt: new Date(),
+        },
+      });
+
+      const transitioned = await this.transitions.apply(tx, {
+        manuscriptId: manuscript.id,
+        action: "START_COPYEDITING",
+        actor: user,
+        reason:
+          "Production and copyediting started for the accepted manuscript.",
+        metadata: {
+          productionRecordId: productionRecord.id,
+          acceptedSourceFileId: productionSource.id,
+          acceptedVersionId: decisionVersion.id,
+          acceptedVersionCode: decisionVersion.versionId,
+        },
+      });
 
       return {
         productionRecord,
         productionPackageSnapshot,
-        recordedEmails:
-          transitioned.recordedEmails,
+        recordedEmails: transitioned.recordedEmails,
       };
     });
 
-    await this.events.dispatch(
-      result.recordedEmails,
-    );
+    await this.events.dispatch(result.recordedEmails);
 
     return {
       ...result.productionRecord,
-      productionPackageSnapshot:
-        result.productionPackageSnapshot,
+      productionPackageSnapshot: result.productionPackageSnapshot,
     };
   }
 
-  async getAuthorProof(
-    manuscriptId: string,
-    user: RequestUser,
-  ) {
-    const production =
-      await this.prisma.productionRecord.findFirst({
-        where: {
-          manuscriptId,
-          proofsSentAt: {
-            not: null,
+  async getAuthorProof(manuscriptId: string, user: RequestUser) {
+    const production = await this.prisma.productionRecord.findFirst({
+      where: {
+        manuscriptId,
+        proofsSentAt: {
+          not: null,
+        },
+        proofFileId: {
+          not: null,
+        },
+        manuscript: {
+          deletedAt: null,
+          status: {
+            in: [
+              "PROOFS_SENT",
+              "PROOF_CORRECTIONS_RECEIVED",
+              "READY_FOR_PUBLICATION",
+              "PUBLISHED",
+            ],
           },
-          proofFileId: {
-            not: null,
-          },
-          manuscript: {
-            deletedAt: null,
-            status: {
-              in: [
-                "PROOFS_SENT",
-                "PROOF_CORRECTIONS_RECEIVED",
-                "READY_FOR_PUBLICATION",
-                "PUBLISHED",
-              ],
+          OR: [
+            {
+              createdById: user.sub,
             },
-            OR: [
-              {
-                createdById: user.sub,
-              },
-              {
-                authors: {
-                  some: {
-                    author: {
-                      userId: user.sub,
-                    },
+            {
+              authors: {
+                some: {
+                  author: {
+                    userId: user.sub,
                   },
                 },
               },
-            ],
+            },
+          ],
+        },
+      },
+      select: {
+        id: true,
+        manuscriptId: true,
+        proofFileId: true,
+        authorAnnotatedProofFileId: true,
+        proofsSentAt: true,
+        authorProofStatus: true,
+        authorProofRespondedAt: true,
+        authorProofApprovedAt: true,
+        authorCorrectionNotes: true,
+        correctionsAt: true,
+        readyForPublicationAt: true,
+        publishedAt: true,
+        manuscript: {
+          select: {
+            createdById: true,
           },
         },
-        select: {
-          id: true,
-          manuscriptId: true,
-          proofFileId: true,
-          authorAnnotatedProofFileId: true,
-          proofsSentAt: true,
-          authorProofStatus: true,
-          authorProofRespondedAt: true,
-          authorProofApprovedAt: true,
-          authorCorrectionNotes: true,
-          correctionsAt: true,
-          readyForPublicationAt: true,
-          publishedAt: true,
-          manuscript: {
-            select: {
-              createdById: true,
-            },
-          },
-          proofFile: {
-            select: {
-              id: true,
-              originalFilename: true,
-              mimeType: true,
-              sizeBytes: true,
-              category: true,
-              processingStatus: true,
-              active: true,
-              deletedAt: true,
-            },
-          },
-          authorAnnotatedProofFile: {
-            select: {
-              id: true,
-              originalFilename: true,
-              mimeType: true,
-              sizeBytes: true,
-              category: true,
-              processingStatus: true,
-              active: true,
-              deletedAt: true,
-            },
+        proofFile: {
+          select: {
+            id: true,
+            originalFilename: true,
+            mimeType: true,
+            sizeBytes: true,
+            category: true,
+            processingStatus: true,
+            active: true,
+            deletedAt: true,
           },
         },
-      });
+        authorAnnotatedProofFile: {
+          select: {
+            id: true,
+            originalFilename: true,
+            mimeType: true,
+            sizeBytes: true,
+            category: true,
+            processingStatus: true,
+            active: true,
+            deletedAt: true,
+          },
+        },
+      },
+    });
 
     if (
       !production ||
@@ -530,59 +438,43 @@ export class ProductionService {
       productionRecordId: production.id,
       manuscriptId: production.manuscriptId,
       proofFileId: production.proofFileId,
-      authorAnnotatedProofFileId:
-        production.authorAnnotatedProofFileId,
+      authorAnnotatedProofFileId: production.authorAnnotatedProofFileId,
       authorAnnotatedProofFile:
         production.authorAnnotatedProofFile &&
         production.authorAnnotatedProofFile.active &&
         !production.authorAnnotatedProofFile.deletedAt &&
-        production.authorAnnotatedProofFile.processingStatus ===
-          "UPLOADED" &&
+        production.authorAnnotatedProofFile.processingStatus === "UPLOADED" &&
         production.authorAnnotatedProofFile.category ===
           "AUTHOR_ANNOTATED_PROOF"
           ? {
               id: production.authorAnnotatedProofFile.id,
               originalFilename:
                 production.authorAnnotatedProofFile.originalFilename,
-              mimeType:
-                production.authorAnnotatedProofFile.mimeType,
-              sizeBytes: Number(
-                production.authorAnnotatedProofFile.sizeBytes,
-              ),
-              category:
-                production.authorAnnotatedProofFile.category,
+              mimeType: production.authorAnnotatedProofFile.mimeType,
+              sizeBytes: Number(production.authorAnnotatedProofFile.sizeBytes),
+              category: production.authorAnnotatedProofFile.category,
             }
           : null,
       proofsSentAt: production.proofsSentAt,
       authorProofStatus: production.authorProofStatus,
-      authorProofRespondedAt:
-        production.authorProofRespondedAt,
-      authorProofApprovedAt:
-        production.authorProofApprovedAt,
-      authorCorrectionNotes:
-        production.authorCorrectionNotes,
+      authorProofRespondedAt: production.authorProofRespondedAt,
+      authorProofApprovedAt: production.authorProofApprovedAt,
+      authorCorrectionNotes: production.authorCorrectionNotes,
       correctionsAt: production.correctionsAt,
-      readyForPublicationAt:
-        production.readyForPublicationAt,
+      readyForPublicationAt: production.readyForPublicationAt,
       publishedAt: production.publishedAt,
       canRespond:
         production.manuscript.createdById === user.sub &&
         production.authorProofStatus === "AWAITING_AUTHOR",
       proof: {
         id: production.proofFile.id,
-        originalFilename:
-          production.proofFile.originalFilename,
+        originalFilename: production.proofFile.originalFilename,
         mimeType: production.proofFile.mimeType,
-        sizeBytes: Number(
-          production.proofFile.sizeBytes,
-        ),
+        sizeBytes: Number(production.proofFile.sizeBytes),
       },
     };
   }
-  async sendProofs(
-    manuscriptId: string,
-    user: RequestUser,
-  ) {
+  async sendProofs(manuscriptId: string, user: RequestUser) {
     const result = await this.prisma.$transaction(async (tx) => {
       const production = await tx.productionRecord.findFirst({
         where: {
@@ -591,10 +483,7 @@ export class ProductionService {
           manuscript: {
             deletedAt: null,
             status: {
-              in: [
-                "IN_COPYEDITING",
-                "PROOF_CORRECTIONS_RECEIVED",
-              ],
+              in: ["IN_COPYEDITING", "PROOF_CORRECTIONS_RECEIVED"],
             },
             journalId:
               user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
@@ -686,7 +575,6 @@ export class ProductionService {
         );
       }
 
-
       if (
         production.proofsSentAt ||
         production.authorProofStatus !== "NOT_SENT"
@@ -696,37 +584,36 @@ export class ProductionService {
         );
       }
 
-      const managingEditorAssignment =
-        await tx.userRole.findFirst({
-          where: {
-            journalId: production.manuscript.journalId,
+      const managingEditorAssignment = await tx.userRole.findFirst({
+        where: {
+          journalId: production.manuscript.journalId,
+          active: true,
+          role: {
+            key: "MANAGING_EDITOR",
             active: true,
-            role: {
-              key: "MANAGING_EDITOR",
-              active: true,
-            },
-            user: {
-              active: true,
-              deletedAt: null,
+          },
+          user: {
+            active: true,
+            deletedAt: null,
+          },
+        },
+        include: {
+          user: {
+            select: {
+              fullName: true,
+              academicTitle: true,
             },
           },
-          include: {
-            user: {
-              select: {
-                fullName: true,
-                academicTitle: true,
-              },
-            },
+        },
+        orderBy: [
+          {
+            primary: "desc",
           },
-          orderBy: [
-            {
-              primary: "desc",
-            },
-            {
-              createdAt: "desc",
-            },
-          ],
-        });
+          {
+            createdAt: "desc",
+          },
+        ],
+      });
 
       if (!managingEditorAssignment) {
         throw new BadRequestException(
@@ -758,17 +645,14 @@ export class ProductionService {
       }
 
       const correctedProof =
-        production.manuscript.status ===
-        "PROOF_CORRECTIONS_RECEIVED";
+        production.manuscript.status === "PROOF_CORRECTIONS_RECEIVED";
 
       const journalName =
         production.manuscript.journal.shortName.trim() &&
         !production.manuscript.journal.name
           .toLowerCase()
           .includes(
-            `(${production.manuscript.journal.shortName
-              .trim()
-              .toLowerCase()})`,
+            `(${production.manuscript.journal.shortName.trim().toLowerCase()})`,
           )
           ? `${production.manuscript.journal.name} (${production.manuscript.journal.shortName.trim()})`
           : production.manuscript.journal.name;
@@ -815,13 +699,11 @@ export class ProductionService {
         actor: user,
         title: emailTitle,
         reason: emailBody,
-        recipients: production.manuscript.authors.map(
-          (entry) => ({
-            userId: entry.author.userId ?? undefined,
-            email: entry.author.email,
-            recipientType: "Author",
-          }),
-        ),
+        recipients: production.manuscript.authors.map((entry) => ({
+          userId: entry.author.userId ?? undefined,
+          email: entry.author.email,
+          recipientType: "Author",
+        })),
         metadata: {
           productionRecordId: production.id,
           proofFileId: production.proofFileId,
@@ -857,7 +739,7 @@ export class ProductionService {
     user: RequestUser,
   ) {
     const correctionNotes = dto.correctionNotes?.trim() || null;
-const result = await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const production = await tx.productionRecord.findFirst({
         where: {
           manuscriptId,
@@ -905,8 +787,7 @@ const result = await this.prisma.$transaction(async (tx) => {
         Boolean(production.authorAnnotatedProofFile) &&
         production.authorAnnotatedProofFile?.active === true &&
         !production.authorAnnotatedProofFile?.deletedAt &&
-        production.authorAnnotatedProofFile?.processingStatus ===
-          "UPLOADED" &&
+        production.authorAnnotatedProofFile?.processingStatus === "UPLOADED" &&
         production.authorAnnotatedProofFile?.category ===
           "AUTHOR_ANNOTATED_PROOF";
 
@@ -986,8 +867,7 @@ const result = await this.prisma.$transaction(async (tx) => {
         metadata: {
           productionRecordId: production.id,
           proofFileId: production.proofFileId,
-          authorAnnotatedProofFileId:
-            production.authorAnnotatedProofFileId,
+          authorAnnotatedProofFileId: production.authorAnnotatedProofFileId,
           correctionNotes,
           respondedAt: respondedAt.toISOString(),
         },
@@ -1011,10 +891,7 @@ const result = await this.prisma.$transaction(async (tx) => {
       respondedAt: result.respondedAt,
     };
   }
-  async markReadyForPublication(
-    manuscriptId: string,
-    user: RequestUser,
-  ) {
+  async markReadyForPublication(manuscriptId: string, user: RequestUser) {
     const result = await this.prisma.$transaction(async (tx) => {
       const production = await tx.productionRecord.findFirst({
         where: {
@@ -1122,17 +999,12 @@ const result = await this.prisma.$transaction(async (tx) => {
 
     return {
       productionRecordId: result.productionRecordId,
-      finalApprovedProofFileId:
-        result.finalApprovedProofFileId,
-      readyForPublicationAt:
-        result.readyForPublicationAt,
+      finalApprovedProofFileId: result.finalApprovedProofFileId,
+      readyForPublicationAt: result.readyForPublicationAt,
       status: result.status,
     };
   }
-  async publicationOptions(
-    manuscriptId: string,
-    user: RequestUser,
-  ) {
+  async publicationOptions(manuscriptId: string, user: RequestUser) {
     const manuscript = await this.prisma.manuscript.findFirst({
       where: {
         id: manuscriptId,
@@ -1152,10 +1024,7 @@ const result = await this.prisma.$transaction(async (tx) => {
             name: true,
             shortName: true,
             volumes: {
-              orderBy: [
-                { year: "desc" },
-                { number: "desc" },
-              ],
+              orderBy: [{ year: "desc" }, { number: "desc" }],
               select: {
                 id: true,
                 number: true,
@@ -1179,9 +1048,7 @@ const result = await this.prisma.$transaction(async (tx) => {
     });
 
     if (!manuscript) {
-      throw new NotFoundException(
-        "Manuscript not found for publication.",
-      );
+      throw new NotFoundException("Manuscript not found for publication.");
     }
 
     return {
@@ -1228,15 +1095,11 @@ const result = await this.prisma.$transaction(async (tx) => {
       });
 
       if (!production) {
-        throw new NotFoundException(
-          "Publication record not found.",
-        );
+        throw new NotFoundException("Publication record not found.");
       }
 
-      let resolvedVolumeId =
-        dto.volumeId ?? production.volumeId;
-      let resolvedIssueId =
-        dto.issueId ?? production.issueId;
+      let resolvedVolumeId = dto.volumeId ?? production.volumeId;
+      let resolvedIssueId = dto.issueId ?? production.issueId;
 
       if (dto.issueId) {
         const issue = await tx.issue.findFirst({
@@ -1258,10 +1121,7 @@ const result = await this.prisma.$transaction(async (tx) => {
           );
         }
 
-        if (
-          dto.volumeId &&
-          dto.volumeId !== issue.volumeId
-        ) {
+        if (dto.volumeId && dto.volumeId !== issue.volumeId) {
           throw new BadRequestException(
             "The selected issue does not belong to the selected volume.",
           );
@@ -1286,22 +1146,15 @@ const result = await this.prisma.$transaction(async (tx) => {
           );
         }
 
-        if (
-          production.issueId &&
-          production.volumeId !== dto.volumeId
-        ) {
+        if (production.issueId && production.volumeId !== dto.volumeId) {
           resolvedIssueId = null;
         }
       }
 
       if (
         production.doi &&
-        (
-          (dto.volumeId !== undefined &&
-            dto.volumeId !== production.volumeId) ||
-          (dto.issueId !== undefined &&
-            dto.issueId !== production.issueId)
-        )
+        ((dto.volumeId !== undefined && dto.volumeId !== production.volumeId) ||
+          (dto.issueId !== undefined && dto.issueId !== production.issueId))
       ) {
         throw new ConflictException(
           "Volume and Issue cannot be changed after a DOI has been allocated.",
@@ -1321,11 +1174,7 @@ const result = await this.prisma.$transaction(async (tx) => {
             settings: {
               where: {
                 key: {
-                  in: [
-                    "doi.enabled",
-                    "doi.prefix",
-                    "doi.suffixPattern",
-                  ],
+                  in: ["doi.enabled", "doi.prefix", "doi.suffixPattern"],
                 },
               },
               select: {
@@ -1343,14 +1192,10 @@ const result = await this.prisma.$transaction(async (tx) => {
         }
 
         const doiSettings = new Map(
-          journal.settings.map((setting) => [
-            setting.key,
-            setting.value,
-          ]),
+          journal.settings.map((setting) => [setting.key, setting.value]),
         );
 
-        const doiEnabled =
-          doiSettings.get("doi.enabled") === true;
+        const doiEnabled = doiSettings.get("doi.enabled") === true;
 
         if (doiEnabled) {
           if (!resolvedVolumeId) {
@@ -1359,19 +1204,14 @@ const result = await this.prisma.$transaction(async (tx) => {
             );
           }
 
-          const prefixValue =
-            doiSettings.get("doi.prefix");
-          const patternValue =
-            doiSettings.get("doi.suffixPattern");
+          const prefixValue = doiSettings.get("doi.prefix");
+          const patternValue = doiSettings.get("doi.suffixPattern");
 
           const prefix =
-            typeof prefixValue === "string"
-              ? prefixValue.trim()
-              : "";
+            typeof prefixValue === "string" ? prefixValue.trim() : "";
 
           const suffixPattern =
-            typeof patternValue === "string" &&
-            patternValue.trim()
+            typeof patternValue === "string" && patternValue.trim()
               ? patternValue.trim()
               : "{JOURNAL}.{VOLUME2}.{ISSUE2}.{ARTICLE3}";
 
@@ -1386,8 +1226,7 @@ const result = await this.prisma.$transaction(async (tx) => {
               id: resolvedIssueId,
               volumeId: resolvedVolumeId,
               volume: {
-                journalId:
-                  production.manuscript.journalId,
+                journalId: production.manuscript.journalId,
               },
             },
             select: {
@@ -1439,20 +1278,14 @@ const result = await this.prisma.$transaction(async (tx) => {
           }
 
           const journalCode = (
-            journal.doiCode?.trim() ||
-            journal.shortName.trim()
+            journal.doiCode?.trim() || journal.shortName.trim()
           ).toLowerCase();
 
-          const volumeNumber =
-            issue.volume.number.padStart(2, "0");
+          const volumeNumber = issue.volume.number.padStart(2, "0");
 
-          const issueNumber =
-            issue.number.padStart(2, "0");
+          const issueNumber = issue.number.padStart(2, "0");
 
-          const articleNumber =
-            articleSequence
-              .toString()
-              .padStart(3, "0");
+          const articleNumber = articleSequence.toString().padStart(3, "0");
 
           const suffix = suffixPattern
             .replaceAll("{JOURNAL}", journalCode)
@@ -1475,7 +1308,7 @@ const result = await this.prisma.$transaction(async (tx) => {
           doi = `${prefix}/${suffix}`;
         }
       }
-const pageRange =
+      const pageRange =
         dto.pageRange !== undefined
           ? dto.pageRange.trim() || null
           : production.pageRange;
@@ -1485,19 +1318,18 @@ const pageRange =
           ? dto.publicUrl.trim() || null
           : production.publicUrl;
 
-      const updated =
-        await tx.productionRecord.update({
-          where: {
-            id: production.id,
-          },
-          data: {
-            doi,
-            volumeId: resolvedVolumeId,
-            issueId: resolvedIssueId,
-            pageRange,
-            publicUrl,
-          },
-        });
+      const updated = await tx.productionRecord.update({
+        where: {
+          id: production.id,
+        },
+        data: {
+          doi,
+          volumeId: resolvedVolumeId,
+          issueId: resolvedIssueId,
+          pageRange,
+          publicUrl,
+        },
+      });
 
       if (production.status === "PUBLISHED") {
         const publicationDate =
@@ -1532,10 +1364,7 @@ const pageRange =
       return updated;
     });
   }
-  async publishManuscript(
-    manuscriptId: string,
-    user: RequestUser,
-  ) {
+  async publishManuscript(manuscriptId: string, user: RequestUser) {
     const result = await this.prisma.$transaction(async (tx) => {
       const production = await tx.productionRecord.findFirst({
         where: {
@@ -1596,21 +1425,19 @@ const pageRange =
 
       const publishedAt = new Date();
 
-      const updatedProduction =
-        await tx.productionRecord.updateMany({
-          where: {
-            id: production.id,
-            manuscriptId,
-            status: "READY",
-            publishedAt: null,
-            finalApprovedProofFileId:
-              production.finalApprovedProofFileId,
-          },
-          data: {
-            status: "PUBLISHED",
-            publishedAt,
-          },
-        });
+      const updatedProduction = await tx.productionRecord.updateMany({
+        where: {
+          id: production.id,
+          manuscriptId,
+          status: "READY",
+          publishedAt: null,
+          finalApprovedProofFileId: production.finalApprovedProofFileId,
+        },
+        data: {
+          status: "PUBLISHED",
+          publishedAt,
+        },
+      });
 
       if (updatedProduction.count !== 1) {
         throw new ConflictException(
@@ -1618,17 +1445,16 @@ const pageRange =
         );
       }
 
-      const updatedManuscript =
-        await tx.manuscript.updateMany({
-          where: {
-            id: manuscriptId,
-            status: "READY_FOR_PUBLICATION",
-            deletedAt: null,
-          },
-          data: {
-            publicationDate: publishedAt,
-          },
-        });
+      const updatedManuscript = await tx.manuscript.updateMany({
+        where: {
+          id: manuscriptId,
+          status: "READY_FOR_PUBLICATION",
+          deletedAt: null,
+        },
+        data: {
+          publicationDate: publishedAt,
+        },
+      });
 
       if (updatedManuscript.count !== 1) {
         throw new ConflictException(
@@ -1662,12 +1488,10 @@ const pageRange =
         manuscriptId,
         action: "PUBLISH_MANUSCRIPT",
         actor: user,
-        reason:
-          "The final approved proof was published.",
+        reason: "The final approved proof was published.",
         metadata: {
           productionRecordId: production.id,
-          finalApprovedProofFileId:
-            production.finalApprovedProofFileId,
+          finalApprovedProofFileId: production.finalApprovedProofFileId,
           publishedAt: publishedAt.toISOString(),
           doi: production.doi,
           volumeId: production.volumeId,
@@ -1679,8 +1503,7 @@ const pageRange =
 
       return {
         productionRecordId: production.id,
-        finalApprovedProofFileId:
-          production.finalApprovedProofFileId,
+        finalApprovedProofFileId: production.finalApprovedProofFileId,
         publishedAt,
         status: "PUBLISHED" as const,
         recordedEmails: transitioned.recordedEmails,
@@ -1691,58 +1514,51 @@ const pageRange =
 
     return {
       productionRecordId: result.productionRecordId,
-      finalApprovedProofFileId:
-        result.finalApprovedProofFileId,
+      finalApprovedProofFileId: result.finalApprovedProofFileId,
       publishedAt: result.publishedAt,
       status: result.status,
     };
   }
-  async generateWorkingDocument(
-    manuscriptId: string,
-    user: RequestUser,
-  ) {
-    const production =
-      await this.prisma.productionRecord.findFirst({
-        where: {
-          manuscriptId,
-          status: "COPYEDITING",
-          manuscript: {
-            deletedAt: null,
-            journalId:
-              user.roleKeys.includes(
-                "SYSTEM_ADMINISTRATOR",
-              ) ||
-              !user.journalIds.length
-                ? undefined
-                : {
-                    in: user.journalIds,
-                  },
-          },
+  async generateWorkingDocument(manuscriptId: string, user: RequestUser) {
+    const production = await this.prisma.productionRecord.findFirst({
+      where: {
+        manuscriptId,
+        status: "COPYEDITING",
+        manuscript: {
+          deletedAt: null,
+          journalId:
+            user.roleKeys.includes("SYSTEM_ADMINISTRATOR") ||
+            !user.journalIds.length
+              ? undefined
+              : {
+                  in: user.journalIds,
+                },
         },
-        include: {
-          manuscript: {
-            select: {
-              id: true,
-              manuscriptId: true,
-              journal: {
-                select: {
-                  settings: {
-                    where: {
-                      key: "doi.enabled",
-                    },
-                    select: {
-                      key: true,
-                      value: true,
-                    },
+      },
+      include: {
+        manuscript: {
+          select: {
+            id: true,
+            manuscriptId: true,
+            journal: {
+              select: {
+                settings: {
+                  where: {
+                    key: "doi.enabled",
+                  },
+                  select: {
+                    key: true,
+                    value: true,
                   },
                 },
               },
             },
           },
-          acceptedSourceFile: true,
-          workingFile: true,
         },
-      });
+        acceptedSourceFile: true,
+        workingFile: true,
+      },
+    });
 
     if (!production) {
       throw new NotFoundException(
@@ -1750,12 +1566,9 @@ const pageRange =
       );
     }
 
-    const doiAllocationEnabled =
-      production.manuscript.journal.settings.some(
-        (setting) =>
-          setting.key === "doi.enabled" &&
-          setting.value === true,
-      );
+    const doiAllocationEnabled = production.manuscript.journal.settings.some(
+      (setting) => setting.key === "doi.enabled" && setting.value === true,
+    );
 
     if (doiAllocationEnabled && !production.doi) {
       throw new ConflictException(
@@ -1773,23 +1586,17 @@ const pageRange =
       return {
         productionRecordId: production.id,
         generated: false,
-        file: serializeProductionFile(
-          production.workingFile,
-        ),
+        file: serializeProductionFile(production.workingFile),
       };
     }
 
-    if (
-      production.copyeditedFileId ||
-      production.copyeditingCompletedAt
-    ) {
+    if (production.copyeditedFileId || production.copyeditingCompletedAt) {
       throw new ConflictException(
         "Production Working DOCX cannot be generated after copyediting has been completed",
       );
     }
 
-    const acceptedSource =
-      production.acceptedSourceFile;
+    const acceptedSource = production.acceptedSourceFile;
 
     if (!acceptedSource) {
       throw new ConflictException(
@@ -1815,202 +1622,139 @@ const pageRange =
 
     if (
       !production.productionPackageSnapshot ||
-      typeof production.productionPackageSnapshot !==
-        "object" ||
-      Array.isArray(
-        production.productionPackageSnapshot,
-      )
+      typeof production.productionPackageSnapshot !== "object" ||
+      Array.isArray(production.productionPackageSnapshot)
     ) {
       throw new ConflictException(
         "Production package snapshot is missing or invalid",
       );
     }
 
-    const rawSnapshot =
-      production.productionPackageSnapshot as Record<
-        string,
-        unknown
-      >;
+    const rawSnapshot = production.productionPackageSnapshot as Record<
+      string,
+      unknown
+    >;
 
     const timeline =
       rawSnapshot.timeline &&
       typeof rawSnapshot.timeline === "object" &&
       !Array.isArray(rawSnapshot.timeline)
-        ? (rawSnapshot.timeline as Record<
-            string,
-            unknown
-          >)
+        ? (rawSnapshot.timeline as Record<string, unknown>)
         : {};
 
     const normalizedSnapshot = {
       ...rawSnapshot,
       editorialHistory: {
         receivedAt:
-          typeof timeline.originalSubmissionDate ===
-          "string"
+          typeof timeline.originalSubmissionDate === "string"
             ? timeline.originalSubmissionDate
             : null,
         revisionCount:
-          typeof timeline.reviewRoundCount ===
-          "number"
+          typeof timeline.reviewRoundCount === "number"
             ? timeline.reviewRoundCount
             : null,
         acceptedAt:
-          typeof timeline.acceptanceDate ===
-          "string"
+          typeof timeline.acceptanceDate === "string"
             ? timeline.acceptanceDate
             : null,
         publishedAt: null,
       },
     } as unknown as ProductionPackageSnapshot;
 
-    const workingBuffer =
-      await this.productionDocuments.buildWorkingDocxBuffer(
-        {
-          storagePath:
-            acceptedSource.storagePath,
-          originalFilename:
-            acceptedSource.originalFilename,
-          mimeType:
-            acceptedSource.mimeType,
-        },
-        normalizedSnapshot,
-        production.doi,
-      );
+    const workingBuffer = await this.productionDocuments.buildWorkingDocxBuffer(
+      {
+        storagePath: acceptedSource.storagePath,
+        originalFilename: acceptedSource.originalFilename,
+        mimeType: acceptedSource.mimeType,
+      },
+      normalizedSnapshot,
+      production.doi,
+    );
 
-    const checksum =
-      createHash("sha256")
-        .update(workingBuffer)
-        .digest("hex");
+    const checksum = createHash("sha256").update(workingBuffer).digest("hex");
 
-    const objectId =
-      randomUUID();
+    const objectId = randomUUID();
 
     const manuscriptCode =
-      production.manuscript.manuscriptId ??
-      production.manuscript.id;
+      production.manuscript.manuscriptId ?? production.manuscript.id;
 
     const safeManuscriptCode =
       manuscriptCode
-        .replace(
-          /[^A-Za-z0-9._-]+/g,
-          "-",
-        )
-        .replace(
-          /^-+|-+$/g,
-          "",
-        ) || production.manuscript.id;
+        .replace(/[^A-Za-z0-9._-]+/g, "-")
+        .replace(/^-+|-+$/g, "") || production.manuscript.id;
 
-    const filename =
-      `${safeManuscriptCode}-Production-Working.docx`;
+    const filename = `${safeManuscriptCode}-Production-Working.docx`;
 
-    const generatedStorageFilename =
-      `${objectId}-${filename}`;
+    const generatedStorageFilename = `${objectId}-${filename}`;
 
-    const storagePath =
-      `manuscripts/${manuscriptId}/${acceptedSource.versionId}/production/working/${generatedStorageFilename}`;
+    const storagePath = `manuscripts/${manuscriptId}/${acceptedSource.versionId}/production/working/${generatedStorageFilename}`;
 
     const mimeType =
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-    await this.storage.putObjectBuffer(
-      storagePath,
-      workingBuffer,
-      mimeType,
-      {
-        sha256: checksum,
-        productionrecordid:
-          production.id,
-        sourcefileid:
-          acceptedSource.id,
-      },
-    );
+    await this.storage.putObjectBuffer(storagePath, workingBuffer, mimeType, {
+      sha256: checksum,
+      productionrecordid: production.id,
+      sourcefileid: acceptedSource.id,
+    });
 
     try {
-      const file =
-        await this.prisma.$transaction(
-          async (tx) => {
-            const created =
-              await tx.manuscriptFile.create({
-                data: {
-                  manuscriptId,
-                  versionId:
-                    acceptedSource.versionId,
-                  originalFilename:
-                    filename,
-                  generatedStorageFilename,
-                  mimeType,
-                  sizeBytes:
-                    BigInt(
-                      workingBuffer.length,
-                    ),
-                  checksum,
-                  uploadedById:
-                    user.sub,
-                  category:
-                    "PRODUCTION_WORKING_MANUSCRIPT",
-                  visibility:
-                    "PRODUCTION_ONLY",
-                  storagePath,
-                  processingStatus:
-                    "UPLOADED",
-                  metadataSanitizationNote:
-                    "Server-generated JEA Production Working DOCX.",
-                  metadata: {
-                    productionRecordId:
-                      production.id,
-                    productionStage:
-                      "COPYEDITING",
-                    acceptedSourceFileId:
-                      acceptedSource.id,
-                    generatedBy:
-                      user.sub,
-                  },
-                },
-              });
-
-            const linked =
-              await tx.productionRecord.updateMany({
-                where: {
-                  id: production.id,
-                  manuscriptId,
-                  status:
-                    "COPYEDITING",
-                  workingFileId:
-                    null,
-                  acceptedSourceFileId:
-                    acceptedSource.id,
-                },
-                data: {
-                  workingFileId:
-                    created.id,
-                },
-              });
-
-            if (linked.count !== 1) {
-              throw new ConflictException(
-                "The Production Working DOCX could not be linked because production changed during generation",
-              );
-            }
-
-            return created;
+      const file = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.manuscriptFile.create({
+          data: {
+            manuscriptId,
+            versionId: acceptedSource.versionId,
+            originalFilename: filename,
+            generatedStorageFilename,
+            mimeType,
+            sizeBytes: BigInt(workingBuffer.length),
+            checksum,
+            uploadedById: user.sub,
+            category: "PRODUCTION_WORKING_MANUSCRIPT",
+            visibility: "PRODUCTION_ONLY",
+            storagePath,
+            processingStatus: "UPLOADED",
+            metadataSanitizationNote:
+              "Server-generated JEA Production Working DOCX.",
+            metadata: {
+              productionRecordId: production.id,
+              productionStage: "COPYEDITING",
+              acceptedSourceFileId: acceptedSource.id,
+              generatedBy: user.sub,
+            },
           },
-        );
+        });
+
+        const linked = await tx.productionRecord.updateMany({
+          where: {
+            id: production.id,
+            manuscriptId,
+            status: "COPYEDITING",
+            workingFileId: null,
+            acceptedSourceFileId: acceptedSource.id,
+          },
+          data: {
+            workingFileId: created.id,
+          },
+        });
+
+        if (linked.count !== 1) {
+          throw new ConflictException(
+            "The Production Working DOCX could not be linked because production changed during generation",
+          );
+        }
+
+        return created;
+      });
 
       return {
-        productionRecordId:
-          production.id,
+        productionRecordId: production.id,
         generated: true,
-        file:
-          serializeProductionFile(
-            file,
-          ),
+        file: serializeProductionFile(file),
       };
     } catch (error) {
       try {
-        await this.storage.deleteObject(
-          storagePath,
-        );
+        await this.storage.deleteObject(storagePath);
       } catch {
         // Preserve the original database error.
       }
@@ -2024,12 +1768,9 @@ function serializeProductionFile<
   T extends {
     sizeBytes: bigint;
   },
->(
-  file: T,
-) {
+>(file: T) {
   return {
     ...file,
-    sizeBytes:
-      Number(file.sizeBytes),
+    sizeBytes: Number(file.sizeBytes),
   };
 }

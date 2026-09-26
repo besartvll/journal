@@ -520,8 +520,7 @@ describe("ReviewerAssignmentsService authorization", () => {
       }),
     });
 
-    const createData =
-      tx.reviewerAssignment.create.mock.calls[0][0].data;
+    const createData = tx.reviewerAssignment.create.mock.calls[0][0].data;
 
     expect(createData.invitationSentAt).toBeUndefined();
     expect(createData.invitationResponseDueAt).toBeUndefined();
@@ -651,10 +650,7 @@ describe("ReviewerAssignmentsService authorization", () => {
         update: jest.fn().mockResolvedValue(activatedA),
         create: jest.fn().mockResolvedValue(createdC),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        count: jest
-          .fn()
-          .mockResolvedValueOnce(2)
-          .mockResolvedValueOnce(2),
+        count: jest.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(2),
       },
     };
 
@@ -836,10 +832,7 @@ describe("ReviewerAssignmentsService authorization", () => {
         update: jest.fn().mockResolvedValue(activatedB),
         create: jest.fn(),
         updateMany: jest.fn(),
-        count: jest
-          .fn()
-          .mockResolvedValueOnce(2)
-          .mockResolvedValueOnce(0),
+        count: jest.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(0),
       },
     };
 
@@ -917,4 +910,3 @@ describe("ReviewerAssignmentsService authorization", () => {
     expect(result).toEqual([activeAssignment, activatedB]);
   });
 });
-

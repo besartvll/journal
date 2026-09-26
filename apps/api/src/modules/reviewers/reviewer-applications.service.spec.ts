@@ -1,7 +1,4 @@
-import {
-  BadRequestException,
-  NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ReviewerApplicationsService } from "./reviewer-applications.service";
 
@@ -21,11 +18,9 @@ const USER = {
   journalIds: [],
 };
 
-const APPLICATION_ID =
-  "22222222-2222-4222-8222-222222222222";
+const APPLICATION_ID = "22222222-2222-4222-8222-222222222222";
 
-const DOCUMENT_ID =
-  "33333333-3333-4333-8333-333333333333";
+const DOCUMENT_ID = "33333333-3333-4333-8333-333333333333";
 
 const CHECKSUM = "a".repeat(64);
 
@@ -44,13 +39,11 @@ function pendingDocument() {
     applicationId: APPLICATION_ID,
     documentType: "CV",
     originalFilename: "academic-cv.pdf",
-    generatedStorageFilename:
-      "generated-academic-cv.pdf",
+    generatedStorageFilename: "generated-academic-cv.pdf",
     mimeType: "application/pdf",
     sizeBytes: BigInt(1234),
     checksum: CHECKSUM,
-    storagePath:
-      `reviewer-applications/${APPLICATION_ID}/cv/generated-academic-cv.pdf`,
+    storagePath: `reviewer-applications/${APPLICATION_ID}/cv/generated-academic-cv.pdf`,
     active: false,
     uploadedAt: new Date(),
     deletedAt: null,
@@ -68,17 +61,13 @@ describe("ReviewerApplicationsService CV workflow", () => {
     process.env.S3_ACCESS_KEY = "test-access";
     process.env.S3_SECRET_KEY = "test-secret";
 
-    mockedGetSignedUrl.mockResolvedValue(
-      "http://storage.example/signed-url",
-    );
+    mockedGetSignedUrl.mockResolvedValue("http://storage.example/signed-url");
   });
 
   it("rejects unsupported CV MIME types", async () => {
     const prisma = {
       reviewerApplication: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableApplication()),
+        findFirst: jest.fn().mockResolvedValue(editableApplication()),
       },
       reviewerApplicationDocument: {
         create: jest.fn(),
@@ -103,9 +92,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
 
-    expect(
-      prisma.reviewerApplicationDocument.create,
-    ).not.toHaveBeenCalled();
+    expect(prisma.reviewerApplicationDocument.create).not.toHaveBeenCalled();
   });
 
   it("creates a pending CV document and returns a signed upload URL", async () => {
@@ -113,9 +100,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
 
     const prisma = {
       reviewerApplication: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableApplication()),
+        findFirst: jest.fn().mockResolvedValue(editableApplication()),
       },
       reviewerApplicationDocument: {
         create: jest.fn().mockResolvedValue(created),
@@ -138,9 +123,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
       USER as never,
     );
 
-    expect(
-      prisma.reviewerApplicationDocument.create,
-    ).toHaveBeenCalledWith({
+    expect(prisma.reviewerApplicationDocument.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         applicationId: APPLICATION_ID,
         documentType: "CV",
@@ -154,9 +137,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
 
     expect(mockedGetSignedUrl).toHaveBeenCalledTimes(1);
 
-    expect(result.uploadUrl).toBe(
-      "http://storage.example/signed-url",
-    );
+    expect(result.uploadUrl).toBe("http://storage.example/signed-url");
 
     expect(result.document.sizeBytes).toBe(1234);
 
@@ -171,9 +152,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
   it("rejects finalization when the pending CV does not exist", async () => {
     const prisma = {
       reviewerApplication: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableApplication()),
+        findFirst: jest.fn().mockResolvedValue(editableApplication()),
       },
       reviewerApplicationDocument: {
         findFirst: jest.fn().mockResolvedValue(null),
@@ -200,9 +179,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
 
     const prisma = {
       reviewerApplication: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableApplication()),
+        findFirst: jest.fn().mockResolvedValue(editableApplication()),
       },
       reviewerApplicationDocument: {
         findFirst: jest.fn().mockResolvedValue(document),
@@ -231,9 +208,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
         { checksum: CHECKSUM },
         USER as never,
       ),
-    ).rejects.toThrow(
-      "Uploaded CV size does not match",
-    );
+    ).rejects.toThrow("Uploaded CV size does not match");
   });
 
   it("rejects finalization when uploaded CV MIME type differs", async () => {
@@ -241,9 +216,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
 
     const prisma = {
       reviewerApplication: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableApplication()),
+        findFirst: jest.fn().mockResolvedValue(editableApplication()),
       },
       reviewerApplicationDocument: {
         findFirst: jest.fn().mockResolvedValue(document),
@@ -272,9 +245,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
         { checksum: CHECKSUM },
         USER as never,
       ),
-    ).rejects.toThrow(
-      "Uploaded CV type does not match",
-    );
+    ).rejects.toThrow("Uploaded CV type does not match");
   });
 
   it("rejects finalization when checksum verification fails", async () => {
@@ -282,9 +253,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
 
     const prisma = {
       reviewerApplication: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableApplication()),
+        findFirst: jest.fn().mockResolvedValue(editableApplication()),
       },
       reviewerApplicationDocument: {
         findFirst: jest.fn().mockResolvedValue(document),
@@ -313,9 +282,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
         { checksum: CHECKSUM },
         USER as never,
       ),
-    ).rejects.toThrow(
-      "Uploaded CV checksum could not be verified",
-    );
+    ).rejects.toThrow("Uploaded CV checksum could not be verified");
   });
 
   it("finalizes the new CV and deactivates the previously active CV", async () => {
@@ -332,24 +299,18 @@ describe("ReviewerApplicationsService CV workflow", () => {
         updateMany: jest.fn().mockResolvedValue({
           count: 1,
         }),
-        update: jest
-          .fn()
-          .mockResolvedValue(finalized),
+        update: jest.fn().mockResolvedValue(finalized),
       },
     };
 
     const prisma = {
       reviewerApplication: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableApplication()),
+        findFirst: jest.fn().mockResolvedValue(editableApplication()),
       },
       reviewerApplicationDocument: {
         findFirst: jest.fn().mockResolvedValue(document),
       },
-      $transaction: jest.fn((callback) =>
-        callback(tx),
-      ),
+      $transaction: jest.fn((callback) => callback(tx)),
     };
 
     const storage = {
@@ -374,9 +335,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
       USER as never,
     );
 
-    expect(
-      tx.reviewerApplicationDocument.updateMany,
-    ).toHaveBeenCalledWith({
+    expect(tx.reviewerApplicationDocument.updateMany).toHaveBeenCalledWith({
       where: {
         applicationId: APPLICATION_ID,
         documentType: "CV",
@@ -389,9 +348,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
       },
     });
 
-    expect(
-      tx.reviewerApplicationDocument.update,
-    ).toHaveBeenCalledWith({
+    expect(tx.reviewerApplicationDocument.update).toHaveBeenCalledWith({
       where: {
         id: DOCUMENT_ID,
       },
@@ -423,9 +380,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
         }),
       },
       reviewerApplicationDocument: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(document),
+        findFirst: jest.fn().mockResolvedValue(document),
       },
     };
 
@@ -434,15 +389,12 @@ describe("ReviewerApplicationsService CV workflow", () => {
       {} as never,
     );
 
-    const result =
-      await service.getOwnCvSignedUrl(
-        APPLICATION_ID,
-        USER as never,
-      );
-
-    expect(result.url).toBe(
-      "http://storage.example/signed-url",
+    const result = await service.getOwnCvSignedUrl(
+      APPLICATION_ID,
+      USER as never,
     );
+
+    expect(result.url).toBe("http://storage.example/signed-url");
 
     expect(result.expiresIn).toBe(300);
     expect(result.document.id).toBe(DOCUMENT_ID);
@@ -467,9 +419,7 @@ describe("ReviewerApplicationsService CV workflow", () => {
         }),
       },
       reviewerApplicationDocument: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(document),
+        findFirst: jest.fn().mockResolvedValue(document),
       },
     };
 
@@ -478,14 +428,9 @@ describe("ReviewerApplicationsService CV workflow", () => {
       {} as never,
     );
 
-    const result =
-      await service.getEditorialCvSignedUrl(
-        APPLICATION_ID,
-      );
+    const result = await service.getEditorialCvSignedUrl(APPLICATION_ID);
 
-    expect(result.url).toBe(
-      "http://storage.example/signed-url",
-    );
+    expect(result.url).toBe("http://storage.example/signed-url");
 
     expect(result.expiresIn).toBe(300);
     expect(result.document.id).toBe(DOCUMENT_ID);

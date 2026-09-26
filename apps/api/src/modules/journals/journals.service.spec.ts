@@ -630,11 +630,9 @@ describe("JournalsService", () => {
       active: true,
     });
 
-    tx.userRole.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        id: "some-primary-assignment",
-      });
+    tx.userRole.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: "some-primary-assignment",
+    });
 
     tx.userRole.create.mockResolvedValue({
       id: "handling-assignment-2",

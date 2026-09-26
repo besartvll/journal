@@ -327,23 +327,24 @@ export class RevisionsService {
         },
       });
 
-      const continuity =
-        await this.reviewRounds.continueRevisionAutomatically(
-          tx,
-          manuscript.id,
-          user,
-        );
+      const continuity = await this.reviewRounds.continueRevisionAutomatically(
+        tx,
+        manuscript.id,
+        user,
+      );
 
       return {
         revisionRequest: updatedRevisionRequest,
         versionId: manuscript.currentVersionId,
         manuscriptReference: manuscript.manuscriptId,
-        recordedEmails: [...transitioned.recordedEmails, ...continuity.recordedEmails],
+        recordedEmails: [
+          ...transitioned.recordedEmails,
+          ...continuity.recordedEmails,
+        ],
         communication: {
           manuscriptId: manuscript.id,
           versionId: manuscript.currentVersionId,
-          toEmail:
-            handlingEditor?.email ?? manuscript.journal.contactEmail,
+          toEmail: handlingEditor?.email ?? manuscript.journal.contactEmail,
           subject: `Revision Submitted - ${manuscript.manuscriptId}`,
           title: manuscript.title,
           versionCode: manuscript.currentVersion.versionId,
@@ -381,8 +382,7 @@ export class RevisionsService {
         "Editorial Office",
         "Journal of Economy and its Applications",
       ].join("\n"),
-      notes:
-        "Author revision received and reviewer continuity initiated.",
+      notes: "Author revision received and reviewer continuity initiated.",
     });
 
     await this.audit.log({

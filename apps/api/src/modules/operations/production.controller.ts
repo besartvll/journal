@@ -68,10 +68,7 @@ export class ProductionController {
     @Param("manuscriptId") manuscriptId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.production.getAuthorProof(
-      manuscriptId,
-      user,
-    );
+    return this.production.getAuthorProof(manuscriptId, user);
   }
   @Post("manuscript/:manuscriptId/send-proofs")
   @Permissions(PERMISSIONS.productionManage)
@@ -79,10 +76,7 @@ export class ProductionController {
     @Param("manuscriptId") manuscriptId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.production.sendProofs(
-      manuscriptId,
-      user,
-    );
+    return this.production.sendProofs(manuscriptId, user);
   }
   @Post("manuscript/:manuscriptId/author-proof-response")
   @Permissions(PERMISSIONS.manuscriptsSubmit)
@@ -91,11 +85,7 @@ export class ProductionController {
     @Body() dto: AuthorProofResponseDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.production.authorProofResponse(
-      manuscriptId,
-      dto,
-      user,
-    );
+    return this.production.authorProofResponse(manuscriptId, dto, user);
   }
   @Get("manuscript/:manuscriptId/publication-options")
   @Permissions(PERMISSIONS.publicationManage)
@@ -103,10 +93,7 @@ export class ProductionController {
     @Param("manuscriptId") manuscriptId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.production.publicationOptions(
-      manuscriptId,
-      user,
-    );
+    return this.production.publicationOptions(manuscriptId, user);
   }
 
   @Put("manuscript/:manuscriptId/publication-metadata")
@@ -116,11 +103,7 @@ export class ProductionController {
     @Body() dto: PublicationMetadataDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.production.updatePublicationMetadata(
-      manuscriptId,
-      dto,
-      user,
-    );
+    return this.production.updatePublicationMetadata(manuscriptId, dto, user);
   }
   @Post("manuscript/:manuscriptId/mark-ready-for-publication")
   @Permissions(PERMISSIONS.productionManage)
@@ -128,10 +111,7 @@ export class ProductionController {
     @Param("manuscriptId") manuscriptId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.production.markReadyForPublication(
-      manuscriptId,
-      user,
-    );
+    return this.production.markReadyForPublication(manuscriptId, user);
   }
   @Post("manuscript/:manuscriptId/publish")
   @Permissions(PERMISSIONS.publicationManage)
@@ -139,10 +119,7 @@ export class ProductionController {
     @Param("manuscriptId") manuscriptId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.production.publishManuscript(
-      manuscriptId,
-      user,
-    );
+    return this.production.publishManuscript(manuscriptId, user);
   }
   @Post("manuscript/:manuscriptId/generate-working-document")
   @Permissions(PERMISSIONS.productionManage)
@@ -150,10 +127,7 @@ export class ProductionController {
     @Param("manuscriptId") manuscriptId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.production.generateWorkingDocument(
-      manuscriptId,
-      user,
-    );
+    return this.production.generateWorkingDocument(manuscriptId, user);
   }
 
   @Get()

@@ -55,51 +55,35 @@ export type SenderDefinition = {
   replyToEmail?: string;
 };
 
-export function senderFor(
-  identity: SenderIdentity,
-): SenderDefinition {
+export function senderFor(identity: SenderIdentity): SenderDefinition {
   switch (identity) {
     case SENDER_IDENTITIES.editorialOffice:
       return {
         identity,
-        name:
-          process.env.EDITORIAL_FROM_NAME ??
-          "JEA Editorial Office",
+        name: process.env.EDITORIAL_FROM_NAME ?? "JEA Editorial Office",
         email:
-          process.env.EDITORIAL_FROM_EMAIL ??
-          "editorial-office@ilirias.com",
+          process.env.EDITORIAL_FROM_EMAIL ?? "editorial-office@ilirias.com",
         replyToEmail:
-          process.env.EDITORIAL_REPLY_TO ??
-          "editorial-office@ilirias.com",
+          process.env.EDITORIAL_REPLY_TO ?? "editorial-office@ilirias.com",
       };
 
     case SENDER_IDENTITIES.productionOffice:
       return {
         identity,
-        name:
-          process.env.PRODUCTION_FROM_NAME ??
-          "JEA Production Office",
-        email:
-          process.env.PRODUCTION_FROM_EMAIL ??
-          "production@ilirias.com",
+        name: process.env.PRODUCTION_FROM_NAME ?? "JEA Production Office",
+        email: process.env.PRODUCTION_FROM_EMAIL ?? "production@ilirias.com",
         replyToEmail:
-          process.env.PRODUCTION_REPLY_TO ??
-          "editorial-office@ilirias.com",
+          process.env.PRODUCTION_REPLY_TO ?? "editorial-office@ilirias.com",
       };
 
     case SENDER_IDENTITIES.system:
     default:
       return {
         identity: SENDER_IDENTITIES.system,
-        name:
-          process.env.SYSTEM_FROM_NAME ??
-          "JEA Journal Management System",
-        email:
-          process.env.SYSTEM_FROM_EMAIL ??
-          "no-reply@ilirias.com",
+        name: process.env.SYSTEM_FROM_NAME ?? "JEA Journal Management System",
+        email: process.env.SYSTEM_FROM_EMAIL ?? "no-reply@ilirias.com",
         replyToEmail:
-          process.env.SYSTEM_REPLY_TO ??
-          "editorial-office@ilirias.com",
+          process.env.SYSTEM_REPLY_TO ?? "editorial-office@ilirias.com",
       };
   }
 }

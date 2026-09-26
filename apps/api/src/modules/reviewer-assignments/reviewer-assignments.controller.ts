@@ -4,12 +4,12 @@ import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import {
-  ConfirmReviewerSetDto,
-    ExtendReviewerInvitationDeadlineDto,
+  ConfirmReviewerSetDto,
+  ExtendReviewerInvitationDeadlineDto,
   InviteReviewerDto,
   InviteReviewersDto,
   ReplaceReviewerDto,
-  WithdrawReviewerAssignmentDto,
+  WithdrawReviewerAssignmentDto,
   ReviewerSelfWithdrawDto,
   RequestReviewDeadlineExtensionDto,
   ReviewDeadlineExtensionDecisionDto,
@@ -114,12 +114,7 @@ export class ReviewerAssignmentsController {
     @Body() dto: ReviewDeadlineExtensionDecisionDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.assignments.approveDeadlineExtension(
-      id,
-      requestId,
-      dto,
-      user,
-    );
+    return this.assignments.approveDeadlineExtension(id, requestId, dto, user);
   }
 
   @Patch(":id/deadline-extension/:requestId/reject")
@@ -130,12 +125,7 @@ export class ReviewerAssignmentsController {
     @Body() dto: ReviewDeadlineExtensionDecisionDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.assignments.rejectDeadlineExtension(
-      id,
-      requestId,
-      dto,
-      user,
-    );
+    return this.assignments.rejectDeadlineExtension(id, requestId, dto, user);
   }
   @Patch(":id/respond")
   @Permissions(PERMISSIONS.reviewsSubmit)
@@ -147,6 +137,3 @@ export class ReviewerAssignmentsController {
     return this.assignments.respond(id, dto, user);
   }
 }
-
-
-

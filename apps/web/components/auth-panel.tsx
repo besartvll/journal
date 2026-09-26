@@ -29,7 +29,8 @@ export function AuthPanel({
 
               <div className="mt-16 max-w-lg">
                 <h2 className="text-4xl font-semibold leading-tight">
-                  Manage the complete scholarly publishing workflow in one place.
+                  Manage the complete scholarly publishing workflow in one
+                  place.
                 </h2>
                 <p className="mt-6 text-base leading-7 text-white/80">
                   From manuscript submission and peer review to editorial
@@ -38,7 +39,12 @@ export function AuthPanel({
               </div>
             </div>
 
-            <p className="text-xs tracking-[0.04em] text-white/55">© All rights reserved by{" "}<span className="font-semibold uppercase tracking-[0.08em] text-white/80">ILIRIAS RESEARCH INSTITUTE</span></p>
+            <p className="text-xs tracking-[0.04em] text-white/55">
+              © All rights reserved by{" "}
+              <span className="font-semibold uppercase tracking-[0.08em] text-white/80">
+                ILIRIAS RESEARCH INSTITUTE
+              </span>
+            </p>
           </section>
 
           <section className="flex items-center justify-center p-6 sm:p-10 lg:p-14">
@@ -83,12 +89,8 @@ export function AuthPanel({
             <BookOpen size={19} />
           </div>
           <div>
-            <p className="text-sm font-semibold text-stone-950">
-              IliriasMS
-            </p>
-            <p className="text-xs text-stone-500">
-              Journal Management System
-            </p>
+            <p className="text-sm font-semibold text-stone-950">IliriasMS</p>
+            <p className="text-xs text-stone-500">Journal Management System</p>
             <h1 className="mt-1 text-xl font-semibold text-stone-950">
               {title}
             </h1>

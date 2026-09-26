@@ -10,10 +10,7 @@
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { PERMISSIONS } from "@jms/shared";
-import {
-  CurrentUser,
-  RequestUser,
-} from "../../common/current-user.decorator";
+import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import {
   CreateReviewerApplicationDto,
@@ -33,9 +30,7 @@ import { ReviewerApplicationsService } from "./reviewer-applications.service";
 @ApiTags("reviewer-applications")
 @Controller("reviewer-applications")
 export class ReviewerApplicationsController {
-  constructor(
-    private readonly applications: ReviewerApplicationsService,
-  ) {}
+  constructor(private readonly applications: ReviewerApplicationsService) {}
 
   // ============================================================
   // Applicant endpoints
@@ -47,10 +42,7 @@ export class ReviewerApplicationsController {
   }
 
   @Get("mine/:id")
-  getOwn(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
+  getOwn(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.applications.getOwn(id, user);
   }
 
@@ -77,11 +69,7 @@ export class ReviewerApplicationsController {
     @Body() dto: UpdateReviewerApplicationPublicationsDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.applications.setRepresentativePublications(
-      id,
-      dto,
-      user,
-    );
+    return this.applications.setRepresentativePublications(id, dto, user);
   }
 
   @Put(":id/jel-codes")
@@ -99,11 +87,7 @@ export class ReviewerApplicationsController {
     @Body() dto: InitiateReviewerCvUploadDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.applications.initiateCvUpload(
-      id,
-      dto,
-      user,
-    );
+    return this.applications.initiateCvUpload(id, dto, user);
   }
 
   @Post(":id/cv/:documentId/finalize-upload")
@@ -113,50 +97,28 @@ export class ReviewerApplicationsController {
     @Body() dto: FinalizeReviewerCvUploadDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.applications.finalizeCvUpload(
-      id,
-      documentId,
-      dto,
-      user,
-    );
+    return this.applications.finalizeCvUpload(id, documentId, dto, user);
   }
 
   @Get("mine/:id/cv/signed-url")
-  getOwnCvSignedUrl(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
-    return this.applications.getOwnCvSignedUrl(
-      id,
-      user,
-    );
+  getOwnCvSignedUrl(@Param("id") id: string, @CurrentUser() user: RequestUser) {
+    return this.applications.getOwnCvSignedUrl(id, user);
   }
 
   @Post(":id/submit")
-  submit(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
+  submit(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.applications.submit(id, user);
   }
 
   @Post(":id/withdraw")
-  withdraw(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
+  withdraw(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.applications.withdraw(id, user);
   }
 
   @Post(":id/reopen")
-  reopen(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
+  reopen(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.applications.reopen(id, user);
   }
-
-
 
   // ============================================================
   // Editorial endpoints
@@ -164,9 +126,7 @@ export class ReviewerApplicationsController {
 
   @Get()
   @Permissions(PERMISSIONS.reviewersManage)
-  listEditorial(
-    @Query() query: ReviewerApplicationListDto,
-  ) {
+  listEditorial(@Query() query: ReviewerApplicationListDto) {
     return this.applications.listEditorial(query);
   }
 
@@ -178,18 +138,13 @@ export class ReviewerApplicationsController {
 
   @Get("editorial/:id/cv/signed-url")
   @Permissions(PERMISSIONS.reviewersManage)
-  getEditorialCvSignedUrl(
-    @Param("id") id: string,
-  ) {
+  getEditorialCvSignedUrl(@Param("id") id: string) {
     return this.applications.getEditorialCvSignedUrl(id);
   }
 
   @Patch(":id/under-review")
   @Permissions(PERMISSIONS.reviewersManage)
-  markUnderReview(
-    @Param("id") id: string,
-    @CurrentUser() user: RequestUser,
-  ) {
+  markUnderReview(@Param("id") id: string, @CurrentUser() user: RequestUser) {
     return this.applications.markUnderReview(id, user);
   }
 
@@ -200,11 +155,7 @@ export class ReviewerApplicationsController {
     @Body() dto: ReviewerApplicationRequiredDecisionDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.applications.requestInformation(
-      id,
-      dto,
-      user,
-    );
+    return this.applications.requestInformation(id, dto, user);
   }
 
   @Patch(":id/verification")
@@ -214,11 +165,7 @@ export class ReviewerApplicationsController {
     @Body() dto: ReviewerApplicationVerificationDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.applications.updateVerification(
-      id,
-      dto,
-      user,
-    );
+    return this.applications.updateVerification(id, dto, user);
   }
 
   @Patch(":id/approve")
@@ -241,6 +188,3 @@ export class ReviewerApplicationsController {
     return this.applications.reject(id, dto, user);
   }
 }
-
-
-

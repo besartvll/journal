@@ -9,10 +9,7 @@ import {
   type SenderIdentity,
   senderFor,
 } from "./email-classification";
-import {
-  renderJournalEmail,
-  type JournalEmailAction,
-} from "./email-template";
+import { renderJournalEmail, type JournalEmailAction } from "./email-template";
 
 @Injectable()
 export class CommunicationsService {
@@ -80,16 +77,13 @@ export class CommunicationsService {
         subject: input.subject,
         direction: "OUTGOING",
         deliveryStatus: "QUEUED",
-        relatedReviewerAssignmentId:
-          input.relatedReviewerAssignmentId,
-        relatedEditorialDecisionId:
-          input.relatedEditorialDecisionId,
+        relatedReviewerAssignmentId: input.relatedReviewerAssignmentId,
+        relatedEditorialDecisionId: input.relatedEditorialDecisionId,
         relatedRevisionId: input.relatedRevisionId,
       },
     });
 
-    const idempotencyKey =
-      input.idempotencyKey ?? `${input.type}:${log.id}`;
+    const idempotencyKey = input.idempotencyKey ?? `${input.type}:${log.id}`;
 
     await this.prisma.emailQueue.upsert({
       where: { idempotencyKey },
@@ -111,10 +105,7 @@ export class CommunicationsService {
       },
     });
 
-    await this.enqueueRecordedEmail(
-      idempotencyKey,
-      log.id,
-    );
+    await this.enqueueRecordedEmail(idempotencyKey, log.id);
 
     return log;
   }
@@ -146,24 +137,17 @@ export class CommunicationsService {
         subject: input.subject,
         direction: "OUTGOING",
         deliveryStatus: "QUEUED",
-        relatedReviewerAssignmentId:
-          input.relatedReviewerAssignmentId,
-        relatedEditorialDecisionId:
-          input.relatedEditorialDecisionId,
-        relatedRevisionId:
-          input.relatedRevisionId,
+        relatedReviewerAssignmentId: input.relatedReviewerAssignmentId,
+        relatedEditorialDecisionId: input.relatedEditorialDecisionId,
+        relatedRevisionId: input.relatedRevisionId,
         notes: input.notes,
       },
     });
 
     const idempotencyKey =
-      input.idempotencyKey ??
-      `${input.communicationType}:${log.id}`;
+      input.idempotencyKey ?? `${input.communicationType}:${log.id}`;
 
-    const plainTextBody =
-      input.plainTextBody ??
-      input.notes ??
-      input.subject;
+    const plainTextBody = input.plainTextBody ?? input.notes ?? input.subject;
 
     const htmlBody =
       input.htmlBody ??
@@ -182,10 +166,7 @@ export class CommunicationsService {
       },
     });
 
-    await this.enqueueRecordedEmail(
-      idempotencyKey,
-      log.id,
-    );
+    await this.enqueueRecordedEmail(idempotencyKey, log.id);
 
     return log;
   }
@@ -214,9 +195,7 @@ export class CommunicationsService {
       return true;
     } catch (error) {
       const failureReason =
-        error instanceof Error
-          ? error.message
-          : "Email queue unavailable";
+        error instanceof Error ? error.message : "Email queue unavailable";
 
       await this.prisma.$transaction([
         this.prisma.emailQueue.update({
