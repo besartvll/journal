@@ -81,9 +81,9 @@ describe("Branding draft access", () => {
         journalIds: ["journal-a"],
       });
 
-      await expect(
-        service.getJournalDraft("journal-a", user),
-      ).resolves.toEqual({ colors: {} });
+      await expect(service.getJournalDraft("journal-a", user)).resolves.toEqual(
+        { colors: {} },
+      );
 
       expect(prisma.journalSetting.findUnique).toHaveBeenCalledWith({
         where: {
@@ -104,9 +104,9 @@ describe("Branding draft access", () => {
       journalIds: ["journal-b"],
     });
 
-    await expect(
-      service.getJournalDraft("journal-a", user),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.getJournalDraft("journal-a", user)).rejects.toThrow(
+      ForbiddenException,
+    );
 
     expect(prisma.journalSetting.findUnique).not.toHaveBeenCalled();
   });
@@ -119,9 +119,9 @@ describe("Branding draft access", () => {
       journalIds: ["journal-a"],
     });
 
-    await expect(
-      service.getJournalDraft("journal-a", user),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.getJournalDraft("journal-a", user)).rejects.toThrow(
+      ForbiddenException,
+    );
 
     expect(prisma.journalSetting.findUnique).not.toHaveBeenCalled();
   });

@@ -63,10 +63,7 @@ export async function releaseBrandingAssetFinalization(
 }
 
 export type BrandingAssetFinalizationState =
-  | "READY_VERIFIED"
-  | "STILL_FINALIZING"
-  | "OTHER_STATE"
-  | "UNKNOWN";
+  "READY_VERIFIED" | "STILL_FINALIZING" | "OTHER_STATE" | "UNKNOWN";
 
 export async function inspectBrandingAssetFinalization(
   prisma: PrismaService,
@@ -111,7 +108,6 @@ export async function inspectBrandingAssetFinalization(
     return "UNKNOWN";
   }
 }
-
 
 export async function isBrandingFinalizationLeaseExpired(
   prisma: PrismaService,

@@ -1,4 +1,3 @@
-
 import {
   BadRequestException,
   Injectable,
@@ -65,10 +64,7 @@ export class BrandingService {
 
     return setting?.value ?? null;
   }
-  async savePlatformDraft(
-    config: BrandingConfigDto,
-    user: RequestUser,
-  ) {
+  async savePlatformDraft(config: BrandingConfigDto, user: RequestUser) {
     assertPlatformBrandingAccess(user);
 
     await this.validateBrandingAssets(config.assets, null);
@@ -121,9 +117,7 @@ export class BrandingService {
     });
 
     if (!draft) {
-      throw new NotFoundException(
-        "Platform branding draft not found",
-      );
+      throw new NotFoundException("Platform branding draft not found");
     }
 
     const config = await validateStoredBrandingConfig(draft.value);
@@ -143,9 +137,7 @@ export class BrandingService {
     });
   }
 
-  private toJsonValue(
-    config: BrandingConfigDto,
-  ): Prisma.InputJsonValue {
+  private toJsonValue(config: BrandingConfigDto): Prisma.InputJsonValue {
     return {
       colors: {
         primary: config.colors.primary,

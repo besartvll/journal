@@ -10,9 +10,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <AuthProvider>
-        <PlatformBrandingProvider>
-          {children}
-        </PlatformBrandingProvider>
+        <PlatformBrandingProvider>{children}</PlatformBrandingProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

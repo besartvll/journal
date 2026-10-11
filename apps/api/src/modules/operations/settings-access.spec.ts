@@ -46,9 +46,7 @@ describe("System Settings access", () => {
       roleKeys: ["SYSTEM_ADMINISTRATOR", "REGISTERED_USER"],
     });
 
-    expect(() => assertSystemSettingsAccess(user)).toThrow(
-      ForbiddenException,
-    );
+    expect(() => assertSystemSettingsAccess(user)).toThrow(ForbiddenException);
   });
 });
 

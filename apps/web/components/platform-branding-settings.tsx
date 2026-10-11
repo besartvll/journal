@@ -55,8 +55,9 @@ export function PlatformBrandingSettings() {
 
   const [config, setConfig] = useState<BrandingConfig>(DEFAULT_BRANDING);
   const [savedConfig, setSavedConfig] = useState<BrandingConfig | null>(null);
-  const [publishedConfig, setPublishedConfig] =
-    useState<BrandingConfig | null>(null);
+  const [publishedConfig, setPublishedConfig] = useState<BrandingConfig | null>(
+    null,
+  );
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -100,11 +101,7 @@ export function PlatformBrandingSettings() {
         setSavedConfig(draftValue);
 
         if (editVersion.current === initialEditVersion) {
-          setConfig(
-            draftValue ??
-              publishedValue ??
-              DEFAULT_BRANDING,
-          );
+          setConfig(draftValue ?? publishedValue ?? DEFAULT_BRANDING);
         }
       } catch (err) {
         if (active) {
@@ -175,9 +172,7 @@ export function PlatformBrandingSettings() {
     const snapshot = {
       ...config,
       colors: { ...config.colors },
-      ...(config.assets
-        ? { assets: { ...config.assets } }
-        : {}),
+      ...(config.assets ? { assets: { ...config.assets } } : {}),
     };
 
     try {
@@ -186,9 +181,7 @@ export function PlatformBrandingSettings() {
       setSuccess("Branding draft saved successfully.");
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to save branding draft.",
+        err instanceof Error ? err.message : "Unable to save branding draft.",
       );
     } finally {
       busyRef.current = false;
@@ -247,9 +240,7 @@ export function PlatformBrandingSettings() {
 
       <div className="grid gap-6 p-5 lg:grid-cols-2">
         <div className="space-y-4">
-          <h4 className="text-sm font-semibold text-stone-900">
-            Brand colors
-          </h4>
+          <h4 className="text-sm font-semibold text-stone-900">Brand colors</h4>
 
           {loading && (
             <p className="flex items-center gap-2 text-sm text-stone-500">
@@ -273,9 +264,7 @@ export function PlatformBrandingSettings() {
                       ? config.colors[key]
                       : "#000000"
                   }
-                  onChange={(event) =>
-                    updateColor(key, event.target.value)
-                  }
+                  onChange={(event) => updateColor(key, event.target.value)}
                   disabled={busy}
                   className="h-10 w-14 cursor-pointer rounded border border-stone-300 p-1"
                 />
@@ -284,9 +273,7 @@ export function PlatformBrandingSettings() {
                   type="text"
                   aria-label={`${label} hex value`}
                   value={config.colors[key]}
-                  onChange={(event) =>
-                    updateColor(key, event.target.value)
-                  }
+                  onChange={(event) => updateColor(key, event.target.value)}
                   disabled={busy}
                   maxLength={7}
                   className="w-32 rounded-md border border-stone-300 px-3 py-2 font-mono text-sm"
@@ -319,7 +306,9 @@ export function PlatformBrandingSettings() {
             <button
               type="button"
               onClick={() => void handlePublish()}
-              disabled={busy || !valid || dirty || !savedConfig || !assetsSafeToPublish}
+              disabled={
+                busy || !valid || dirty || !savedConfig || !assetsSafeToPublish
+              }
               className="inline-flex items-center gap-2 rounded border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {publishing ? (
@@ -337,11 +326,11 @@ export function PlatformBrandingSettings() {
               : "Your current changes are saved as a draft."}
           </p>
 
-                    {!assetsSafeToPublish && (
+          {!assetsSafeToPublish && (
             <p role="alert" className="text-sm text-red-700">
-              Publishing is blocked because the draft is missing
-              existing published branding assets. Preserve the
-              asset references before publishing.
+              Publishing is blocked because the draft is missing existing
+              published branding assets. Preserve the asset references before
+              publishing.
             </p>
           )}
           {publishedConfig && (
@@ -364,9 +353,7 @@ export function PlatformBrandingSettings() {
         </div>
 
         <div className="space-y-4">
-          <h4 className="text-sm font-semibold text-stone-900">
-            Live preview
-          </h4>
+          <h4 className="text-sm font-semibold text-stone-900">Live preview</h4>
 
           <div
             className="overflow-hidden rounded-md border"

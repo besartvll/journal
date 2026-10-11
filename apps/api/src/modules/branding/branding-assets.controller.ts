@@ -20,7 +20,10 @@ import { AuditService } from "../audit/audit.service";
 import { StorageService } from "../../storage/storage.service";
 
 import { assertPlatformBrandingAccess } from "./branding-access";
-import { FinalizeBrandingAssetUploadDto, InitiateBrandingAssetUploadDto } from "./branding-assets.dto";
+import {
+  FinalizeBrandingAssetUploadDto,
+  InitiateBrandingAssetUploadDto,
+} from "./branding-assets.dto";
 import { verifyBrandingImage } from "./branding-image-validation";
 import {
   claimBrandingAssetForFinalization,
@@ -166,7 +169,9 @@ export class BrandingAssetsController {
     try {
       object = await this.storage.headObject(asset.storagePath);
     } catch {
-      throw new BadRequestException("Uploaded branding asset not found in storage");
+      throw new BadRequestException(
+        "Uploaded branding asset not found in storage",
+      );
     }
 
     if (
@@ -175,7 +180,9 @@ export class BrandingAssetsController {
       object.ContentType !== asset.mimeType ||
       object.Metadata?.sha256?.toLowerCase() !== asset.checksum.toLowerCase()
     ) {
-      throw new BadRequestException("Uploaded branding asset metadata mismatch");
+      throw new BadRequestException(
+        "Uploaded branding asset metadata mismatch",
+      );
     }
 
     let buffer: Buffer;
@@ -200,16 +207,12 @@ export class BrandingAssetsController {
 
     // The verified object must not be writable through the upload URL.
     const extension = asset.mimeType === "image/png" ? ".png" : ".webp";
-    const verifiedPath =
-      `branding/verified/platform/${asset.id}/${randomUUID()}${extension}`;
+    const verifiedPath = `branding/verified/platform/${asset.id}/${randomUUID()}${extension}`;
 
     try {
-      await this.storage.putObjectBuffer(
-        verifiedPath,
-        buffer,
-        asset.mimeType,
-        { sha256: asset.checksum.toLowerCase() },
-      );
+      await this.storage.putObjectBuffer(verifiedPath, buffer, asset.mimeType, {
+        sha256: asset.checksum.toLowerCase(),
+      });
     } catch {
       try {
         await releaseBrandingAssetFinalization(
@@ -223,9 +226,7 @@ export class BrandingAssetsController {
         // Preserve FINALIZING if the database cannot confirm the release.
       }
 
-      throw new BadRequestException(
-        "Unable to store verified branding asset",
-      );
+      throw new BadRequestException("Unable to store verified branding asset");
     }
 
     let result: { count: number };

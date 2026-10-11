@@ -3,22 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import {
-  LogOut,
-  Repeat2,
-  Settings,
-  UserRound,
-} from "lucide-react";
+import { LogOut, Repeat2, Settings, UserRound } from "lucide-react";
 
 type AccountMenuProps = {
   fullName: string;
   onLogout: () => Promise<void>;
 };
 
-export function AccountMenu({
-  fullName,
-  onLogout,
-}: AccountMenuProps) {
+export function AccountMenu({ fullName, onLogout }: AccountMenuProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -93,12 +85,8 @@ export function AccountMenu({
           className="absolute right-0 top-12 z-50 w-64 rounded-md border border-stone-200 bg-white p-2 shadow-lg"
         >
           <div className="border-b border-stone-200 px-3 py-3">
-            <p className="text-sm font-semibold text-stone-950">
-              {fullName}
-            </p>
-            <p className="text-xs text-stone-500">
-              Account management
-            </p>
+            <p className="text-sm font-semibold text-stone-950">{fullName}</p>
+            <p className="text-xs text-stone-500">Account management</p>
           </div>
 
           <Link

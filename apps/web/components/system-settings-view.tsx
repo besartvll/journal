@@ -37,11 +37,26 @@ const DEFAULT_SETTINGS: GeneralSettings = {
 };
 
 const SECTIONS = [
-
-  { title: "Email & Notifications", icon: Bell, description: "Email delivery and notification configuration." },
-  { title: "Security", icon: ShieldCheck, description: "Authentication and platform security policies." },
-  { title: "Integrations", icon: Plug, description: "ORCID, Crossref, DOI and external services." },
-  { title: "Maintenance", icon: Wrench, description: "Platform status and maintenance operations." },
+  {
+    title: "Email & Notifications",
+    icon: Bell,
+    description: "Email delivery and notification configuration.",
+  },
+  {
+    title: "Security",
+    icon: ShieldCheck,
+    description: "Authentication and platform security policies.",
+  },
+  {
+    title: "Integrations",
+    icon: Plug,
+    description: "ORCID, Crossref, DOI and external services.",
+  },
+  {
+    title: "Maintenance",
+    icon: Wrench,
+    description: "Platform status and maintenance operations.",
+  },
 ];
 
 async function responseError(response: Response): Promise<string> {
@@ -65,7 +80,10 @@ function readSettings(records: SettingRecord[]): GeneralSettings {
 
   return {
     platformName: value("general.platformName", DEFAULT_SETTINGS.platformName),
-    institutionName: value("general.institutionName", DEFAULT_SETTINGS.institutionName),
+    institutionName: value(
+      "general.institutionName",
+      DEFAULT_SETTINGS.institutionName,
+    ),
     contactEmail: value("general.contactEmail", DEFAULT_SETTINGS.contactEmail),
     timezone: value("general.timezone", DEFAULT_SETTINGS.timezone),
   };
@@ -102,7 +120,9 @@ export function SystemSettingsView() {
         }
       } catch (err) {
         if (active) {
-          setError(err instanceof Error ? err.message : "Unable to load settings.");
+          setError(
+            err instanceof Error ? err.message : "Unable to load settings.",
+          );
         }
       } finally {
         if (active) setLoading(false);
@@ -245,7 +265,9 @@ export function SystemSettingsView() {
                       type={field.type}
                       required
                       value={settings[field.key]}
-                      onChange={(event) => update(field.key, event.target.value)}
+                      onChange={(event) =>
+                        update(field.key, event.target.value)
+                      }
                       className="mt-2 w-full rounded-md border border-stone-300 px-3 py-2 text-sm focus:border-moss focus:outline-none"
                     />
                     <p className="mt-1.5 text-xs text-stone-500">
@@ -257,13 +279,19 @@ export function SystemSettingsView() {
             )}
 
             {error ? (
-              <div role="alert" className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <div
+                role="alert"
+                className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+              >
                 {error}
               </div>
             ) : null}
 
             {success ? (
-              <div role="status" className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              <div
+                role="status"
+                className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+              >
                 {success}
               </div>
             ) : null}
@@ -274,7 +302,11 @@ export function SystemSettingsView() {
                 disabled={loading || saving || Boolean(error && loading)}
                 className="inline-flex items-center gap-2 rounded-md bg-moss px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                {saving ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Save size={16} />
+                )}
                 {saving ? "Saving..." : "Save changes"}
               </button>
             </div>
@@ -297,9 +329,7 @@ export function SystemSettingsView() {
                 <Icon size={20} className="mt-0.5 text-stone-500" />
                 <div>
                   <p className="font-medium text-stone-900">{title}</p>
-                  <p className="mt-1 text-xs text-stone-500">
-                    {description}
-                  </p>
+                  <p className="mt-1 text-xs text-stone-500">{description}</p>
                   <p className="mt-2 text-xs text-stone-400">
                     Configuration section in development
                   </p>

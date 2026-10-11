@@ -1,12 +1,4 @@
-
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Post,
-  Put,
-} from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Put } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { PERMISSIONS } from "@jms/shared";
 
@@ -22,10 +14,7 @@ import { Public } from "../../common/public.decorator";
 @ApiTags("branding")
 @Controller("branding")
 export class BrandingController {
-  constructor(
-    private readonly brandingService: BrandingService,
-  ) {}
-
+  constructor(private readonly brandingService: BrandingService) {}
 
   @Public()
   @Get("platform")
@@ -35,12 +24,9 @@ export class BrandingController {
 
   @Public()
   @Get("journals/:journalId")
-  getJournalBranding(
-    @Param("journalId") journalId: string,
-  ) {
+  getJournalBranding(@Param("journalId") journalId: string) {
     return this.brandingService.getJournalBranding(journalId);
   }
-
 
   @Get("platform/draft")
   @ApiBearerAuth()
@@ -76,19 +62,13 @@ export class BrandingController {
     @Body() dto: BrandingConfigDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.brandingService.saveJournalDraft(
-      journalId,
-      dto,
-      user,
-    );
+    return this.brandingService.saveJournalDraft(journalId, dto, user);
   }
 
   @Post("platform/publish")
   @ApiBearerAuth()
   @Permissions(PERMISSIONS.settingsManage)
-  publishPlatformBranding(
-    @CurrentUser() user: RequestUser,
-  ) {
+  publishPlatformBranding(@CurrentUser() user: RequestUser) {
     return this.brandingService.publishPlatformBranding(user);
   }
 
@@ -99,9 +79,6 @@ export class BrandingController {
     @Param("journalId") journalId: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.brandingService.publishJournalBranding(
-      journalId,
-      user,
-    );
+    return this.brandingService.publishJournalBranding(journalId, user);
   }
 }

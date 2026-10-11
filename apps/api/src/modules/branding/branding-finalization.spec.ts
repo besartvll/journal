@@ -1,5 +1,10 @@
 import { ConflictException } from "@nestjs/common";
-import { claimBrandingAssetForFinalization, releaseBrandingAssetFinalization, inspectBrandingAssetFinalization, isBrandingFinalizationLeaseExpired } from "./branding-finalization";
+import {
+  claimBrandingAssetForFinalization,
+  releaseBrandingAssetFinalization,
+  inspectBrandingAssetFinalization,
+  isBrandingFinalizationLeaseExpired,
+} from "./branding-finalization";
 
 describe("claimBrandingAssetForFinalization", () => {
   function setup(count: number) {
@@ -57,9 +62,7 @@ describe("claimBrandingAssetForFinalization", () => {
     expect(leaseUntil.getTime()).toBeGreaterThanOrEqual(
       before + 15 * 60 * 1000,
     );
-    expect(leaseUntil.getTime()).toBeLessThanOrEqual(
-      after + 15 * 60 * 1000,
-    );
+    expect(leaseUntil.getTime()).toBeLessThanOrEqual(after + 15 * 60 * 1000);
   });
   it("rejects a claim when the asset is no longer pending", async () => {
     const { prisma } = setup(0);
@@ -89,7 +92,6 @@ describe("claimBrandingAssetForFinalization", () => {
     expect(prisma.brandingAsset.updateMany).toHaveBeenCalledTimes(1);
   });
 });
-
 
 describe("releaseBrandingAssetFinalization", () => {
   const makePrisma = (count: number) => ({
@@ -163,7 +165,6 @@ describe("releaseBrandingAssetFinalization", () => {
     );
   });
 });
-
 
 describe("inspectBrandingAssetFinalization", () => {
   const originalPath = "branding/platform/logo/test.png";

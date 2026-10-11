@@ -160,11 +160,11 @@ describe("BrandingAssetsController finalization", () => {
         channels: 4,
         background: "#042B4A",
       },
-    }).png().toBuffer();
+    })
+      .png()
+      .toBuffer();
 
-    const checksum = createHash("sha256")
-      .update(buffer)
-      .digest("hex");
+    const checksum = createHash("sha256").update(buffer).digest("hex");
 
     const asset = {
       id: "asset-1",
@@ -217,7 +217,8 @@ describe("BrandingAssetsController finalization", () => {
   }
 
   it("finalizes a valid uploaded image as READY using its ownership token", async () => {
-    const { controller, prisma, audit, storage, asset, checksum } = await setup();
+    const { controller, prisma, audit, storage, asset, checksum } =
+      await setup();
 
     const result = await controller.finalizePlatformUpload(
       "asset-1",
@@ -260,33 +261,29 @@ describe("BrandingAssetsController finalization", () => {
       { sha256: checksum },
     );
 
-    const verifiedPath =
-      storage.putObjectBuffer.mock.calls[0][0] as string;
+    const verifiedPath = storage.putObjectBuffer.mock.calls[0][0] as string;
 
     expect(verifiedPath).not.toBe(asset.storagePath);
 
-    expect(prisma.brandingAsset.updateMany).toHaveBeenNthCalledWith(
-      2,
-      {
-        where: {
-          id: "asset-1",
-          journalId: null,
-          uploadedById: "test-user",
-          processingStatus: "FINALIZING",
-          storagePath: asset.storagePath,
-          finalizationToken: token,
-          finalizationLeaseUntil: {
-            gt: expect.any(Date),
-          },
-        },
-        data: {
-          storagePath: verifiedPath,
-          processingStatus: "READY",
-          finalizationToken: null,
-          finalizationLeaseUntil: null,
+    expect(prisma.brandingAsset.updateMany).toHaveBeenNthCalledWith(2, {
+      where: {
+        id: "asset-1",
+        journalId: null,
+        uploadedById: "test-user",
+        processingStatus: "FINALIZING",
+        storagePath: asset.storagePath,
+        finalizationToken: token,
+        finalizationLeaseUntil: {
+          gt: expect.any(Date),
         },
       },
-    );
+      data: {
+        storagePath: verifiedPath,
+        processingStatus: "READY",
+        finalizationToken: null,
+        finalizationLeaseUntil: null,
+      },
+    });
 
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -381,7 +378,6 @@ describe("BrandingAssetsController finalization", () => {
   });
 });
 
-
 describe("BrandingAssetsController storage failures", () => {
   async function setup() {
     const sharp = (await import("sharp")).default;
@@ -394,11 +390,11 @@ describe("BrandingAssetsController storage failures", () => {
         channels: 4,
         background: "#042B4A",
       },
-    }).png().toBuffer();
+    })
+      .png()
+      .toBuffer();
 
-    const checksum = createHash("sha256")
-      .update(buffer)
-      .digest("hex");
+    const checksum = createHash("sha256").update(buffer).digest("hex");
 
     const asset = {
       id: "asset-1",
@@ -446,9 +442,7 @@ describe("BrandingAssetsController storage failures", () => {
   it("releases the ownership token when verified storage fails", async () => {
     const { controller, prisma, audit, storage, checksum } = await setup();
 
-    storage.putObjectBuffer.mockRejectedValue(
-      new Error("MinIO unavailable"),
-    );
+    storage.putObjectBuffer.mockRejectedValue(new Error("MinIO unavailable"));
 
     await expect(
       controller.finalizePlatformUpload(
@@ -480,24 +474,21 @@ describe("BrandingAssetsController storage failures", () => {
       },
     });
 
-    expect(prisma.brandingAsset.updateMany).toHaveBeenNthCalledWith(
-      2,
-      {
-        where: {
-          id: "asset-1",
-          journalId: null,
-          uploadedById: "test-user",
-          storagePath: "branding/platform/logo/test.png",
-          processingStatus: "FINALIZING",
-          finalizationToken: token,
-        },
-        data: {
-          processingStatus: "PENDING_UPLOAD",
-          finalizationToken: null,
-          finalizationLeaseUntil: null,
-        },
+    expect(prisma.brandingAsset.updateMany).toHaveBeenNthCalledWith(2, {
+      where: {
+        id: "asset-1",
+        journalId: null,
+        uploadedById: "test-user",
+        storagePath: "branding/platform/logo/test.png",
+        processingStatus: "FINALIZING",
+        finalizationToken: token,
       },
-    );
+      data: {
+        processingStatus: "PENDING_UPLOAD",
+        finalizationToken: null,
+        finalizationLeaseUntil: null,
+      },
+    });
 
     expect(audit.log).not.toHaveBeenCalled();
   });

@@ -13,7 +13,10 @@ import type { Prisma } from "@jms/database";
 import { Permissions } from "../../common/permissions.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
 import { GeneralSettingsDto } from "./general-settings.dto";
-import { CurrentUser, type RequestUser } from "../../common/current-user.decorator";
+import {
+  CurrentUser,
+  type RequestUser,
+} from "../../common/current-user.decorator";
 import {
   assertSystemSettingsAccess,
   assertJournalSettingsAccess,
@@ -247,10 +250,7 @@ export class SettingsController {
     @CurrentUser() user: RequestUser,
   ) {
     assertJournalSettingsAccess(journalId, user, "manage");
-    if (
-      dto.key === "branding" ||
-      dto.key.startsWith("branding.")
-    ) {
+    if (dto.key === "branding" || dto.key.startsWith("branding.")) {
       throw new BadRequestException(
         "Branding settings must be managed through the Branding API",
       );

@@ -21,9 +21,7 @@ async function createImage(
     },
   });
 
-  return format === "png"
-    ? image.png().toBuffer()
-    : image.webp().toBuffer();
+  return format === "png" ? image.png().toBuffer() : image.webp().toBuffer();
 }
 
 describe("verifyBrandingImage", () => {

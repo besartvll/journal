@@ -72,9 +72,9 @@ describe("SettingsController system settings", () => {
   it("rejects Author before querying the database", () => {
     const { prisma, controller } = setup();
 
-    expect(() =>
-      controller.system(makeUser("REGISTERED_USER")),
-    ).toThrow(ForbiddenException);
+    expect(() => controller.system(makeUser("REGISTERED_USER"))).toThrow(
+      ForbiddenException,
+    );
 
     expect(prisma.systemSetting.findMany).not.toHaveBeenCalled();
   });
@@ -87,9 +87,7 @@ describe("SettingsController system settings", () => {
       roleKeys: ["SYSTEM_ADMINISTRATOR", "REGISTERED_USER"],
     };
 
-    expect(() => controller.system(user)).toThrow(
-      ForbiddenException,
-    );
+    expect(() => controller.system(user)).toThrow(ForbiddenException);
 
     expect(prisma.systemSetting.findMany).not.toHaveBeenCalled();
   });

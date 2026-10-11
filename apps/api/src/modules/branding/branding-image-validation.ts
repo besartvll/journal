@@ -15,9 +15,7 @@ export async function verifyBrandingImage(
     throw new BadRequestException("Invalid branding image size");
   }
 
-  const actualChecksum = createHash("sha256")
-    .update(buffer)
-    .digest("hex");
+  const actualChecksum = createHash("sha256").update(buffer).digest("hex");
 
   if (actualChecksum !== expectedChecksum.toLowerCase()) {
     throw new BadRequestException("Branding asset checksum mismatch");

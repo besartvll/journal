@@ -9,10 +9,7 @@ export const BRANDING_ASSET_KINDS = [
   "FAVICON",
 ] as const;
 
-export const BRANDING_ALLOWED_MIME_TYPES = [
-  "image/png",
-  "image/webp",
-] as const;
+export const BRANDING_ALLOWED_MIME_TYPES = ["image/png", "image/webp"] as const;
 
 export class InitiateBrandingAssetUploadDto {
   @IsString()

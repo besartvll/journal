@@ -3,11 +3,11 @@
 @tailwind utilities;
 
 :root {
-  --brand-primary: #042B4A;
-  --brand-secondary: #123E5C;
-  --brand-accent: #08748C;
-  --brand-surface: #F5F7F8;
-  --brand-text: #17212B;
+  --brand-primary: #042b4a;
+  --brand-secondary: #123e5c;
+  --brand-accent: #08748c;
+  --brand-surface: #f5f7f8;
+  --brand-text: #17212b;
 
   color-scheme: light;
   background: #f7f6f2;

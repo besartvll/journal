@@ -27,11 +27,11 @@ describe("General Settings update", () => {
   function setup(secret = false) {
     const tx = {
       systemSetting: {
-        findMany: jest.fn().mockResolvedValue(
-          secret
-            ? [{ key: "general.platformName", secret: true }]
-            : [],
-        ),
+        findMany: jest
+          .fn()
+          .mockResolvedValue(
+            secret ? [{ key: "general.platformName", secret: true }] : [],
+          ),
         upsert: jest.fn().mockImplementation(({ where, create }) =>
           Promise.resolve({
             key: where.key,
@@ -110,10 +110,7 @@ describe("General Settings update", () => {
     const { controller, tx } = setup(true);
 
     await expect(
-      controller.updateGeneralSettings(
-        dto,
-        makeUser("SYSTEM_ADMINISTRATOR"),
-      ),
+      controller.updateGeneralSettings(dto, makeUser("SYSTEM_ADMINISTRATOR")),
     ).rejects.toThrow(BadRequestException);
 
     expect(tx.systemSetting.upsert).not.toHaveBeenCalled();
@@ -123,10 +120,7 @@ describe("General Settings update", () => {
     const { controller, prisma } = setup();
 
     await expect(
-      controller.updateGeneralSettings(
-        dto,
-        makeUser("REGISTERED_USER"),
-      ),
+      controller.updateGeneralSettings(dto, makeUser("REGISTERED_USER")),
     ).rejects.toThrow(ForbiddenException);
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -137,9 +131,9 @@ describe("General Settings update", () => {
     const user = makeUser("REGISTERED_USER");
     user.roleKeys = ["SYSTEM_ADMINISTRATOR", "REGISTERED_USER"];
 
-    await expect(
-      controller.updateGeneralSettings(dto, user),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(controller.updateGeneralSettings(dto, user)).rejects.toThrow(
+      ForbiddenException,
+    );
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });

@@ -26,9 +26,7 @@ const CSS_VARIABLES: Record<keyof BrandingColors, string> = {
 function applyBrandingColors(colors: BrandingColors) {
   const root = document.documentElement;
 
-  for (const key of Object.keys(CSS_VARIABLES) as Array<
-    keyof BrandingColors
-  >) {
+  for (const key of Object.keys(CSS_VARIABLES) as Array<keyof BrandingColors>) {
     root.style.setProperty(CSS_VARIABLES[key], colors[key]);
   }
 }
@@ -45,13 +43,10 @@ export function PlatformBrandingProvider({
 
     async function loadPublishedBranding() {
       try {
-        const response = await fetch(
-          `${apiBase}/branding/platform`,
-          {
-            method: "GET",
-            signal: controller.signal,
-          },
-        );
+        const response = await fetch(`${apiBase}/branding/platform`, {
+          method: "GET",
+          signal: controller.signal,
+        });
 
         if (!response.ok) {
           throw new Error("Unable to load published branding.");

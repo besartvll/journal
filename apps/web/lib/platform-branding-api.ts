@@ -18,25 +18,16 @@ export type BrandingConfig = {
   assets?: BrandingAssets;
 };
 
-export type AuthFetch = (
-  path: string,
-  init?: RequestInit,
-) => Promise<Response>;
+export type AuthFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
 export async function brandingResponseError(
   response: Response,
 ): Promise<string> {
   const payload = await response.json().catch(() => null);
 
-  if (
-    payload &&
-    typeof payload === "object" &&
-    "message" in payload
-  ) {
+  if (payload && typeof payload === "object" && "message" in payload) {
     const message = (payload as { message: unknown }).message;
-    return Array.isArray(message)
-      ? message.join(" ")
-      : String(message);
+    return Array.isArray(message) ? message.join(" ") : String(message);
   }
 
   return `Branding request failed (${response.status}).`;
@@ -60,9 +51,7 @@ export async function getPlatformPublished(
   return JSON.parse(body) as unknown;
 }
 
-export async function getPlatformDraft(
-  authFetch: AuthFetch,
-): Promise<unknown> {
+export async function getPlatformDraft(authFetch: AuthFetch): Promise<unknown> {
   const response = await authFetch("/branding/platform/draft");
 
   if (!response.ok) {
@@ -108,9 +97,7 @@ export function isValidBrandingColor(value: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
-export function isValidBrandingConfig(
-  value: unknown,
-): value is BrandingConfig {
+export function isValidBrandingConfig(value: unknown): value is BrandingConfig {
   if (!value || typeof value !== "object") return false;
 
   const candidate = value as Record<string, unknown>;
@@ -120,13 +107,16 @@ export function isValidBrandingConfig(
 
   const colorValues = colors as Record<string, unknown>;
 
-  const validColors = (
-    ["primary", "secondary", "accent", "surface", "text"]
-      .every(
-        (key) =>
-          typeof colorValues[key] === "string" &&
-          isValidBrandingColor(colorValues[key]),
-      )
+  const validColors = [
+    "primary",
+    "secondary",
+    "accent",
+    "surface",
+    "text",
+  ].every(
+    (key) =>
+      typeof colorValues[key] === "string" &&
+      isValidBrandingColor(colorValues[key]),
   );
 
   if (!validColors) return false;

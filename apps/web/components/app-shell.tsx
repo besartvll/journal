@@ -124,7 +124,6 @@ export function AppShell({
 
   const isSystemAdministrator = activeRole === "SYSTEM_ADMINISTRATOR";
 
-
   const visibleNav = NAVIGATION.filter(
     (item) =>
       activeRole &&
@@ -138,7 +137,11 @@ export function AppShell({
       <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-stone-200 bg-white lg:block">
         <div className="flex h-16 items-center gap-3 border-b border-stone-200 px-5">
           <div className="grid size-9 place-items-center rounded-md bg-[var(--brand-primary)] text-white">
-            {isSystemAdministrator ? <Settings size={19} /> : <BookOpen size={19} />}
+            {isSystemAdministrator ? (
+              <Settings size={19} />
+            ) : (
+              <BookOpen size={19} />
+            )}
           </div>
           <div>
             <p className="text-sm font-semibold text-stone-950">
@@ -149,9 +152,13 @@ export function AppShell({
                   : "Editorial Workspace"}
             </p>
             <p className="text-xs text-stone-500">
-              {isSystemAdministrator ? "Platform management" : activeJournal?.name ?? "Journal operations"}
+              {isSystemAdministrator
+                ? "Platform management"
+                : (activeJournal?.name ?? "Journal operations")}
             </p>
-            {!isSystemAdministrator && user.journals && user.journals.length > 1 ? (
+            {!isSystemAdministrator &&
+            user.journals &&
+            user.journals.length > 1 ? (
               <Link
                 href="/workspace"
                 className="mt-0.5 inline-block text-xs font-medium text-[var(--brand-accent)] hover:underline"
@@ -266,11 +273,7 @@ export function AppShell({
                 </div>
               ) : null}
             </div>
-            <AccountMenu
-              fullName={user.fullName}
-              onLogout={logout}
-            />
-
+            <AccountMenu fullName={user.fullName} onLogout={logout} />
           </div>
         </header>
         <main className="px-4 py-6 md:px-8">{children}</main>
@@ -278,7 +281,6 @@ export function AppShell({
     </div>
   );
 }
-
 
 export function Metric({
   label,

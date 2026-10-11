@@ -12,9 +12,7 @@ async function getErrorMessage(response: Response): Promise<string> {
 
   if (payload && typeof payload === "object" && "message" in payload) {
     const message = (payload as { message: unknown }).message;
-    return Array.isArray(message)
-      ? message.join(" ")
-      : String(message);
+    return Array.isArray(message) ? message.join(" ") : String(message);
   }
 
   return "Unable to change password. Please try again.";
@@ -118,10 +116,7 @@ export function MySettingsView() {
             </div>
           </div>
 
-          <form
-            onSubmit={handleChangePassword}
-            className="space-y-5 p-5"
-          >
+          <form onSubmit={handleChangePassword} className="space-y-5 p-5">
             <div>
               <label
                 htmlFor="current-password"
@@ -158,8 +153,8 @@ export function MySettingsView() {
                 className="mt-2 w-full rounded-md border border-stone-300 px-3 py-2 text-sm"
               />
               <p className="mt-2 text-xs text-stone-500">
-                Minimum 12 characters, with uppercase and lowercase letters,
-                a number and a special character.
+                Minimum 12 characters, with uppercase and lowercase letters, a
+                number and a special character.
               </p>
             </div>
 
@@ -182,7 +177,10 @@ export function MySettingsView() {
             </div>
 
             {error ? (
-              <div role="alert" className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <div
+                role="alert"
+                className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+              >
                 {error}
               </div>
             ) : null}

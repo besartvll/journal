@@ -274,21 +274,19 @@ export type NavigationConfig = {
   activeMatch: "exact" | "prefix";
 };
 
-export const NAVIGATION: NavigationConfig[] = WORKSPACE_ROUTES
-  .filter((entry) => entry.route !== "/profile")
-  .map(
-  (entry, index) => ({
-    id: entry.route.replaceAll("/", "-").replace(/^-/, "") || "home",
-    label: navLabel(entry.route, entry.pageTitle),
-    route: entry.route,
-    icon: navIcon(entry.route),
-    group: entry.navigationGroup,
-    order: index + 1,
-    requiredPermission: entry.requiredPermission,
-    workspaces: entry.workspace,
-    activeMatch: entry.route.endsWith("/dashboard") ? "exact" : "prefix",
-  }),
-);
+export const NAVIGATION: NavigationConfig[] = WORKSPACE_ROUTES.filter(
+  (entry) => entry.route !== "/profile",
+).map((entry, index) => ({
+  id: entry.route.replaceAll("/", "-").replace(/^-/, "") || "home",
+  label: navLabel(entry.route, entry.pageTitle),
+  route: entry.route,
+  icon: navIcon(entry.route),
+  group: entry.navigationGroup,
+  order: index + 1,
+  requiredPermission: entry.requiredPermission,
+  workspaces: entry.workspace,
+  activeMatch: entry.route.endsWith("/dashboard") ? "exact" : "prefix",
+}));
 
 export function findRouteMetadata(pathname: string) {
   return [...WORKSPACE_ROUTES]

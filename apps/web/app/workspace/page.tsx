@@ -63,22 +63,19 @@ export default function WorkspacePage() {
     }
   }
 
-async function openSystemAdministration() {
-  setError(null);
-  setWorking(true);
+  async function openSystemAdministration() {
+    setError(null);
+    setWorking(true);
 
-  try {
-    const nextUser = await setActiveWorkspace(
-      null,
-      "SYSTEM_ADMINISTRATOR",
-    );
+    try {
+      const nextUser = await setActiveWorkspace(null, "SYSTEM_ADMINISTRATOR");
 
-    router.replace(nextUser.redirectTo);
-  } catch (workspaceError) {
-    setError(authErrorMessage(workspaceError));
-    setWorking(false);
+      router.replace(nextUser.redirectTo);
+    } catch (workspaceError) {
+      setError(authErrorMessage(workspaceError));
+      setWorking(false);
+    }
   }
-}
 
   if (loading || !user) {
     return (
@@ -103,19 +100,19 @@ async function openSystemAdministration() {
   return (
     <AuthPanel title="Choose journal">
       <div className="grid gap-5">
-                {user.roles.some(
-            (role) =>
-              role.key === "SYSTEM_ADMINISTRATOR" &&
-              role.active &&
-              role.journalId === null,
-          ) ? (
-            <Button
-              disabled={working}
-              onClick={() => void openSystemAdministration()}
-            >
-              System Administration
-            </Button>
-          ) : null}
+        {user.roles.some(
+          (role) =>
+            role.key === "SYSTEM_ADMINISTRATOR" &&
+            role.active &&
+            role.journalId === null,
+        ) ? (
+          <Button
+            disabled={working}
+            onClick={() => void openSystemAdministration()}
+          >
+            System Administration
+          </Button>
+        ) : null}
         <Field label="Journal">
           <select
             value={journalId}
