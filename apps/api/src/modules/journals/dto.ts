@@ -2,6 +2,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsDateString,
   IsIn,
   IsInt,
   IsOptional,
@@ -163,3 +164,8 @@ export class CreateIssueDto {
 }
 
 export class UpdateIssueDto extends PartialType(CreateIssueDto) {}
+
+export class ScheduleIssuePublicationDto {
+  @IsDateString()
+  scheduledAt!: string;
+}

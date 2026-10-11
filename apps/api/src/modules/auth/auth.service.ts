@@ -23,7 +23,7 @@ import {
   EMAIL_CATEGORIES,
   SENDER_IDENTITIES,
 } from "../communications/email-classification";
-import { RegisterDto, ResetPasswordDto } from "./dto";
+import { ChangePasswordDto, RegisterDto, ResetPasswordDto } from "./dto";
 
 const ACTIVE_ROLE_INCLUDE = {
   roles: {
@@ -147,7 +147,7 @@ export class AuthService {
       recipientName: user.fullName,
 
       subject:
-        "Verify your email address – Journal of Economy and its Applications",
+        "Verify your email address Ã¢â‚¬â€œ Journal of Economy and its Applications",
       title: "Verify your email address",
 
       intro:
@@ -617,6 +617,75 @@ export class AuthService {
     return { ok: true };
   }
 
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        passwordHash: true,
+        active: true,
+        deletedAt: true,
+      },
+    });
+
+    if (!user || !user.active || user.deletedAt) {
+      throw new UnauthorizedException("Account is unavailable");
+    }
+
+    const pepper = process.env.PASSWORD_PEPPER ?? "";
+
+    const currentPasswordValid = await argon2
+      .verify(user.passwordHash, `${dto.currentPassword}${pepper}`)
+      .catch(() => false);
+
+    if (!currentPasswordValid) {
+      throw new UnauthorizedException("Current password is incorrect");
+    }
+
+    const newPasswordMatchesOld = await argon2
+      .verify(user.passwordHash, `${dto.newPassword}${pepper}`)
+      .catch(() => false);
+
+    if (newPasswordMatchesOld) {
+      throw new BadRequestException(
+        "New password must be different from current password",
+      );
+    }
+
+    const passwordHash = await this.hashPassword(dto.newPassword);
+
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.updateMany({
+        where: {
+          id: userId,
+          passwordHash: user.passwordHash,
+          active: true,
+          deletedAt: null,
+        },
+        data: { passwordHash },
+      });
+
+      if (updated.count !== 1) {
+        throw new UnauthorizedException(
+          "Account changed during password update. Please try again.",
+        );
+      }
+
+      await tx.userSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    });
+
+    await this.audit.log({
+      userId,
+      action: "auth.password_changed",
+      entityType: "User",
+      entityId: userId,
+    });
+
+    return { ok: true };
+  }
   async resetPassword(dto: ResetPasswordDto) {
     const tokenHash = hashResetToken(dto.token);
     const passwordHash = await this.hashPassword(dto.password);
@@ -831,8 +900,17 @@ export class AuthService {
         ))
       : undefined;
 
+    const globalSystemAdministrator = user.roles.find(
+      (entry) =>
+        entry.active &&
+        entry.role.active &&
+        entry.role.key === "SYSTEM_ADMINISTRATOR" &&
+        entry.journalId === null,
+    );
+
     const activeAssignment =
       requestedAssignment ??
+      globalSystemAdministrator ??
       lastJournalAssignment ??
       user.roles.find(
         (entry) => entry.active && entry.role.active && entry.primary,

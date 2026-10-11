@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { Prisma, ReviewModel } from "@prisma/client";
+import { InjectQueue } from "@nestjs/bullmq";
+import { IssueStatus, Prisma, ReviewModel } from "@prisma/client";
+import { Queue } from "bullmq";
 import { PERMISSIONS, ROLE_KEYS } from "@jms/shared";
 import { RequestUser } from "../../common/current-user.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -15,16 +18,23 @@ import {
   CreateIssueDto,
   CreateJournalDto,
   CreateVolumeDto,
+  ScheduleIssuePublicationDto,
   UpdateIssueDto,
   UpdateJournalDto,
   UpdateVolumeDto,
 } from "./dto";
+import {
+  ISSUE_PUBLICATION_JOB,
+  ISSUE_PUBLICATION_QUEUE,
+} from "./issue-publication.processor";
 
 @Injectable()
 export class JournalsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @InjectQueue(ISSUE_PUBLICATION_QUEUE)
+    private readonly issuePublicationQueue: Queue,
   ) {}
 
   listPublic() {
@@ -494,6 +504,255 @@ export class JournalsService {
 
     return updated;
   }
+  async publishIssue(
+    journalId: string,
+    volumeId: string,
+    issueId: string,
+    user: RequestUser,
+  ) {
+    this.assertJournalAdminAccess(journalId, user);
+
+    const current = await this.requireIssueInJournal(
+      journalId,
+      volumeId,
+      issueId,
+    );
+
+    if (current.status === IssueStatus.PUBLISHED) {
+      throw new ConflictException("Issue is already published");
+    }
+
+    const publishedAt = new Date();
+
+    const updated = await this.prisma.issue.update({
+      where: { id: issueId },
+      data: {
+        status: IssueStatus.PUBLISHED,
+        scheduledAt: null,
+        publishedAt,
+      },
+    });
+
+    await this.removeIssuePublicationJob(issueId);
+
+    await this.audit.log({
+      userId: user.sub,
+      action: "journal.issue.publish",
+      entityType: "Issue",
+      entityId: issueId,
+      journalId,
+      activeRoleKey: user.activeRoleKey,
+      previousValues: {
+        status: current.status,
+        scheduledAt: current.scheduledAt?.toISOString() ?? null,
+        publishedAt: current.publishedAt?.toISOString() ?? null,
+      },
+      newValues: {
+        status: updated.status,
+        scheduledAt: null,
+        publishedAt: updated.publishedAt?.toISOString() ?? null,
+      },
+    });
+
+    return updated;
+  }
+
+  async scheduleIssuePublication(
+    journalId: string,
+    volumeId: string,
+    issueId: string,
+    dto: ScheduleIssuePublicationDto,
+    user: RequestUser,
+  ) {
+    this.assertJournalAdminAccess(journalId, user);
+
+    const current = await this.requireIssueInJournal(
+      journalId,
+      volumeId,
+      issueId,
+    );
+
+    if (current.status === IssueStatus.PUBLISHED) {
+      throw new ConflictException("Published issues cannot be scheduled");
+    }
+
+    if (current.status === IssueStatus.SCHEDULED) {
+      throw new ConflictException(
+        "Issue is already scheduled; use reschedule instead",
+      );
+    }
+
+    const scheduledAt = new Date(dto.scheduledAt);
+
+    if (scheduledAt.getTime() <= Date.now()) {
+      throw new BadRequestException(
+        "Scheduled publication time must be in the future",
+      );
+    }
+
+    const updated = await this.prisma.issue.update({
+      where: { id: issueId },
+      data: {
+        status: IssueStatus.SCHEDULED,
+        scheduledAt,
+        publishedAt: null,
+      },
+    });
+
+    try {
+      await this.enqueueIssuePublication(issueId, scheduledAt);
+    } catch (error) {
+      await this.prisma.issue.update({
+        where: { id: issueId },
+        data: {
+          status: current.status,
+          scheduledAt: current.scheduledAt,
+          publishedAt: current.publishedAt,
+        },
+      });
+
+      throw error;
+    }
+
+    await this.audit.log({
+      userId: user.sub,
+      action: "journal.issue.schedule",
+      entityType: "Issue",
+      entityId: issueId,
+      journalId,
+      activeRoleKey: user.activeRoleKey,
+      previousValues: {
+        status: current.status,
+        scheduledAt: current.scheduledAt?.toISOString() ?? null,
+      },
+      newValues: {
+        status: updated.status,
+        scheduledAt: updated.scheduledAt?.toISOString() ?? null,
+      },
+    });
+
+    return updated;
+  }
+
+  async rescheduleIssuePublication(
+    journalId: string,
+    volumeId: string,
+    issueId: string,
+    dto: ScheduleIssuePublicationDto,
+    user: RequestUser,
+  ) {
+    this.assertJournalAdminAccess(journalId, user);
+
+    const current = await this.requireIssueInJournal(
+      journalId,
+      volumeId,
+      issueId,
+    );
+
+    if (current.status !== IssueStatus.SCHEDULED) {
+      throw new ConflictException("Only scheduled issues can be rescheduled");
+    }
+
+    const scheduledAt = new Date(dto.scheduledAt);
+
+    if (scheduledAt.getTime() <= Date.now()) {
+      throw new BadRequestException(
+        "Scheduled publication time must be in the future",
+      );
+    }
+
+    const updated = await this.prisma.issue.update({
+      where: { id: issueId },
+      data: { scheduledAt },
+    });
+
+    try {
+      await this.enqueueIssuePublication(issueId, scheduledAt);
+    } catch (error) {
+      await this.prisma.issue.update({
+        where: { id: issueId },
+        data: { scheduledAt: current.scheduledAt },
+      });
+
+      if (current.scheduledAt) {
+        try {
+          await this.enqueueIssuePublication(issueId, current.scheduledAt);
+        } catch {
+          // Startup recovery will restore the job from the database.
+        }
+      }
+
+      throw error;
+    }
+
+    await this.audit.log({
+      userId: user.sub,
+      action: "journal.issue.reschedule",
+      entityType: "Issue",
+      entityId: issueId,
+      journalId,
+      activeRoleKey: user.activeRoleKey,
+      previousValues: {
+        scheduledAt: current.scheduledAt?.toISOString() ?? null,
+      },
+      newValues: {
+        scheduledAt: updated.scheduledAt?.toISOString() ?? null,
+      },
+    });
+
+    return updated;
+  }
+
+  async cancelIssuePublicationSchedule(
+    journalId: string,
+    volumeId: string,
+    issueId: string,
+    user: RequestUser,
+  ) {
+    this.assertJournalAdminAccess(journalId, user);
+
+    const current = await this.requireIssueInJournal(
+      journalId,
+      volumeId,
+      issueId,
+    );
+
+    if (current.status !== IssueStatus.SCHEDULED) {
+      throw new ConflictException(
+        "Issue does not have an active publication schedule",
+      );
+    }
+
+    const updated = await this.prisma.issue.update({
+      where: { id: issueId },
+      data: {
+        status: IssueStatus.DRAFT,
+        scheduledAt: null,
+      },
+    });
+
+    await this.removeIssuePublicationJob(issueId);
+
+    await this.audit.log({
+      userId: user.sub,
+      action: "journal.issue.schedule.cancel",
+      entityType: "Issue",
+      entityId: issueId,
+      journalId,
+      activeRoleKey: user.activeRoleKey,
+      previousValues: {
+        status: current.status,
+        scheduledAt: current.scheduledAt?.toISOString() ?? null,
+      },
+      newValues: {
+        status: updated.status,
+        scheduledAt: null,
+      },
+    });
+
+    return updated;
+  }
+
   async activate(id: string, user: RequestUser) {
     const current = await this.requireJournal(id);
 
@@ -1382,6 +1641,71 @@ export class JournalsService {
         `You do not have permission to update these journal fields: ${forbiddenFields.join(", ")}`,
       );
     }
+  }
+
+  private issuePublicationJobId(issueId: string) {
+    return `issue-publication-${issueId}`;
+  }
+
+  private async removeIssuePublicationJob(issueId: string) {
+    const job = await this.issuePublicationQueue.getJob(
+      this.issuePublicationJobId(issueId),
+    );
+
+    if (job) {
+      await job.remove();
+    }
+  }
+
+  private async enqueueIssuePublication(issueId: string, scheduledAt: Date) {
+    await this.removeIssuePublicationJob(issueId);
+
+    await this.issuePublicationQueue.add(
+      ISSUE_PUBLICATION_JOB,
+      {
+        issueId,
+        scheduledAt: scheduledAt.toISOString(),
+      },
+      {
+        jobId: this.issuePublicationJobId(issueId),
+        delay: Math.max(0, scheduledAt.getTime() - Date.now()),
+        removeOnComplete: 100,
+        removeOnFail: 100,
+      },
+    );
+  }
+
+  private async requireIssueInJournal(
+    journalId: string,
+    volumeId: string,
+    issueId: string,
+  ) {
+    await this.requireJournal(journalId);
+
+    const volume = await this.prisma.volume.findFirst({
+      where: {
+        id: volumeId,
+        journalId,
+      },
+      select: { id: true },
+    });
+
+    if (!volume) {
+      throw new NotFoundException("Volume not found");
+    }
+
+    const issue = await this.prisma.issue.findFirst({
+      where: {
+        id: issueId,
+        volumeId,
+      },
+    });
+
+    if (!issue) {
+      throw new NotFoundException("Issue not found");
+    }
+
+    return issue;
   }
 
   private assertJournalAdminAccess(journalId: string, user: RequestUser) {

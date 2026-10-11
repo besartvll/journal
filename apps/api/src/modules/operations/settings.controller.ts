@@ -1,10 +1,23 @@
-import { Body, Controller, Get, Param, Put } from "@nestjs/common";
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Put,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { IsInt, IsObject, IsString, Max, Min } from "class-validator";
 import { PERMISSIONS } from "@jms/shared";
 import type { Prisma } from "@jms/database";
 import { Permissions } from "../../common/permissions.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
+import { GeneralSettingsDto } from "./general-settings.dto";
+import { CurrentUser, type RequestUser } from "../../common/current-user.decorator";
+import {
+  assertSystemSettingsAccess,
+  assertJournalSettingsAccess,
+} from "./settings-access";
 
 class SettingDto {
   @IsString()
@@ -44,13 +57,85 @@ export class SettingsController {
 
   @Get("system")
   @Permissions(PERMISSIONS.settingsManage)
-  system() {
-    return this.prisma.systemSetting.findMany({ orderBy: { key: "asc" } });
+  system(@CurrentUser() user: RequestUser) {
+    assertSystemSettingsAccess(user);
+
+    return this.prisma.systemSetting.findMany({
+      where: {
+        secret: false,
+        NOT: {
+          key: { startsWith: "branding." },
+        },
+      },
+      select: {
+        key: true,
+        value: true,
+        updatedAt: true,
+      },
+      orderBy: { key: "asc" },
+    });
   }
 
+  @Put("system/general")
+  @Permissions(PERMISSIONS.settingsManage)
+  async updateGeneralSettings(
+    @Body() dto: GeneralSettingsDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    assertSystemSettingsAccess(user);
+
+    const settings = [
+      ["general.platformName", dto.platformName.trim()],
+      ["general.institutionName", dto.institutionName.trim()],
+      ["general.contactEmail", dto.contactEmail.trim()],
+      ["general.timezone", dto.timezone.trim()],
+    ] as const;
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.systemSetting.findMany({
+        where: {
+          key: { in: settings.map(([key]) => key) },
+        },
+        select: { key: true, secret: true },
+      });
+
+      if (existing.some((setting) => setting.secret)) {
+        throw new BadRequestException(
+          "General settings cannot overwrite secret configurations",
+        );
+      }
+
+      const updated = [];
+
+      for (const [key, value] of settings) {
+        const setting = await tx.systemSetting.upsert({
+          where: { key },
+          update: { value },
+          create: {
+            key,
+            value,
+            secret: false,
+          },
+          select: {
+            key: true,
+            value: true,
+            updatedAt: true,
+          },
+        });
+
+        updated.push(setting);
+      }
+
+      return updated;
+    });
+  }
   @Get("journal/:journalId/review-policy")
   @Permissions(PERMISSIONS.settingsView, PERMISSIONS.settingsManage)
-  async reviewPolicy(@Param("journalId") journalId: string) {
+  async reviewPolicy(
+    @Param("journalId") journalId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    assertJournalSettingsAccess(journalId, user, "read");
     const journal = await this.prisma.journal.findUniqueOrThrow({
       where: { id: journalId },
       select: {
@@ -87,7 +172,9 @@ export class SettingsController {
   async updateReviewPolicy(
     @Param("journalId") journalId: string,
     @Body() dto: ReviewPolicySettingsDto,
+    @CurrentUser() user: RequestUser,
   ) {
+    assertJournalSettingsAccess(journalId, user, "manage");
     return this.prisma.$transaction(async (tx) => {
       const journal = await tx.journal.update({
         where: { id: journalId },
@@ -157,7 +244,18 @@ export class SettingsController {
   upsertJournalSetting(
     @Param("journalId") journalId: string,
     @Body() dto: SettingDto,
+    @CurrentUser() user: RequestUser,
   ) {
+    assertJournalSettingsAccess(journalId, user, "manage");
+    if (
+      dto.key === "branding" ||
+      dto.key.startsWith("branding.")
+    ) {
+      throw new BadRequestException(
+        "Branding settings must be managed through the Branding API",
+      );
+    }
+
     return this.prisma.journalSetting.upsert({
       where: { journalId_key: { journalId, key: dto.key } },
       update: { value: dto.value },

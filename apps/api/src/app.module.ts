@@ -30,6 +30,7 @@ import { EditorAssignmentsModule } from "./modules/editor-assignments/editor-ass
 import { JelCodesModule } from "./modules/jel-codes/jel-codes.module";
 import { StorageModule } from "./storage/storage.module";
 import { RevisionsModule } from "./modules/revisions/revisions.module";
+import { BrandingModule } from "./modules/branding/branding.module";
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { RevisionsModule } from "./modules/revisions/revisions.module";
     JournalsModule,
     ManuscriptsModule,
     ReviewersModule,
+    BrandingModule,
     ReviewerAssignmentsModule,
     ReviewScheduleModule,
     CommunicationsModule,

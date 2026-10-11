@@ -45,7 +45,10 @@ function LoginForm() {
       const session = await login({ email, password, rememberMe: remember });
       const journals = session.user.journals ?? [];
 
-      if (journals.length > 0) {
+      if (
+        journals.length > 0 &&
+        session.user.activeRoleKey !== "SYSTEM_ADMINISTRATOR"
+      ) {
         router.replace("/workspace");
         return;
       }

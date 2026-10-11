@@ -87,7 +87,7 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       SMTP_FROM: editorial-office@example.org
-      PASSWORD_PEPPER: docker-password-pepper-at-least-16-chars
+      PASSWORD_PEPPER: ${PASSWORD_PEPPER:?PASSWORD_PEPPER must be set}
       PORT: 3001
       API_PORT: 3001
       WEB_APP_URL: http://localhost:3000

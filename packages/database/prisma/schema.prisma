@@ -220,6 +220,7 @@ model Journal {
   updatedAt                     DateTime         @updatedAt
   deletedAt                     DateTime?
   settings                      JournalSetting[]
+  brandingAssets                BrandingAsset[]
   manuscripts                   Manuscript[]
   articleTypes                  ArticleType[]
   emailTemplates                EmailTemplate[]
@@ -296,6 +297,7 @@ model User {
   emailVerificationTokens      EmailVerificationToken[]
   researchPublications         ResearchPublication[]
   auditLogs                    AuditLog[]
+  brandingUploads              BrandingAsset[]
   reviewer                     Reviewer?
   author                       Author?
   editorialBoardRows           EditorialBoardMember[]
@@ -1431,6 +1433,13 @@ model ProductionRecord {
   @@map("production_records")
 }
 
+enum IssueStatus {
+  DRAFT
+  READY_FOR_PUBLICATION
+  SCHEDULED
+  PUBLISHED
+}
+
 model Volume {
   id        String   @id @default(uuid()) @db.Uuid
   journalId String   @db.Uuid
@@ -1449,6 +1458,8 @@ model Issue {
   volumeId    String             @db.Uuid
   number      String
   title       String?
+  status      IssueStatus        @default(DRAFT)
+  scheduledAt DateTime?
   publishedAt DateTime?
   createdAt   DateTime           @default(now())
   volume      Volume             @relation(fields: [volumeId], references: [id], onDelete: Cascade)
@@ -1533,4 +1544,28 @@ model SystemSetting {
   updatedAt DateTime @updatedAt
 
   @@map("system_settings")
+}
+
+model BrandingAsset {
+  id               String   @id @default(uuid()) @db.Uuid
+  journalId        String?  @db.Uuid
+  kind             String
+  originalFilename String
+  mimeType         String
+  sizeBytes        BigInt
+  checksum         String
+  storagePath      String   @unique
+  uploadedById     String   @db.Uuid
+  processingStatus       String    @default("PENDING_UPLOAD")
+  finalizationToken      String?   @db.Uuid
+  finalizationLeaseUntil DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  journal    Journal? @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  uploadedBy User     @relation(fields: [uploadedById], references: [id])
+
+  @@index([journalId])
+  @@index([uploadedById])
+  @@map("branding_assets")
 }

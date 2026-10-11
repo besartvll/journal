@@ -52,6 +52,14 @@ export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
   ),
 
   route(
+    "/admin/settings",
+    [ROLE_KEYS.systemAdministrator],
+    PERMISSIONS.settingsManage,
+    "System Settings",
+    "Administration",
+    "System Settings",
+  ),
+  route(
     "/editor/dashboard",
     [ROLE_KEYS.editorInChief, ROLE_KEYS.managingEditor],
     PERMISSIONS.dashboardEditorial,
@@ -266,7 +274,9 @@ export type NavigationConfig = {
   activeMatch: "exact" | "prefix";
 };
 
-export const NAVIGATION: NavigationConfig[] = WORKSPACE_ROUTES.map(
+export const NAVIGATION: NavigationConfig[] = WORKSPACE_ROUTES
+  .filter((entry) => entry.route !== "/profile")
+  .map(
   (entry, index) => ({
     id: entry.route.replaceAll("/", "-").replace(/^-/, "") || "home",
     label: navLabel(entry.route, entry.pageTitle),

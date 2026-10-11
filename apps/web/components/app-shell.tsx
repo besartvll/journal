@@ -10,19 +10,17 @@ import {
   FileText,
   Gauge,
   History,
-  LogOut,
   Mail,
   PenLine,
   Search,
   Settings,
-  Shield,
   UserCog,
   UserRound,
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { ROLE_KEYS } from "@jms/shared";
 import { useProtectedRoute } from "../lib/auth";
+import { AccountMenu } from "./account-menu";
 import {
   findRouteMetadata,
   hasAnyPermission,
@@ -30,9 +28,6 @@ import {
   type NavigationConfig,
 } from "../lib/workspaces";
 
-function roleDisplayName(role: { key: string; name: string }) {
-  return role.key === ROLE_KEYS.registeredUser ? "Author" : role.name;
-}
 const NAV_ICONS: Record<NavigationConfig["icon"], LucideIcon> = {
   dashboard: Gauge,
   profile: UserRound,
@@ -66,7 +61,6 @@ export function AppShell({
     hasPermission,
     authFetch,
     logout,
-    setActiveWorkspace,
   } = useProtectedRoute(requiredPermission);
   const pathname = usePathname();
   const router = useRouter();
@@ -117,7 +111,7 @@ export function AppShell({
             Checking secure session
           </p>
           <div className="mt-4 h-2 overflow-hidden rounded bg-stone-100">
-            <div className="h-full w-1/2 rounded bg-moss" />
+            <div className="h-full w-1/2 rounded bg-[var(--brand-primary)]" />
           </div>
         </section>
       </main>
@@ -128,12 +122,8 @@ export function AppShell({
     user.journals?.find((journal) => journal.id === user.activeJournalId) ??
     null;
 
-  const rolesForActiveJournal = user.roles.filter(
-    (role) =>
-      role.active &&
-      (role.journalId === user.activeJournalId ||
-        (role.key === "REGISTERED_USER" && role.journalId === null)),
-  );
+  const isSystemAdministrator = activeRole === "SYSTEM_ADMINISTRATOR";
+
 
   const visibleNav = NAVIGATION.filter(
     (item) =>
@@ -147,22 +137,24 @@ export function AppShell({
     <div className="min-h-screen">
       <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-stone-200 bg-white lg:block">
         <div className="flex h-16 items-center gap-3 border-b border-stone-200 px-5">
-          <div className="grid size-9 place-items-center rounded-md bg-moss text-white">
-            <BookOpen size={19} />
+          <div className="grid size-9 place-items-center rounded-md bg-[var(--brand-primary)] text-white">
+            {isSystemAdministrator ? <Settings size={19} /> : <BookOpen size={19} />}
           </div>
           <div>
             <p className="text-sm font-semibold text-stone-950">
-              {activeJournal
-                ? `${activeJournal.shortName} Editorial`
-                : "Editorial Workspace"}
+              {isSystemAdministrator
+                ? "ILIRIAS-MS Administration"
+                : activeJournal
+                  ? `${activeJournal.shortName} Editorial`
+                  : "Editorial Workspace"}
             </p>
             <p className="text-xs text-stone-500">
-              {activeJournal?.name ?? "Journal operations"}
+              {isSystemAdministrator ? "Platform management" : activeJournal?.name ?? "Journal operations"}
             </p>
-            {user.journals && user.journals.length > 1 ? (
+            {!isSystemAdministrator && user.journals && user.journals.length > 1 ? (
               <Link
                 href="/workspace"
-                className="mt-0.5 inline-block text-xs font-medium text-moss hover:underline"
+                className="mt-0.5 inline-block text-xs font-medium text-[var(--brand-accent)] hover:underline"
               >
                 Change journal
               </Link>
@@ -183,7 +175,7 @@ export function AppShell({
                 href={item.route}
                 className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
                   active
-                    ? "bg-stone-900 text-white"
+                    ? "bg-[var(--brand-primary)] text-white"
                     : "text-stone-700 hover:bg-stone-100"
                 }`}
               >
@@ -211,49 +203,6 @@ export function AppShell({
                 placeholder="Search manuscripts, authors, reviewers"
               />
             </div>
-            {rolesForActiveJournal.length > 1 ? (
-              <select
-                aria-label="Active workspace role"
-                value={activeRole ?? ""}
-                disabled={Boolean(workspaceTarget)}
-                onChange={(event) => {
-                  if (!user.activeJournalId) return;
-
-                  setWorkspaceTarget("pending");
-
-                  void setActiveWorkspace(
-                    user.activeJournalId,
-                    event.target.value,
-                  )
-                    .then((nextUser) => {
-                      setWorkspaceTarget(nextUser.redirectTo);
-                      router.replace(nextUser.redirectTo);
-                    })
-                    .catch(() => setWorkspaceTarget(null));
-                }}
-                className="hidden w-52 md:block"
-              >
-                {rolesForActiveJournal.map((role) => (
-                  <option
-                    key={`${role.journalId ?? "global"}-${role.key}`}
-                    value={role.key}
-                  >
-                    {roleDisplayName(role)}
-                  </option>
-                ))}
-              </select>
-            ) : rolesForActiveJournal.length === 1 ? (
-              <div className="hidden items-center gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 md:flex">
-                <Shield size={16} />
-                {roleDisplayName(rolesForActiveJournal[0])}
-              </div>
-            ) : (
-              <div className="hidden items-center gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm text-stone-700 md:flex">
-                <Shield size={16} />
-                No role
-              </div>
-            )}
-
             <div className="relative">
               <button
                 className="relative grid size-10 place-items-center rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
@@ -317,22 +266,11 @@ export function AppShell({
                 </div>
               ) : null}
             </div>
-            <button
-              className="grid size-10 place-items-center rounded-md bg-moss text-sm font-bold text-white"
-              aria-label={`Account for ${user.fullName}`}
-              title={user.fullName}
-            >
-              {initials(user.fullName)}
-            </button>
-            <button
-              className="grid size-10 place-items-center rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
-              aria-label="Logout"
-              onClick={() => {
-                void logout().then(() => router.replace("/login"));
-              }}
-            >
-              <LogOut size={18} />
-            </button>
+            <AccountMenu
+              fullName={user.fullName}
+              onLogout={logout}
+            />
+
           </div>
         </header>
         <main className="px-4 py-6 md:px-8">{children}</main>
@@ -341,14 +279,6 @@ export function AppShell({
   );
 }
 
-function initials(name: string) {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
 
 export function Metric({
   label,

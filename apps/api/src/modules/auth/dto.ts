@@ -105,3 +105,18 @@ export class ResendVerificationDto {
   @IsEmail()
   email!: string;
 }
+
+export class ChangePasswordDto {
+  @IsString()
+  @MinLength(1)
+  currentPassword!: string;
+
+  @IsStrongPassword({
+    minLength: 12,
+    minNumbers: 1,
+    minLowercase: 1,
+    minUppercase: 1,
+    minSymbols: 1,
+  })
+  newPassword!: string;
+}

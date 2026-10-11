@@ -85,11 +85,21 @@ describe("JournalsService", () => {
       log: jest.fn(),
     };
 
+    const issuePublicationQueue = {
+      add: jest.fn(),
+      getJob: jest.fn(),
+    };
+
     return {
       prisma,
       tx,
       audit,
-      service: new JournalsService(prisma as any, audit as any),
+      issuePublicationQueue,
+      service: new JournalsService(
+        prisma as any,
+        audit as any,
+        issuePublicationQueue as any,
+      ),
     };
   }
 

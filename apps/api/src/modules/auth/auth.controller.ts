@@ -14,6 +14,7 @@ import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Public } from "../../common/public.decorator";
 import { AuthService } from "./auth.service";
 import {
+  ChangePasswordDto,
   ForgotPasswordDto,
   LoginDto,
   RefreshDto,
@@ -81,6 +82,7 @@ export class AuthController {
 
     return res.redirect(result.redirectUrl);
   }
+  @Public()
   @Post("refresh")
   async refresh(
     @Body() dto: RefreshDto,
@@ -135,6 +137,14 @@ export class AuthController {
     return result;
   }
 
+  @Post("change-password")
+  @HttpCode(200)
+  changePassword(
+    @Body() dto: ChangePasswordDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.auth.changePassword(user.sub, dto);
+  }
   @Public()
   @Post("forgot-password")
   forgotPassword(@Body() dto: ForgotPasswordDto) {

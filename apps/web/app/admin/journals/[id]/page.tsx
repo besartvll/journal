@@ -56,6 +56,8 @@ type Journal = {
       number: string;
       title: string | null;
       publishedAt: string | null;
+      status: "DRAFT" | "READY_FOR_PUBLICATION" | "SCHEDULED" | "PUBLISHED";
+      scheduledAt: string | null;
       createdAt: string;
     }>;
   }>;
@@ -205,10 +207,20 @@ export default function JournalAdministrationDetailPage() {
   });
   const [issueVolumeId, setIssueVolumeId] = useState<string | null>(null);
   const [editingIssueId, setEditingIssueId] = useState<string | null>(null);
+  const [publicationIssueId, setPublicationIssueId] = useState<string | null>(
+    null,
+  );
+  const [publicationVolumeId, setPublicationVolumeId] = useState<string | null>(
+    null,
+  );
+  const [scheduleDateTime, setScheduleDateTime] = useState("");
   const canManageStaff = hasPermission(PERMISSIONS.journalsManageStaff);
   const canUpdateJournal = hasPermission(PERMISSIONS.journalsUpdate);
   const canManageJournalSettings =
     canUpdateJournal || hasPermission(PERMISSIONS.journalsManage);
+
+  const canPublishIssue = hasPermission(PERMISSIONS.issuesPublish);
+  const canScheduleIssue = hasPermission(PERMISSIONS.issuesSchedulePublication);
 
   const loadJournal = useCallback(async () => {
     const response = await authFetch(`/journals/admin/${journalId}`);
@@ -585,6 +597,162 @@ export default function JournalAdministrationDetailPage() {
       setWorking(false);
     }
   }
+  async function publishIssue(volumeId: string, issue: JournalIssue) {
+    if (!journal || !canPublishIssue) return;
+
+    const confirmed = window.confirm(
+      `Publish Issue ${issue.number} now? This will make the issue publicly published.`,
+    );
+
+    if (!confirmed) return;
+
+    setWorking(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const response = await authFetch(
+        `/journals/admin/${journal.id}/volumes/${volumeId}/issues/${issue.id}/publish`,
+        { method: "POST" },
+      );
+
+      if (!response.ok) {
+        throw new Error(await response.text());
+      }
+
+      setJournal(await loadJournal());
+      setPublicationIssueId(null);
+      setPublicationVolumeId(null);
+      setScheduleDateTime("");
+      setSuccess(`Issue ${issue.number} published successfully.`);
+    } catch (publishError) {
+      setError(
+        publishError instanceof Error
+          ? publishError.message
+          : "Unable to publish issue.",
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  function beginIssueSchedule(volumeId: string, issue: JournalIssue) {
+    if (!canScheduleIssue) return;
+
+    setPublicationVolumeId(volumeId);
+    setPublicationIssueId(issue.id);
+    setError(null);
+    setSuccess(null);
+
+    if (issue.scheduledAt) {
+      const date = new Date(issue.scheduledAt);
+      const offset = date.getTimezoneOffset();
+      const localDate = new Date(date.getTime() - offset * 60_000);
+      setScheduleDateTime(localDate.toISOString().slice(0, 16));
+    } else {
+      setScheduleDateTime("");
+    }
+  }
+
+  function cancelIssueScheduleEdit() {
+    if (working) return;
+    setPublicationIssueId(null);
+    setPublicationVolumeId(null);
+    setScheduleDateTime("");
+  }
+
+  async function saveIssueSchedule(issue: JournalIssue) {
+    if (!journal || !publicationVolumeId || !scheduleDateTime) return;
+
+    const scheduledAt = new Date(scheduleDateTime);
+
+    if (
+      Number.isNaN(scheduledAt.getTime()) ||
+      scheduledAt.getTime() <= Date.now()
+    ) {
+      setError("Publication time must be in the future.");
+      return;
+    }
+
+    setWorking(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const isReschedule = issue.status === "SCHEDULED";
+      const endpoint = `/journals/admin/${journal.id}/volumes/${publicationVolumeId}/issues/${issue.id}/${
+        isReschedule ? "reschedule" : "schedule"
+      }`;
+
+      const response = await authFetch(endpoint, {
+        method: isReschedule ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scheduledAt: scheduledAt.toISOString() }),
+      });
+
+      if (!response.ok) {
+        throw new Error(await response.text());
+      }
+
+      setJournal(await loadJournal());
+      setPublicationIssueId(null);
+      setPublicationVolumeId(null);
+      setScheduleDateTime("");
+      setSuccess(
+        isReschedule
+          ? `Issue ${issue.number} publication rescheduled successfully.`
+          : `Issue ${issue.number} publication scheduled successfully.`,
+      );
+    } catch (scheduleError) {
+      setError(
+        scheduleError instanceof Error
+          ? scheduleError.message
+          : "Unable to schedule issue publication.",
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function cancelIssueSchedule(volumeId: string, issue: JournalIssue) {
+    if (!journal || !canScheduleIssue) return;
+
+    const confirmed = window.confirm(
+      `Cancel the scheduled publication for Issue ${issue.number}?`,
+    );
+
+    if (!confirmed) return;
+
+    setWorking(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const response = await authFetch(
+        `/journals/admin/${journal.id}/volumes/${volumeId}/issues/${issue.id}/schedule`,
+        { method: "DELETE" },
+      );
+
+      if (!response.ok) {
+        throw new Error(await response.text());
+      }
+
+      setJournal(await loadJournal());
+      setPublicationIssueId(null);
+      setPublicationVolumeId(null);
+      setScheduleDateTime("");
+      setSuccess(`Publication schedule cancelled for Issue ${issue.number}.`);
+    } catch (cancelError) {
+      setError(
+        cancelError instanceof Error
+          ? cancelError.message
+          : "Unable to cancel publication schedule.",
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+
   function beginPublishingEdit() {
     if (!journal) return;
 
@@ -2173,35 +2341,169 @@ export default function JournalAdministrationDetailPage() {
                         {volume.issues.length ? (
                           <div className="divide-y divide-stone-200">
                             {volume.issues.map((issue) => (
-                              <div
-                                key={issue.id}
-                                className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between"
-                              >
-                                <div>
-                                  <p className="text-sm font-medium text-stone-900">
-                                    Issue {issue.number}
-                                    {issue.title ? ` — ${issue.title}` : ""}
-                                  </p>
-                                  <p className="mt-1 text-xs text-stone-500">
-                                    {issue.publishedAt
-                                      ? `Published ${new Date(
-                                          issue.publishedAt,
-                                        ).toLocaleDateString()}`
-                                      : "Not yet published"}
-                                  </p>
+                              <div key={issue.id} className="px-4 py-3">
+                                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="text-sm font-medium text-stone-900">
+                                        Issue {issue.number}
+                                        {issue.title ? ` � ${issue.title}` : ""}
+                                      </p>
+
+                                      <span
+                                        className={
+                                          issue.status === "PUBLISHED"
+                                            ? "rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800"
+                                            : issue.status === "SCHEDULED"
+                                              ? "rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800"
+                                              : issue.status ===
+                                                  "READY_FOR_PUBLICATION"
+                                                ? "rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
+                                                : "rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700"
+                                        }
+                                      >
+                                        {issue.status === "PUBLISHED"
+                                          ? "Published"
+                                          : issue.status === "SCHEDULED"
+                                            ? "Scheduled"
+                                            : issue.status ===
+                                                "READY_FOR_PUBLICATION"
+                                              ? "Ready for publication"
+                                              : "Draft"}
+                                      </span>
+                                    </div>
+
+                                    <p className="mt-1 text-xs text-stone-500">
+                                      {issue.status === "PUBLISHED" &&
+                                      issue.publishedAt
+                                        ? `Published ${new Date(issue.publishedAt).toLocaleString()}`
+                                        : issue.status === "SCHEDULED" &&
+                                            issue.scheduledAt
+                                          ? `Scheduled for ${new Date(issue.scheduledAt).toLocaleString()}`
+                                          : "Not yet published"}
+                                    </p>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {canManageJournalSettings ? (
+                                      <button
+                                        type="button"
+                                        disabled={working}
+                                        onClick={() =>
+                                          beginEditIssue(volume.id, issue)
+                                        }
+                                        className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                                      >
+                                        Edit
+                                      </button>
+                                    ) : null}
+
+                                    {canPublishIssue &&
+                                    issue.status !== "PUBLISHED" ? (
+                                      <button
+                                        type="button"
+                                        disabled={working}
+                                        onClick={() =>
+                                          void publishIssue(volume.id, issue)
+                                        }
+                                        className="rounded-md bg-stone-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+                                      >
+                                        Publish now
+                                      </button>
+                                    ) : null}
+
+                                    {canScheduleIssue &&
+                                    issue.status !== "PUBLISHED" ? (
+                                      <button
+                                        type="button"
+                                        disabled={working}
+                                        onClick={() =>
+                                          beginIssueSchedule(volume.id, issue)
+                                        }
+                                        className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                                      >
+                                        {issue.status === "SCHEDULED"
+                                          ? "Reschedule"
+                                          : "Schedule publication"}
+                                      </button>
+                                    ) : null}
+
+                                    {canScheduleIssue &&
+                                    issue.status === "SCHEDULED" ? (
+                                      <button
+                                        type="button"
+                                        disabled={working}
+                                        onClick={() =>
+                                          void cancelIssueSchedule(
+                                            volume.id,
+                                            issue,
+                                          )
+                                        }
+                                        className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                      >
+                                        Cancel schedule
+                                      </button>
+                                    ) : null}
+                                  </div>
                                 </div>
 
-                                {canManageJournalSettings ? (
-                                  <button
-                                    type="button"
-                                    disabled={working}
-                                    onClick={() =>
-                                      beginEditIssue(volume.id, issue)
-                                    }
-                                    className="self-start rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50 md:self-auto"
-                                  >
-                                    Edit
-                                  </button>
+                                {publicationIssueId === issue.id &&
+                                publicationVolumeId === volume.id ? (
+                                  <div className="mt-3 rounded-md border border-stone-200 bg-stone-50 p-4">
+                                    <div className="flex flex-col gap-3 md:flex-row md:items-end">
+                                      <label className="flex-1 space-y-2">
+                                        <span className="text-xs font-medium uppercase tracking-wide text-stone-500">
+                                          Publication date and time
+                                        </span>
+                                        <input
+                                          type="datetime-local"
+                                          value={scheduleDateTime}
+                                          min={new Date()
+                                            .toISOString()
+                                            .slice(0, 16)}
+                                          disabled={working}
+                                          onChange={(event) =>
+                                            setScheduleDateTime(
+                                              event.target.value,
+                                            )
+                                          }
+                                          className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900"
+                                        />
+                                      </label>
+
+                                      <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          disabled={working}
+                                          onClick={cancelIssueScheduleEdit}
+                                          className="rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                                        >
+                                          Cancel
+                                        </button>
+
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            working || !scheduleDateTime
+                                          }
+                                          onClick={() =>
+                                            void saveIssueSchedule(issue)
+                                          }
+                                          className="rounded-md bg-stone-950 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+                                        >
+                                          {working
+                                            ? "Saving..."
+                                            : issue.status === "SCHEDULED"
+                                              ? "Save new time"
+                                              : "Schedule publication"}
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    <p className="mt-2 text-xs text-stone-500">
+                                      Journal time zone: {journal.timeZone}
+                                    </p>
+                                  </div>
                                 ) : null}
                               </div>
                             ))}

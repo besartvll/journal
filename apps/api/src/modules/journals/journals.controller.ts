@@ -18,6 +18,7 @@ import {
   CreateIssueDto,
   CreateJournalDto,
   CreateVolumeDto,
+  ScheduleIssuePublicationDto,
   UpdateIssueDto,
   UpdateJournalDto,
   UpdateVolumeDto,
@@ -110,6 +111,69 @@ export class JournalsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.journals.updateIssue(id, volumeId, issueId, dto, user);
+  }
+
+  @Post("admin/:id/volumes/:volumeId/issues/:issueId/publish")
+  @Permissions(PERMISSIONS.issuesPublish)
+  publishIssue(
+    @Param("id") id: string,
+    @Param("volumeId") volumeId: string,
+    @Param("issueId") issueId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.journals.publishIssue(id, volumeId, issueId, user);
+  }
+
+  @Post("admin/:id/volumes/:volumeId/issues/:issueId/schedule")
+  @Permissions(PERMISSIONS.issuesSchedulePublication)
+  scheduleIssuePublication(
+    @Param("id") id: string,
+    @Param("volumeId") volumeId: string,
+    @Param("issueId") issueId: string,
+    @Body() dto: ScheduleIssuePublicationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.journals.scheduleIssuePublication(
+      id,
+      volumeId,
+      issueId,
+      dto,
+      user,
+    );
+  }
+
+  @Patch("admin/:id/volumes/:volumeId/issues/:issueId/reschedule")
+  @Permissions(PERMISSIONS.issuesSchedulePublication)
+  rescheduleIssuePublication(
+    @Param("id") id: string,
+    @Param("volumeId") volumeId: string,
+    @Param("issueId") issueId: string,
+    @Body() dto: ScheduleIssuePublicationDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.journals.rescheduleIssuePublication(
+      id,
+      volumeId,
+      issueId,
+      dto,
+      user,
+    );
+  }
+
+  @Delete("admin/:id/volumes/:volumeId/issues/:issueId/schedule")
+  @Permissions(PERMISSIONS.issuesSchedulePublication)
+  cancelIssuePublicationSchedule(
+    @Param("id") id: string,
+    @Param("volumeId") volumeId: string,
+    @Param("issueId") issueId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.journals.cancelIssuePublicationSchedule(
+      id,
+      volumeId,
+      issueId,
+      user,
+    );
   }
   @Patch("admin/:id/activate")
   @Permissions(PERMISSIONS.journalsActivate)
