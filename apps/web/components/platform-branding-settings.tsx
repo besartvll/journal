@@ -2,9 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Palette, Save, Upload } from "lucide-react";
+import { BrandingAssetPreview } from "./branding-asset-preview";
 import { useAuth } from "../lib/auth";
 import {
+  type BrandingAssets,
   type BrandingColors,
+  type PlatformBrandingAssetKind,
+  uploadPlatformBrandingAsset,
   type BrandingConfig,
   getPlatformDraft,
   getPlatformPublished,
@@ -35,6 +39,16 @@ const COLOR_FIELDS: Array<{
   { key: "text", label: "Text" },
 ];
 
+const ASSET_FIELDS: Array<{
+  key: keyof BrandingAssets;
+  kind: PlatformBrandingAssetKind;
+  label: string;
+}> = [
+  { key: "logoFileId", kind: "LOGO", label: "Primary Logo" },
+  { key: "darkLogoFileId", kind: "DARK_LOGO", label: "Dark Background Logo" },
+  { key: "symbolFileId", kind: "SYMBOL", label: "Institutional Symbol" },
+  { key: "faviconFileId", kind: "FAVICON", label: "Favicon" },
+];
 function configSnapshot(config: BrandingConfig): string {
   return JSON.stringify(config);
 }
@@ -62,6 +76,9 @@ export function PlatformBrandingSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [uploadingAsset, setUploadingAsset] = useState<
+    keyof BrandingAssets | null
+  >(null);
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -161,6 +178,43 @@ export function PlatformBrandingSettings() {
     setSuccess(null);
   }
 
+  async function handleAssetUpload(
+    field: keyof BrandingAssets,
+    kind: PlatformBrandingAssetKind,
+    file: File,
+  ) {
+    if (busyRef.current || loading) return;
+
+    busyRef.current = true;
+    setUploadingAsset(field);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const asset = await uploadPlatformBrandingAsset(authFetch, file, kind);
+
+      editVersion.current += 1;
+
+      setConfig((current) => ({
+        ...current,
+        assets: {
+          ...current.assets,
+          [field]: asset.id,
+        },
+      }));
+
+      setSuccess(
+        `${file.name} uploaded successfully. Save the draft to keep this asset.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to upload branding asset.",
+      );
+    } finally {
+      busyRef.current = false;
+      setUploadingAsset(null);
+    }
+  }
   async function handleSave() {
     if (busyRef.current || loading || !valid) return;
 
@@ -222,7 +276,7 @@ export function PlatformBrandingSettings() {
     }
   }
 
-  const busy = loading || saving || publishing;
+  const busy = loading || saving || publishing || uploadingAsset !== null;
 
   return (
     <section className="border border-stone-200 bg-white shadow-sm">
@@ -353,6 +407,65 @@ export function PlatformBrandingSettings() {
         </div>
 
         <div className="space-y-4">
+          <div className="space-y-3 border-b border-stone-200 pb-5">
+            <h4 className="text-sm font-semibold text-stone-900">
+              Institutional assets
+            </h4>
+
+            <p className="text-xs text-stone-500">
+              Upload PNG or WebP images up to 5 MB. Uploading does not
+              automatically save or publish your branding configuration.
+            </p>
+
+            {ASSET_FIELDS.map(({ key, kind, label }) => (
+              <div key={key} className="rounded-md border border-stone-200 p-3">
+                <label
+                  htmlFor={`branding-asset-${key}`}
+                  className="block text-sm font-medium text-stone-800"
+                >
+                  {label}
+                </label>
+
+                <input
+                  id={`branding-asset-${key}`}
+                  type="file"
+                  accept="image/png,image/webp"
+                  disabled={busy}
+                  className="mt-2 block w-full text-xs text-stone-600 file:mr-3 file:rounded file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:text-xs file:font-medium"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+
+                    if (file) {
+                      void handleAssetUpload(key, kind, file);
+                    }
+                  }}
+                />
+
+                {uploadingAsset === key && (
+                  <p
+                    role="status"
+                    className="mt-2 flex items-center gap-2 text-xs text-stone-600"
+                  >
+                    <Loader2 size={14} className="animate-spin" />
+                    Uploading and verifying...
+                  </p>
+                )}
+
+                {config.assets?.[key] && (
+                  <>
+                    <BrandingAssetPreview
+                      assetId={config.assets[key]}
+                      label={label}
+                    />
+                    <p className="mt-2 break-all text-xs text-stone-500">
+                      Asset ID: {config.assets[key]}
+                    </p>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
           <h4 className="text-sm font-semibold text-stone-900">Live preview</h4>
 
           <div
@@ -368,9 +481,13 @@ export function PlatformBrandingSettings() {
                 backgroundColor: config.colors.primary,
               }}
             >
-              <p className="text-sm font-semibold text-white">
-                ILIRIAS Research Institute
-              </p>
+              {config.assets?.darkLogoFileId && (
+                <BrandingAssetPreview
+                  assetId={config.assets.darkLogoFileId}
+                  label="Dark Background Logo"
+                />
+              )}
+
               <p className="mt-1 text-xs text-white/80">
                 Journal Management System
               </p>

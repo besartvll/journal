@@ -7,6 +7,7 @@ import { KeyRound } from "lucide-react";
 import { Button, Field } from "@jms/ui";
 import { AuthPanel } from "../../components/auth-panel";
 import { apiJson } from "../../lib/api-client";
+import { PASSWORD_POLICY_MESSAGE, satisfiesPasswordPolicy } from "@jms/shared";
 
 function ResetPasswordForm() {
   const token = useSearchParams().get("token") ?? "";
@@ -20,6 +21,8 @@ function ResetPasswordForm() {
     event.preventDefault();
     if (!token) return setMessage("This reset link is invalid or incomplete.");
     if (password !== confirmation) return setMessage("Passwords do not match.");
+    if (!satisfiesPasswordPolicy(password))
+      return setMessage(PASSWORD_POLICY_MESSAGE);
     setBusy(true);
     try {
       await apiJson("/auth/reset-password", {
@@ -58,7 +61,12 @@ function ResetPasswordForm() {
             onChange={(event) => setConfirmation(event.target.value)}
           />
         </Field>
-        {message ? <p className="text-sm text-stone-700">{message}</p> : null}
+        <p className="text-xs text-stone-500">{PASSWORD_POLICY_MESSAGE}</p>
+        {message ? (
+          <p role="status" className="text-sm text-stone-700">
+            {message}
+          </p>
+        ) : null}
         {completed ? (
           <Link
             className="text-sm font-medium text-moss hover:underline"

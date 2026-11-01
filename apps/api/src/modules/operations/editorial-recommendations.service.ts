@@ -1,3 +1,4 @@
+import { buildEditorialRecommendationEmail } from "../communications/editorial-recommendation-email";
 import {
   BadRequestException,
   ConflictException,
@@ -63,6 +64,9 @@ export class EditorialRecommendationsService {
           currentVersionId: true,
           journalId: true,
           title: true,
+          journal: {
+            select: { name: true, shortName: true },
+          },
         },
       });
 
@@ -145,7 +149,14 @@ export class EditorialRecommendationsService {
         manuscriptId: manuscript.id,
         action: "RECOMMEND_EDITORIAL_DECISION",
         actor: user,
-        title: `Editorial Recommendation Submitted - ${manuscript.manuscriptId}`,
+        ...buildEditorialRecommendationEmail({
+          journal: manuscript.journal,
+          manuscriptReference: manuscript.manuscriptId ?? manuscript.id,
+          manuscriptTitle: manuscript.title,
+          roundNumber: round.roundNumber,
+          recommendation: input.recommendation,
+          rationale,
+        }),
         recipients: managingEditorRecipients,
         reason: [
           `Manuscript ${manuscript.manuscriptId} - ${manuscript.title}`,

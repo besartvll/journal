@@ -14,9 +14,9 @@ export function Button({
   return (
     <button
       className={clsx(
-        "inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:opacity-50",
+        "inline-flex h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-[var(--brand-accent)] focus:ring-offset-2 disabled:opacity-50",
         variant === "primary" &&
-          "bg-emerald-700 text-white hover:bg-emerald-800",
+          "bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-secondary)]",
         variant === "secondary" &&
           "border border-stone-300 bg-white text-stone-900 hover:bg-stone-50",
         variant === "ghost" && "text-stone-700 hover:bg-stone-100",

@@ -14,6 +14,7 @@ import {
 import { PERMISSIONS } from "@jms/shared";
 import { AppShell } from "./app-shell";
 import { PlatformBrandingSettings } from "./platform-branding-settings";
+import { NavigationLabelSettings } from "./navigation-label-settings";
 import { useAuth } from "../lib/auth";
 
 type GeneralSettings = {
@@ -174,6 +175,7 @@ export function SystemSettingsView() {
       }
 
       setSettings(readSettings(records));
+      window.dispatchEvent(new Event("platform-identity-updated"));
       setSuccess("General settings saved successfully.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save settings.");
@@ -313,7 +315,32 @@ export function SystemSettingsView() {
           </form>
         </section>
 
+        <NavigationLabelSettings />
+
         <PlatformBrandingSettings />
+
+        <section className="rounded border border-[#DCE3E8] bg-white p-5">
+          <h3 className="font-semibold text-[#042B4A]">
+            Email & Notifications
+          </h3>
+          <p className="mt-2 text-sm text-[#5D6974]">
+            Inspect existing communication definitions and delivery history.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-4 text-sm">
+            <a
+              href="/admin/settings/email/templates"
+              className="font-medium text-[#08748C] hover:underline"
+            >
+              Email Templates
+            </a>
+            <a
+              href="/admin/settings/email"
+              className="text-[#08748C] hover:underline"
+            >
+              Email Delivery Monitor
+            </a>
+          </div>
+        </section>
 
         <section className="space-y-3">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
@@ -328,10 +355,41 @@ export function SystemSettingsView() {
               >
                 <Icon size={20} className="mt-0.5 text-stone-500" />
                 <div>
-                  <p className="font-medium text-stone-900">{title}</p>
+                  <p className="font-medium text-stone-900">
+                    {title === "Integrations" ? (
+                      <a
+                        href="/admin/settings/integrations"
+                        className="text-[var(--brand-accent)] hover:underline"
+                      >
+                        {title} {"->"}
+                      </a>
+                    ) : title === "Email & Notifications" ? (
+                      <a
+                        href="/admin/settings/email"
+                        className="text-[#08748C] hover:underline"
+                      >
+                        {title} {"->"}
+                      </a>
+                    ) : (
+                      <a
+                        href={
+                          title === "Security"
+                            ? "/admin/settings/security"
+                            : "/admin/settings/maintenance"
+                        }
+                        className="text-moss hover:underline"
+                      >
+                        {title} {"->"}
+                      </a>
+                    )}
+                  </p>
                   <p className="mt-1 text-xs text-stone-500">{description}</p>
                   <p className="mt-2 text-xs text-stone-400">
-                    Configuration section in development
+                    {title === "Integrations"
+                      ? "Manage ORCID, Crossref and publication synchronization"
+                      : title === "Email & Notifications"
+                        ? "Open delivery monitor"
+                        : "Open administrative controls"}
                   </p>
                 </div>
               </div>

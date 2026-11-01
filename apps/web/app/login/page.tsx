@@ -83,7 +83,7 @@ function LoginForm() {
           />
         </Field>
         <Field label="Password">
-          <div className="flex rounded-md border border-stone-300 bg-white focus-within:ring-2 focus-within:ring-moss">
+          <div className="flex rounded-md border border-stone-300 bg-white focus-within:ring-2 focus-within:ring-[var(--brand-accent)]">
             <input
               className="border-0 focus:ring-0"
               type={showPassword ? "text" : "password"}
@@ -104,6 +104,7 @@ function LoginForm() {
         </Field>
         <label className="flex items-center gap-2 text-sm text-stone-700">
           <input
+            className="accent-[var(--brand-accent)]"
             type="checkbox"
             checked={remember}
             onChange={(event) => setRemember(event.target.checked)}
@@ -120,10 +121,16 @@ function LoginForm() {
         </Button>
       </form>
       <div className="mt-4 flex justify-between text-sm">
-        <Link className="text-moss hover:underline" href="/register">
+        <Link
+          className="text-[var(--brand-accent)] hover:underline"
+          href="/register"
+        >
           Register
         </Link>
-        <Link className="text-moss hover:underline" href="/forgot-password">
+        <Link
+          className="text-[var(--brand-accent)] hover:underline"
+          href="/forgot-password"
+        >
           Forgot password
         </Link>
       </div>

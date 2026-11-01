@@ -149,3 +149,100 @@ export function isValidBrandingConfig(value: unknown): value is BrandingConfig {
       uuidPattern.test(assetId),
   );
 }
+
+export type PlatformBrandingAssetKind =
+  "LOGO" | "DARK_LOGO" | "SYMBOL" | "FAVICON";
+
+export type PlatformBrandingUploadResult = {
+  id: string;
+  kind: PlatformBrandingAssetKind;
+  mimeType: string;
+  sizeBytes: number;
+  processingStatus: "READY";
+};
+
+const MAX_BRANDING_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+export async function uploadPlatformBrandingAsset(
+  authFetch: AuthFetch,
+  file: File,
+  kind: PlatformBrandingAssetKind,
+): Promise<PlatformBrandingUploadResult> {
+  if (!["image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Only PNG and WebP images are supported.");
+  }
+
+  if (file.size === 0 || file.size > MAX_BRANDING_UPLOAD_BYTES) {
+    throw new Error("Image must be between 1 byte and 5 MB.");
+  }
+
+  const buffer = await file.arrayBuffer();
+  const hash = await crypto.subtle.digest("SHA-256", buffer);
+  const checksum = Array.from(new Uint8Array(hash))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+
+  const initiateResponse = await authFetch(
+    "/branding/assets/platform/initiate-upload",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        filename: file.name,
+        kind,
+        mimeType: file.type,
+        sizeBytes: file.size,
+        checksum,
+      }),
+    },
+  );
+
+  if (!initiateResponse.ok) {
+    throw new Error(await brandingResponseError(initiateResponse));
+  }
+
+  const initiation = (await initiateResponse.json()) as {
+    asset: { id: string };
+    uploadUrl: string;
+    headers: Record<string, string>;
+  };
+
+  if (!initiation.asset?.id || !initiation.uploadUrl || !initiation.headers) {
+    throw new Error("Invalid upload initiation response.");
+  }
+
+  // Upload directly to the signed MinIO URL without the auth token.
+  const uploadResponse = await fetch(initiation.uploadUrl, {
+    method: "PUT",
+    headers: initiation.headers,
+    body: buffer,
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error(`Image upload failed (${uploadResponse.status}).`);
+  }
+
+  const finalizeResponse = await authFetch(
+    `/branding/assets/platform/${encodeURIComponent(initiation.asset.id)}/finalize-upload`,
+    {
+      method: "POST",
+      body: JSON.stringify({ checksum }),
+    },
+  );
+
+  if (!finalizeResponse.ok) {
+    throw new Error(await brandingResponseError(finalizeResponse));
+  }
+
+  const result =
+    (await finalizeResponse.json()) as PlatformBrandingUploadResult;
+
+  if (
+    result.id !== initiation.asset.id ||
+    result.kind !== kind ||
+    result.processingStatus !== "READY"
+  ) {
+    throw new Error("Invalid branding asset finalization response.");
+  }
+
+  return result;
+}

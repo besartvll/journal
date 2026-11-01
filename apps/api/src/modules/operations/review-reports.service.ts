@@ -1,3 +1,4 @@
+import { buildReviewReceivedEmail } from "../communications/review-received-email";
 import {
   BadRequestException,
   ConflictException,
@@ -103,6 +104,12 @@ export class ReviewReportsService {
                 title: true,
                 status: true,
                 handlingEditorId: true,
+                journal: {
+                  select: {
+                    name: true,
+                    shortName: true,
+                  },
+                },
               },
             },
           },
@@ -270,26 +277,15 @@ export class ReviewReportsService {
                 manuscriptId: assignment.manuscriptId,
                 versionId: assignment.versionId,
                 reviewRoundId: assignment.reviewRound.id,
-                title: `Review Received - ${assignment.manuscript.manuscriptId}`,
-                body: [
-                  "Dear Handling Editor,",
-                  "",
-                  `A peer-review report has been submitted for the manuscript "${assignment.manuscript.title}".`,
-                  "",
-                  `Manuscript ID: ${assignment.manuscript.manuscriptId}`,
-                  `Version: ${assignment.version.versionId}`,
-                  `Review Round: ${assignment.reviewRound.roundNumber}`,
-                  "",
-                  "The reviewer's report is now available in your Handling Editor workspace for editorial assessment.",
-                  "",
-                  "Please review the submitted report and, once the review requirements for this round have been satisfied, submit your editorial recommendation to the Managing Editor.",
-                  "",
-                  "Thank you for overseeing the peer-review process for this manuscript.",
-                  "",
-                  "Kind regards,",
-                  "Editorial Office",
-                  "Journal of Economy and its Applications",
-                ].join("\n"),
+                ...buildReviewReceivedEmail({
+                  journal: assignment.manuscript.journal,
+                  manuscriptReference:
+                    assignment.manuscript.manuscriptId ??
+                    assignment.manuscriptId,
+                  manuscriptTitle: assignment.manuscript.title,
+                  versionCode: assignment.version.versionId,
+                  roundNumber: assignment.reviewRound.roundNumber,
+                }),
                 recipients: [
                   {
                     userId: editor.id,

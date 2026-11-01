@@ -22,6 +22,8 @@ export type TransitionInput = {
   reason: string;
   recipients?: WorkflowRecipient[];
   title?: string;
+  body?: string;
+  htmlBody?: string;
   metadata?: unknown;
   systemContext?: "REVIEWER_CONTINUITY";
 };
@@ -321,7 +323,8 @@ export class ManuscriptTransitionService {
       metadata: input.metadata,
       title:
         input.title ?? workflowTitle(input.action, manuscript.manuscriptId),
-      body: input.reason,
+      body: input.body ?? input.reason,
+      htmlBody: input.htmlBody,
       recipients: input.recipients,
     });
     return { manuscript: updated, recordedEmails };

@@ -103,8 +103,15 @@ describe("AuthService login", () => {
     );
     const user = seededUser(hash);
     const prisma = {
+      systemSetting: { findUnique: jest.fn().mockResolvedValue(null) },
+      $queryRaw: jest.fn(),
+      auditLog: { create: jest.fn() },
+      $transaction: jest.fn(async (callback): Promise<unknown> =>
+        callback(prisma),
+      ),
       user: {
         findFirst: jest.fn().mockResolvedValue(user),
+        findUniqueOrThrow: jest.fn().mockResolvedValue(user),
         update: jest.fn().mockResolvedValue(user),
       },
     };
@@ -262,7 +269,9 @@ describe("AuthService login", () => {
       user: { findUnique: jest.fn().mockResolvedValue(user) },
       $transaction: jest.fn((callback) => callback(tx)),
     };
-    const communications = { logSystemEmail: jest.fn() };
+    const communications = {
+      sendJournalEmail: jest.fn().mockResolvedValue(undefined),
+    };
     const service = new AuthService(
       prisma as never,
       {} as never,
@@ -275,16 +284,23 @@ describe("AuthService login", () => {
     const stored = tx.passwordResetToken.create.mock.calls[0][0].data;
     expect(stored.tokenHash).toMatch(/^[a-f0-9]{64}$/);
     expect(stored.expiresAt.getTime()).toBeGreaterThan(Date.now());
-    expect(communications.logSystemEmail).toHaveBeenCalledWith(
+    expect(communications.sendJournalEmail).toHaveBeenCalledTimes(1);
+    expect(communications.sendJournalEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         toEmail: user.email,
+        type: "PASSWORD_RESET",
         idempotencyKey: "password-reset:reset-1",
-        notes: expect.stringContaining("/reset-password?token="),
+        action: expect.objectContaining({
+          url: expect.stringContaining("/reset-password?token="),
+        }),
       }),
     );
-    expect(communications.logSystemEmail.mock.calls[0][0].notes).not.toContain(
-      stored.tokenHash,
-    );
+    const message = communications.sendJournalEmail.mock.calls[0][0];
+    const url = new URL(message.action.url);
+    const rawToken = url.searchParams.get("token");
+    expect(rawToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(rawToken).not.toBe(stored.tokenHash);
+    expect(message.action.url).not.toContain(stored.tokenHash);
   });
 
   it.each([
@@ -357,11 +373,22 @@ describe("AuthService login", () => {
       user: { update: jest.fn() },
       userSession: { updateMany: jest.fn() },
     };
+    const communications = {
+      sendJournalEmail: jest.fn().mockResolvedValue(undefined),
+    };
     const service = new AuthService(
-      { $transaction: jest.fn((callback) => callback(tx)) } as never,
+      {
+        $transaction: jest.fn((callback) => callback(tx)),
+        user: {
+          findUnique: jest.fn().mockResolvedValue({
+            email: "owner@example.org",
+            fullName: "Account Owner",
+          }),
+        },
+      } as never,
       {} as never,
       { log: jest.fn() } as never,
-      { logSystemEmail: jest.fn() } as never,
+      communications as never,
     );
     const dto = { token: "single-use-token", password: "NewPass1234!" };
 
@@ -373,5 +400,16 @@ describe("AuthService login", () => {
       where: { userId: "user-1", revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
+    expect(communications.sendJournalEmail).toHaveBeenCalledTimes(1);
+    expect(communications.sendJournalEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "ACCOUNT_SECURITY",
+        toEmail: "owner@example.org",
+        title: "Your password has been reset",
+      }),
+    );
+    const message = communications.sendJournalEmail.mock.calls[0][0];
+    expect(JSON.stringify(message)).not.toContain(dto.token);
+    expect(JSON.stringify(message)).not.toContain(dto.password);
   });
 });

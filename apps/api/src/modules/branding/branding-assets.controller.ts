@@ -1,8 +1,12 @@
+import { Public } from "../../common/public.decorator";
 import {
+  Header,
   BadRequestException,
   Body,
   ConflictException,
   Controller,
+  Get,
+  StreamableFile,
   NotFoundException,
   Param,
   Post,
@@ -41,6 +45,96 @@ export class BrandingAssetsController {
     private readonly storage: StorageService,
   ) {}
 
+  @Get("platform/:id/preview")
+  @Permissions(PERMISSIONS.settingsManage)
+  async getPrivatePlatformAssetImage(
+    @Param("id") id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    assertPlatformBrandingAccess(user);
+
+    const asset = await this.prisma.brandingAsset.findFirst({
+      where: {
+        id,
+        journalId: null,
+        processingStatus: "READY",
+      },
+    });
+
+    if (!asset) {
+      throw new NotFoundException("Branding asset not found");
+    }
+
+    return this.readBrandingImage(asset.storagePath, asset.mimeType);
+  }
+
+  @Header("Cross-Origin-Resource-Policy", "cross-origin")
+  @Public()
+  @Get("platform/:id/public")
+  async getPublicPlatformAssetImage(@Param("id") id: string) {
+    const published = await this.prisma.systemSetting.findUnique({
+      where: { key: "branding.published" },
+      select: { value: true },
+    });
+
+    if (!published?.value || typeof published.value !== "object") {
+      throw new NotFoundException("Published branding not found");
+    }
+
+    const config = published.value as {
+      assets?: Record<string, unknown>;
+    };
+
+    const allowedFields = [
+      "logoFileId",
+      "darkLogoFileId",
+      "symbolFileId",
+      "faviconFileId",
+    ];
+
+    const publishedIds = allowedFields.map((field) => config.assets?.[field]);
+
+    if (!publishedIds.includes(id)) {
+      throw new NotFoundException("Published branding asset not found");
+    }
+
+    const asset = await this.prisma.brandingAsset.findFirst({
+      where: {
+        id,
+        journalId: null,
+        processingStatus: "READY",
+      },
+    });
+
+    if (!asset) {
+      throw new NotFoundException("Published branding asset not found");
+    }
+
+    return this.readBrandingImage(asset.storagePath, asset.mimeType);
+  }
+
+  private async readBrandingImage(
+    storagePath: string,
+    mimeType: string,
+  ): Promise<StreamableFile> {
+    if (!["image/png", "image/webp"].includes(mimeType)) {
+      throw new NotFoundException("Unsupported branding image");
+    }
+
+    let buffer: Buffer;
+
+    try {
+      buffer = await this.storage.getObjectBuffer(storagePath);
+    } catch {
+      throw new NotFoundException("Branding image unavailable");
+    }
+
+    return new StreamableFile(buffer, {
+      type: mimeType,
+      disposition: "inline",
+      length: buffer.length,
+    });
+  }
   @Post("platform/initiate-upload")
   @Permissions(PERMISSIONS.settingsManage)
   async initiatePlatformUpload(

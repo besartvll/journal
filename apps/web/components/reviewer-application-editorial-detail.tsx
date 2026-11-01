@@ -46,6 +46,8 @@ type ApplicationDocument = {
 };
 
 type ReviewerApplication = {
+  journalId: string | null;
+  journal?: { name: string } | null;
   id: string;
   status: ApplicationStatus;
 
@@ -169,7 +171,29 @@ export function ReviewerApplicationEditorialDetail({
 }: {
   applicationId: string;
 }) {
-  const { accessToken, authFetch } = useAuth();
+  const { accessToken, authFetch, user } = useAuth();
+  const [journals, setJournals] = useState<Array<{ id: string; name: string }>>(
+    [],
+  );
+  const [legacyJournalId, setLegacyJournalId] = useState("");
+  useEffect(() => {
+    if (user?.activeRoleKey !== "SYSTEM_ADMINISTRATOR") return;
+    let cancelled = false;
+    authFetch("/journals")
+      .then(parseResponse<Array<{ id: string; name: string }>>)
+      .then((items) => {
+        if (!cancelled) setJournals(items);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setError(
+            err instanceof Error ? err.message : "Unable to load journals.",
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authFetch, user?.activeRoleKey]);
 
   const [application, setApplication] = useState<ReviewerApplication | null>(
     null,
@@ -412,6 +436,77 @@ export function ReviewerApplicationEditorialDetail({
             </Link>
           </div>
 
+          <section className="border border-stone-200 bg-white p-4 text-sm">
+            <p className="font-semibold">
+              Journal:{" "}
+              {application.journal?.name ?? "Legacy application — not linked"}
+            </p>
+            {!application.journalId &&
+            user?.activeRoleKey === "SYSTEM_ADMINISTRATOR" ? (
+              <div className="mt-3 space-y-3">
+                <p>
+                  Link only after verifying the intended journal. An older
+                  approval will return to Under Review and requires a new
+                  journal-specific approval.
+                </p>
+                <select
+                  aria-label="Verified legacy application journal"
+                  value={legacyJournalId}
+                  onChange={(event) => setLegacyJournalId(event.target.value)}
+                  className="w-full border p-2"
+                >
+                  <option value="">Select verified journal</option>
+                  {journals.map((journal) => (
+                    <option key={journal.id} value={journal.id}>
+                      {journal.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!legacyJournalId || saving}
+                  className="border px-3 py-2 disabled:opacity-50"
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        "Confirm that you verified this application's intended journal. A prior approval will require a new decision.",
+                      )
+                    )
+                      return;
+                    setSaving(true);
+                    setError(null);
+                    try {
+                      await parseResponse(
+                        await authFetch(
+                          `/reviewer-applications/${applicationId}/journal`,
+                          {
+                            method: "PATCH",
+                            body: JSON.stringify({
+                              journalId: legacyJournalId,
+                            }),
+                          },
+                        ),
+                      );
+                      await load();
+                      setMessage(
+                        "Journal linked. Review the application before approving.",
+                      );
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "Unable to link journal.",
+                      );
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                >
+                  Link verified journal
+                </button>
+              </div>
+            ) : null}
+          </section>
           <div className="flex flex-col gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="text-2xl font-semibold text-stone-950">

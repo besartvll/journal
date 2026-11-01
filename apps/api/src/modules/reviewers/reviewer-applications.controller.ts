@@ -13,6 +13,7 @@ import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
 import { Permissions } from "../../common/permissions.decorator";
 import {
+  BindLegacyReviewerJournalDto,
   CreateReviewerApplicationDto,
   FinalizeReviewerCvUploadDto,
   InitiateReviewerCvUploadDto,
@@ -126,20 +127,26 @@ export class ReviewerApplicationsController {
 
   @Get()
   @Permissions(PERMISSIONS.reviewersManage)
-  listEditorial(@Query() query: ReviewerApplicationListDto) {
-    return this.applications.listEditorial(query);
+  listEditorial(
+    @Query() query: ReviewerApplicationListDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.applications.listEditorial(query, user);
   }
 
   @Get("editorial/:id")
   @Permissions(PERMISSIONS.reviewersManage)
-  getEditorial(@Param("id") id: string) {
-    return this.applications.getEditorial(id);
+  getEditorial(@Param("id") id: string, @CurrentUser() user: RequestUser) {
+    return this.applications.getEditorial(id, user);
   }
 
   @Get("editorial/:id/cv/signed-url")
   @Permissions(PERMISSIONS.reviewersManage)
-  getEditorialCvSignedUrl(@Param("id") id: string) {
-    return this.applications.getEditorialCvSignedUrl(id);
+  getEditorialCvSignedUrl(
+    @Param("id") id: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.applications.getEditorialCvSignedUrl(id, user);
   }
 
   @Patch(":id/under-review")
@@ -186,5 +193,14 @@ export class ReviewerApplicationsController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.applications.reject(id, dto, user);
+  }
+  @Patch(":id/journal")
+  @Permissions(PERMISSIONS.reviewersManage)
+  bindLegacyJournal(
+    @Param("id") id: string,
+    @Body() dto: BindLegacyReviewerJournalDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.applications.bindLegacyJournal(id, dto.journalId, user);
   }
 }

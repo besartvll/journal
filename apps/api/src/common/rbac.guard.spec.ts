@@ -165,4 +165,28 @@ describe("RbacGuard", () => {
       UnauthorizedException,
     );
   });
+
+  it("rejects legacy global reviewer sessions", async () => {
+    const current = session({
+      activeRoleKey: "REVIEWER",
+      activeJournalId: null,
+    });
+    current.user.roles = [
+      { ...current.user.roles[1], journalId: null as unknown as string },
+    ];
+    const guard = new RbacGuard(
+      { getAllAndOverride: jest.fn().mockReturnValue(false) } as never,
+      {
+        verifyAsync: jest
+          .fn()
+          .mockResolvedValue({ sub: "user-1", sessionId: "session-1" }),
+      } as never,
+      {
+        userSession: { findUnique: jest.fn().mockResolvedValue(current) },
+      } as never,
+    );
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
 });

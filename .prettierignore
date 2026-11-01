@@ -8,3 +8,14 @@ test-results
 package-lock.json
 web-dev.log
 web-dev.err
+backups
+**/tmp-output
+tmp-output
+**/.env
+**/.env.*
+!**/.env.example
+*.log
+*.err
+*.zip
+*.dump
+*.bak
