@@ -31,7 +31,7 @@ type SettingRecord = {
 };
 
 const DEFAULT_SETTINGS: GeneralSettings = {
-  platformName: "ILIRIAS-MS",
+  platformName: "ILIRIAS Management System",
   institutionName: "ILIRIAS Research Institute",
   contactEmail: "",
   timezone: "Europe/Pristina",
@@ -231,7 +231,7 @@ export function SystemSettingsView() {
             </h2>
           </div>
           <p className="mt-2 text-sm text-stone-600">
-            Manage platform-wide configuration for ILIRIAS-MS.
+            Manage platform-wide configuration for ILIRIAS Management System.
           </p>
         </div>
 
@@ -317,8 +317,6 @@ export function SystemSettingsView() {
 
         <NavigationLabelSettings />
 
-        <PlatformBrandingSettings />
-
         <section className="rounded border border-[#DCE3E8] bg-white p-5">
           <h3 className="font-semibold text-[#042B4A]">
             Email & Notifications
@@ -396,6 +394,8 @@ export function SystemSettingsView() {
             ))}
           </div>
         </section>
+
+        <PlatformBrandingSettings />
       </div>
     </AppShell>
   );

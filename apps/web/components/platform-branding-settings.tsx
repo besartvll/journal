@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, Palette, Save, Upload } from "lucide-react";
 import { BrandingAssetPreview } from "./branding-asset-preview";
 import { useAuth } from "../lib/auth";
@@ -66,6 +66,11 @@ function extractConfig(value: unknown): BrandingConfig | null {
 
 export function PlatformBrandingSettings() {
   const { authFetch } = useAuth();
+  const [activeTab, setActiveTab] = useState<"colors" | "assets" | "preview">(
+    "colors",
+  );
+  const tabId = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [config, setConfig] = useState<BrandingConfig>(DEFAULT_BRANDING);
   const [savedConfig, setSavedConfig] = useState<BrandingConfig | null>(null);
@@ -287,61 +292,250 @@ export function PlatformBrandingSettings() {
             Branding &amp; Appearance
           </h3>
           <p className="mt-1 text-sm text-stone-500">
-            Configure the institutional visual identity of ILIRIAS-MS.
+            Configure the institutional visual identity of ILIRIAS Management
+            System.
           </p>
         </div>
       </div>
 
-      <div className="grid gap-6 p-5 lg:grid-cols-2">
-        <div className="space-y-4">
-          <h4 className="text-sm font-semibold text-stone-900">Brand colors</h4>
+      <div className="p-5">
+        <div
+          role="tablist"
+          aria-label="Branding configuration"
+          className="mb-6 flex flex-wrap gap-2 border-b border-stone-200 pb-3"
+        >
+          {(
+            [
+              { key: "colors", label: "Colors" },
+              { key: "assets", label: "Logos & Icons" },
+              { key: "preview", label: "Preview" },
+            ] as const
+          ).map((tab, index, tabs) => (
+            <button
+              key={tab.key}
+              ref={(element) => {
+                tabRefs.current[index] = element;
+              }}
+              id={`${tabId}-tab-${tab.key}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.key}
+              aria-controls={`${tabId}-panel-${tab.key}`}
+              tabIndex={activeTab === tab.key ? 0 : -1}
+              className={`rounded-md px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)] ${activeTab === tab.key ? "bg-[var(--brand-primary)] text-white" : "text-stone-600 hover:bg-stone-100"}`}
+              onClick={() => setActiveTab(tab.key)}
+              onKeyDown={(event) => {
+                let next = index;
+                if (event.key === "ArrowRight")
+                  next = (index + 1) % tabs.length;
+                else if (event.key === "ArrowLeft")
+                  next = (index + tabs.length - 1) % tabs.length;
+                else if (event.key === "Home") next = 0;
+                else if (event.key === "End") next = tabs.length - 1;
+                else return;
+                event.preventDefault();
+                setActiveTab(tabs[next].key);
+                tabRefs.current[next]?.focus();
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
+        <div
+          role="tabpanel"
+          id={`${tabId}-panel-colors`}
+          aria-labelledby={`${tabId}-tab-colors`}
+          hidden={activeTab !== "colors"}
+          tabIndex={0}
+        >
+          <h4 className="text-sm font-semibold text-stone-900">Brand colors</h4>
+          <p className="mt-1 text-sm text-stone-500">
+            Choose a color or enter its hexadecimal value.
+          </p>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {COLOR_FIELDS.map(({ key, label }) => (
+              <div key={key}>
+                <label className="block text-sm font-medium text-stone-700">
+                  {label}
+                </label>
+
+                <div className="mt-2 flex items-center gap-3">
+                  <input
+                    type="color"
+                    aria-label={`${label} color`}
+                    value={
+                      isValidBrandingColor(config.colors[key])
+                        ? config.colors[key]
+                        : "#000000"
+                    }
+                    onChange={(event) => updateColor(key, event.target.value)}
+                    disabled={busy}
+                    className="h-10 w-14 cursor-pointer rounded border border-stone-300 p-1"
+                  />
+
+                  <input
+                    type="text"
+                    aria-label={`${label} hex value`}
+                    value={config.colors[key]}
+                    onChange={(event) => updateColor(key, event.target.value)}
+                    disabled={busy}
+                    maxLength={7}
+                    className="w-32 rounded-md border border-stone-300 px-3 py-2 font-mono text-sm"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div
+          role="tabpanel"
+          id={`${tabId}-panel-assets`}
+          aria-labelledby={`${tabId}-tab-assets`}
+          hidden={activeTab !== "assets"}
+          tabIndex={0}
+        >
+          <h4 className="text-sm font-semibold text-stone-900">
+            Institutional assets
+          </h4>
+          <p className="mt-1 text-sm text-stone-500">
+            Upload PNG or WebP images up to 5 MB. Save the draft after
+            uploading, then publish to apply it.
+          </p>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            {ASSET_FIELDS.map(({ key, kind, label }) => (
+              <div
+                key={key}
+                className="min-w-0 rounded-lg border border-stone-200 p-4"
+              >
+                <label
+                  htmlFor={`branding-asset-${key}`}
+                  className="block text-sm font-medium text-stone-800"
+                >
+                  {label}
+                </label>
+
+                <input
+                  id={`branding-asset-${key}`}
+                  type="file"
+                  accept="image/png,image/webp"
+                  disabled={busy}
+                  className="mt-2 block w-full text-xs text-stone-600 file:mr-3 file:rounded file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:text-xs file:font-medium"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+
+                    if (file) {
+                      void handleAssetUpload(key, kind, file);
+                    }
+                  }}
+                />
+
+                {uploadingAsset === key && (
+                  <p
+                    role="status"
+                    className="mt-2 flex items-center gap-2 text-xs text-stone-600"
+                  >
+                    <Loader2 size={14} className="animate-spin" />
+                    Uploading and verifying...
+                  </p>
+                )}
+
+                {config.assets?.[key] && (
+                  <>
+                    <BrandingAssetPreview
+                      assetId={config.assets[key]}
+                      label={label}
+                    />
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div
+          role="tabpanel"
+          id={`${tabId}-panel-preview`}
+          aria-labelledby={`${tabId}-tab-preview`}
+          hidden={activeTab !== "preview"}
+          tabIndex={0}
+        >
+          <div className="mx-auto max-w-2xl space-y-4">
+            <h4 className="text-sm font-semibold text-stone-900">
+              Live preview
+            </h4>
+            <div
+              className="overflow-hidden rounded-md border"
+              style={{
+                backgroundColor: config.colors.surface,
+                color: config.colors.text,
+              }}
+            >
+              <div
+                className="px-5 py-4"
+                style={{
+                  backgroundColor: config.colors.primary,
+                }}
+              >
+                {config.assets?.darkLogoFileId && (
+                  <BrandingAssetPreview
+                    assetId={config.assets.darkLogoFileId}
+                    label="Dark Background Logo"
+                  />
+                )}
+
+                <p className="mt-1 text-xs text-white/80">
+                  ILIRIAS Management System
+                </p>
+              </div>
+
+              <div className="space-y-4 p-5">
+                <p className="text-sm">
+                  Institutional research and publishing platform.
+                </p>
+
+                <div
+                  className="border-l-4 p-3 text-sm"
+                  style={{
+                    borderColor: config.colors.accent,
+                    backgroundColor: "#FFFFFF",
+                  }}
+                >
+                  Academic publishing workflow
+                </div>
+
+                <div
+                  className="rounded px-4 py-2 text-center text-sm font-medium text-white"
+                  style={{
+                    backgroundColor: config.colors.secondary,
+                  }}
+                >
+                  Preview action
+                </div>
+              </div>
+            </div>
+
+            <p className="text-xs text-stone-500">
+              Preview only. Changes do not affect the live platform.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 space-y-3 border-t border-stone-200 pt-4">
           {loading && (
             <p className="flex items-center gap-2 text-sm text-stone-500">
               <Loader2 size={16} className="animate-spin" />
               Loading branding settings...
             </p>
           )}
-
-          {COLOR_FIELDS.map(({ key, label }) => (
-            <div key={key}>
-              <label className="block text-sm font-medium text-stone-700">
-                {label}
-              </label>
-
-              <div className="mt-2 flex items-center gap-3">
-                <input
-                  type="color"
-                  aria-label={`${label} color`}
-                  value={
-                    isValidBrandingColor(config.colors[key])
-                      ? config.colors[key]
-                      : "#000000"
-                  }
-                  onChange={(event) => updateColor(key, event.target.value)}
-                  disabled={busy}
-                  className="h-10 w-14 cursor-pointer rounded border border-stone-300 p-1"
-                />
-
-                <input
-                  type="text"
-                  aria-label={`${label} hex value`}
-                  value={config.colors[key]}
-                  onChange={(event) => updateColor(key, event.target.value)}
-                  disabled={busy}
-                  maxLength={7}
-                  className="w-32 rounded-md border border-stone-300 px-3 py-2 font-mono text-sm"
-                />
-              </div>
-            </div>
-          ))}
-
           {!valid && (
             <p className="text-sm text-red-700">
               All colors must use the format #RRGGBB.
             </p>
           )}
-
           <div className="flex flex-wrap items-center gap-3 pt-3">
             <button
               type="button"
@@ -404,124 +598,6 @@ export function PlatformBrandingSettings() {
               {success}
             </p>
           )}
-        </div>
-
-        <div className="space-y-4">
-          <div className="space-y-3 border-b border-stone-200 pb-5">
-            <h4 className="text-sm font-semibold text-stone-900">
-              Institutional assets
-            </h4>
-
-            <p className="text-xs text-stone-500">
-              Upload PNG or WebP images up to 5 MB. Uploading does not
-              automatically save or publish your branding configuration.
-            </p>
-
-            {ASSET_FIELDS.map(({ key, kind, label }) => (
-              <div key={key} className="rounded-md border border-stone-200 p-3">
-                <label
-                  htmlFor={`branding-asset-${key}`}
-                  className="block text-sm font-medium text-stone-800"
-                >
-                  {label}
-                </label>
-
-                <input
-                  id={`branding-asset-${key}`}
-                  type="file"
-                  accept="image/png,image/webp"
-                  disabled={busy}
-                  className="mt-2 block w-full text-xs text-stone-600 file:mr-3 file:rounded file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:text-xs file:font-medium"
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-
-                    if (file) {
-                      void handleAssetUpload(key, kind, file);
-                    }
-                  }}
-                />
-
-                {uploadingAsset === key && (
-                  <p
-                    role="status"
-                    className="mt-2 flex items-center gap-2 text-xs text-stone-600"
-                  >
-                    <Loader2 size={14} className="animate-spin" />
-                    Uploading and verifying...
-                  </p>
-                )}
-
-                {config.assets?.[key] && (
-                  <>
-                    <BrandingAssetPreview
-                      assetId={config.assets[key]}
-                      label={label}
-                    />
-                    <p className="mt-2 break-all text-xs text-stone-500">
-                      Asset ID: {config.assets[key]}
-                    </p>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-          <h4 className="text-sm font-semibold text-stone-900">Live preview</h4>
-
-          <div
-            className="overflow-hidden rounded-md border"
-            style={{
-              backgroundColor: config.colors.surface,
-              color: config.colors.text,
-            }}
-          >
-            <div
-              className="px-5 py-4"
-              style={{
-                backgroundColor: config.colors.primary,
-              }}
-            >
-              {config.assets?.darkLogoFileId && (
-                <BrandingAssetPreview
-                  assetId={config.assets.darkLogoFileId}
-                  label="Dark Background Logo"
-                />
-              )}
-
-              <p className="mt-1 text-xs text-white/80">
-                Journal Management System
-              </p>
-            </div>
-
-            <div className="space-y-4 p-5">
-              <p className="text-sm">
-                Institutional research and publishing platform.
-              </p>
-
-              <div
-                className="border-l-4 p-3 text-sm"
-                style={{
-                  borderColor: config.colors.accent,
-                  backgroundColor: "#FFFFFF",
-                }}
-              >
-                Academic publishing workflow
-              </div>
-
-              <div
-                className="rounded px-4 py-2 text-center text-sm font-medium text-white"
-                style={{
-                  backgroundColor: config.colors.secondary,
-                }}
-              >
-                Preview action
-              </div>
-            </div>
-          </div>
-
-          <p className="text-xs text-stone-500">
-            Preview only. Changes do not affect the live platform.
-          </p>
         </div>
       </div>
     </section>
