@@ -1,0 +1,163 @@
+# Coolify: route web:3000, api:3001, storage:9000. No host port mappings.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: journal_management
+      POSTGRES_USER: journal
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U journal -d journal_management"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?}"
+    command:
+      - /bin/sh
+      - -ec
+      - exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  storage:
+    image: "${STORAGE_IMAGE:-chrislusf/seaweedfs:4.56}"
+    restart: unless-stopped
+    environment:
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:?}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:?}"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        case "$$S3_ACCESS_KEY" in
+          ''|*[!a-zA-Z0-9_-]*) echo "Invalid S3 access key"; exit 1 ;;
+        esac
+        case "$$S3_SECRET_KEY" in
+          ''|*[!a-fA-F0-9]*) echo "S3 secret must be hex"; exit 1 ;;
+        esac
+        test "$${#S3_SECRET_KEY}" -ge 64
+        printf '{"identities":[{"name":"journal-app","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:jms-files","Write:jms-files","List:jms-files","Tagging:jms-files"]}]}\n' "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/journal-s3.json
+        exec weed mini -dir=/data -bucket=jms-files -s3.port=9000 -s3.config=/tmp/journal-s3.json -s3.allowedOrigins=https://journal.vllnx.com -s3.externalUrl=https://journal-storage.vllnx.com -admin.ui=false -admin.allowInsecureBind=false -webdav=false -s3.port.iceberg=0 -s3.port.lance=0
+    expose:
+      - "9000"
+    volumes:
+      - storage-data:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    command: ["/bin/sh", "scripts/production-start.sh"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: "postgresql://journal:${POSTGRES_PASSWORD:?}@postgres:5432/journal_management?schema=public"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?}@redis:6379"
+      JWT_ACCESS_SECRET: "${JWT_ACCESS_SECRET:?}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?}"
+      PASSWORD_PEPPER: "${PASSWORD_PEPPER:?}"
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      JWT_REFRESH_COOKIE_MAX_AGE_DAYS: "7"
+      PASSWORD_RESET_TTL: 30m
+      PORT: "3001"
+      API_PORT: "3001"
+      WEB_APP_URL: https://journal.vllnx.com
+      FRONTEND_URL: https://journal.vllnx.com
+      CORS_ORIGINS: https://journal.vllnx.com
+      COOKIE_SECURE: "true"
+      COOKIE_SAME_SITE: lax
+      COOKIE_PATH: /
+      REFRESH_COOKIE_NAME: jms_refresh
+      S3_ENDPOINT: http://storage:9000
+      S3_PUBLIC_ENDPOINT: https://journal-storage.vllnx.com
+      S3_REGION: us-east-1
+      S3_BUCKET: jms-files
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:?}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:?}"
+      S3_FORCE_PATH_STYLE: "true"
+      SMTP_HOST: "${SMTP_HOST:?}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:?}"
+      SMTP_PASS: "${SMTP_PASS:?}"
+      SMTP_FROM: "${SMTP_FROM:?}"
+      ORCID_ENV: production
+      ORCID_CLIENT_ID: "${ORCID_CLIENT_ID:-}"
+      ORCID_CLIENT_SECRET: "${ORCID_CLIENT_SECRET:-}"
+      ORCID_REDIRECT_URI: https://journal-api.vllnx.com/api/auth/orcid/callback
+    expose:
+      - "3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://journal-api.vllnx.com
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: https://journal-api.vllnx.com
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    expose:
+      - "3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:

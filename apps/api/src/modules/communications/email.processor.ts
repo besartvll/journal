@@ -38,6 +38,10 @@ export class EmailProcessor extends WorkerHost {
     const transporter = nodemailer.createTransport({
       host: smtpHost(process.env.SMTP_HOST),
       port: Number(process.env.SMTP_PORT ?? 1025),
+      secure: Number(process.env.SMTP_PORT ?? 1025) === 465,
+      requireTLS:
+        process.env.NODE_ENV === "production" &&
+        Number(process.env.SMTP_PORT ?? 1025) !== 465,
       connectionTimeout: 5_000,
       greetingTimeout: 5_000,
       socketTimeout: 10_000,
