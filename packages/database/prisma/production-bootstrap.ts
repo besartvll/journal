@@ -117,7 +117,9 @@ async function admin() {
       );
     }
     if (await tx.user.findUnique({ where: { email } })) {
-      throw new Error("Email already exists; no privileges or credentials were changed.");
+      throw new Error(
+        "Email already exists; no privileges or credentials were changed.",
+      );
     }
     const user = await tx.user.create({
       data: {
@@ -151,7 +153,9 @@ async function admin() {
       },
     });
   });
-  console.log("Initial administrator created. No existing account was modified.");
+  console.log(
+    "Initial administrator created. No existing account was modified.",
+  );
 }
 
 async function main() {

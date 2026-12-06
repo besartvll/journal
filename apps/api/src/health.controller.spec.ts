@@ -40,7 +40,9 @@ describe("HealthController", () => {
     process.env.NODE_ENV = "production";
     const controller = new HealthController(
       { $queryRaw: jest.fn().mockResolvedValue([{ "?column?": 1 }]) } as never,
-      { checkBucketAccess: jest.fn().mockResolvedValue("unavailable") } as never,
+      {
+        checkBucketAccess: jest.fn().mockResolvedValue("unavailable"),
+      } as never,
     );
     await expect(controller.ready()).rejects.toBeInstanceOf(
       ServiceUnavailableException,
