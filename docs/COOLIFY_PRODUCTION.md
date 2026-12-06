@@ -5,15 +5,16 @@ Use private repository besartvll/journal, branch main, Docker Compose build pack
 ## DNS and routes
 
 Create A records to the Coolify node for journal, journal-api, journal-storage under vllnx.com. Start DNS-only, provision TLS at the origin, then enable Cloudflare Full (strict). Configure domains per service:
+
 - web: https://journal.vllnx.com:3000
 - api: https://journal-api.vllnx.com:3001
-- minio: https://journal-storage.vllnx.com:9000
+- storage: https://journal-storage.vllnx.com:9000
 
-The storage API must be reachable by browsers for presigned PUT/GET requests. Do not route port 9001, do not cache signed requests, do not alter the signed host or query string, and keep the bucket private. DNS-only storage avoids Cloudflare upload size limits; secure the origin regardless. PostgreSQL, Redis and minio-init have no domains or host port mappings. Redis requires its own password.
+The storage API must be reachable by browsers for presigned PUT/GET requests. Route only the S3 port; never route SeaweedFS master, filer, volume or admin ports, do not cache signed requests, do not alter the signed host or query string, and keep the bucket private. DNS-only storage avoids Cloudflare upload size limits; secure the origin regardless. PostgreSQL and Redis have no domains or host port mappings. Redis requires its own password.
 
 ## Variables
 
-Use .env.production.example as a checklist, not as real credentials. Generate distinct random hex secrets using openssl rand -hex 32. POSTGRES_PASSWORD and REDIS_PASSWORD must be URL-safe hex because Compose embeds it in DATABASE_URL. Keep PASSWORD_PEPPER stable and backed up. Use real authenticated SMTP (587 STARTTLS or 465 TLS) and a verified sender. Select reviewed MinIO and mc image tags/digests; defaults are floating and must be reviewed before real data use. Save variables in Coolify, never GitHub. Mark credentials runtime-only, not build variables. Optional ORCID integration requires registered client credentials and the callback https://journal-api.vllnx.com/api/auth/orcid/callback. Do not reuse root credentials for S3_ACCESS_KEY/S3_SECRET_KEY.
+Use .env.production.example as a checklist, not as real credentials. Generate distinct random hex secrets using openssl rand -hex 32. POSTGRES_PASSWORD and REDIS_PASSWORD must be URL-safe hex because Compose embeds it in DATABASE_URL. Keep PASSWORD_PEPPER stable and backed up. Use real authenticated SMTP (587 STARTTLS or 465 TLS) and a verified sender. Production uses SeaweedFS 4.56 with a bucket-scoped S3 identity (no anonymous access) because the legacy MinIO public images are no longer available. Review and scan the pinned image before real data use. Save variables in Coolify, never GitHub. Mark credentials runtime-only, not build variables. Optional ORCID integration requires registered client credentials and the callback https://journal-api.vllnx.com/api/auth/orcid/callback. Use a unique S3 access key (letters, digits, hyphen, underscore) and generated hex secret.
 
 ## Start and initialize
 
@@ -43,5 +44,5 @@ This creates only the first global administrator, refuses an existing email or a
 - Test login, refresh, logout, permissions, signed upload/download/finalize with realistic files, email verification and delivery, and editor/reviewer workflows before real use.
 - Swagger is disabled in production.
 - Confirm no published database, Redis or console ports. Keep the Coolify deployment network isolated from unrelated tenants.
-- Back up PostgreSQL and MinIO data off-node and test restores; preserve Redis AOF and secrets securely. Set retention, monitor failures, rotate credentials deliberately. Volumes alone are not backups.
+- Back up PostgreSQL and SeaweedFS data off-node and test restores; preserve Redis AOF and secrets securely. Set retention, monitor failures, rotate credentials deliberately. Volumes alone are not backups.
 - Review image vulnerability scans, configure logging/alerts, and disable cache on storage. Test deployment in a restricted environment before exposing real manuscripts. The stack has not been validated on the target node just by committing these files.

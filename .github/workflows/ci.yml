@@ -73,14 +73,20 @@ jobs:
       - run: npm run db:validate
       - run: npm run db:deploy
       - run: npm run db:seed
-      - run: npm run format:check
+      - name: Check formatting (print exact diff on failure)
+        run: |
+          if ! npm run format:check; then
+            npx prettier --write . >/dev/null
+            git diff -- . ':!package-lock.json'
+            exit 1
+          fi
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
       - name: Validate production Compose
         run: |
-          POSTGRES_PASSWORD=$(openssl rand -hex 32) REDIS_PASSWORD=$(openssl rand -hex 32) JWT_ACCESS_SECRET=$(openssl rand -hex 32) JWT_REFRESH_SECRET=$(openssl rand -hex 32) PASSWORD_PEPPER=$(openssl rand -hex 32) MINIO_ROOT_USER=ci-root MINIO_ROOT_PASSWORD=$(openssl rand -hex 32) S3_ACCESS_KEY=ci-app S3_SECRET_KEY=$(openssl rand -hex 32) SMTP_HOST=localhost SMTP_USER=ci SMTP_PASS=ci SMTP_FROM=ci@example.org docker compose -f docker-compose.production.yml config --quiet
+          POSTGRES_PASSWORD=$(openssl rand -hex 32) REDIS_PASSWORD=$(openssl rand -hex 32) JWT_ACCESS_SECRET=$(openssl rand -hex 32) JWT_REFRESH_SECRET=$(openssl rand -hex 32) PASSWORD_PEPPER=$(openssl rand -hex 32) S3_ACCESS_KEY=ci-app S3_SECRET_KEY=$(openssl rand -hex 32) SMTP_HOST=localhost SMTP_USER=ci SMTP_PASS=ci SMTP_FROM=ci@example.org docker compose -f docker-compose.production.yml config --quiet
       - run: docker build -f apps/api/Dockerfile .
       - run: docker build -f apps/web/Dockerfile .
 
@@ -92,10 +98,10 @@ jobs:
       - name: Generate disposable production test configuration
         run: |
           umask 077
-          for key in POSTGRES_PASSWORD REDIS_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET PASSWORD_PEPPER MINIO_ROOT_PASSWORD S3_SECRET_KEY; do
+          for key in POSTGRES_PASSWORD REDIS_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET PASSWORD_PEPPER S3_SECRET_KEY; do
             printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> .env
           done
-          printf '%s\n' 'MINIO_ROOT_USER=ci-root' 'S3_ACCESS_KEY=ci-app' 'SMTP_HOST=localhost' 'SMTP_USER=ci' 'SMTP_PASS=ci' 'SMTP_FROM=ci@example.org' >> .env
+          printf '%s\n' 'S3_ACCESS_KEY=ci-app' 'SMTP_HOST=localhost' 'SMTP_USER=ci' 'SMTP_PASS=ci' 'SMTP_FROM=ci@example.org' >> .env
           docker compose -f docker-compose.production.yml config --quiet
       - name: Start production stack
         run: docker compose -f docker-compose.production.yml up -d --build --wait --wait-timeout 300

@@ -42,7 +42,11 @@ export async function bootstrap() {
     .addBearerAuth()
     .build();
   if (process.env.NODE_ENV !== "production") {
-    SwaggerModule.setup("docs", app, SwaggerModule.createDocument(app, swagger));
+    SwaggerModule.setup(
+      "docs",
+      app,
+      SwaggerModule.createDocument(app, swagger),
+    );
   }
 
   const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3001);
