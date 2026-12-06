@@ -6,6 +6,7 @@ describe("HealthController", () => {
 
   beforeEach(() => {
     process.env = { ...originalEnv };
+    process.env.NODE_ENV = "test";
     delete process.env.REDIS_URL;
     delete process.env.S3_ENDPOINT;
   });
@@ -33,6 +34,17 @@ describe("HealthController", () => {
         storage: "not_configured",
       },
     });
+  });
+
+  it("requires Redis and storage in production", async () => {
+    process.env.NODE_ENV = "production";
+    const controller = new HealthController(
+      { $queryRaw: jest.fn().mockResolvedValue([{ "?column?": 1 }]) } as never,
+      { checkBucketAccess: jest.fn().mockResolvedValue("unavailable") } as never,
+    );
+    await expect(controller.ready()).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
   });
 
   it("returns 503 when the database is unavailable", async () => {

@@ -1,0 +1,156 @@
+# Coolify: route web:3000, api:3001, minio:9000. No host port mappings.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: journal_management
+      POSTGRES_USER: journal
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U journal -d journal_management"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: "${MINIO_IMAGE:-minio/minio:latest}"
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}"
+      MINIO_API_CORS_ALLOW_ORIGIN: https://journal.vllnx.com
+      MINIO_BROWSER: "off"
+    expose:
+      - "9000"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  minio-init:
+    image: "${MINIO_MC_IMAGE:-minio/mc:latest}"
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:?Set S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:?Set S3_SECRET_KEY}"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        test "$$MINIO_ROOT_USER" != "$$S3_ACCESS_KEY"
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing local/jms-files
+        mc anonymous set none local/jms-files
+        printf '%s\n' '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetBucketLocation","s3:ListBucket"],"Resource":["arn:aws:s3:::jms-files"]},{"Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject","s3:AbortMultipartUpload"],"Resource":["arn:aws:s3:::jms-files/*"]}]}' > /tmp/journal-policy.json
+        mc admin policy create local journal-files /tmp/journal-policy.json
+        mc admin user add local "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY"
+        mc admin policy attach local journal-files --user "$$S3_ACCESS_KEY" || mc admin user info local "$$S3_ACCESS_KEY" | grep -F journal-files
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    command: ["/bin/sh", "scripts/production-start.sh"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: "postgresql://journal:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/journal_management?schema=public"
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: "${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}"
+      PASSWORD_PEPPER: "${PASSWORD_PEPPER:?Set PASSWORD_PEPPER}"
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      JWT_REFRESH_COOKIE_MAX_AGE_DAYS: "7"
+      PASSWORD_RESET_TTL: 30m
+      PORT: "3001"
+      API_PORT: "3001"
+      WEB_APP_URL: https://journal.vllnx.com
+      FRONTEND_URL: https://journal.vllnx.com
+      CORS_ORIGINS: https://journal.vllnx.com
+      COOKIE_SECURE: "true"
+      COOKIE_SAME_SITE: lax
+      COOKIE_PATH: /
+      REFRESH_COOKIE_NAME: jms_refresh
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: https://journal-storage.vllnx.com
+      S3_REGION: us-east-1
+      S3_BUCKET: jms-files
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:?Set S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:?Set S3_SECRET_KEY}"
+      S3_FORCE_PATH_STYLE: "true"
+      SMTP_HOST: "${SMTP_HOST:?Set SMTP_HOST}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:?Set SMTP_USER}"
+      SMTP_PASS: "${SMTP_PASS:?Set SMTP_PASS}"
+      SMTP_FROM: "${SMTP_FROM:?Set SMTP_FROM}"
+    expose:
+      - "3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://journal-api.vllnx.com
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: https://journal-api.vllnx.com
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    expose:
+      - "3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:

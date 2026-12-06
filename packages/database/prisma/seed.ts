@@ -16,6 +16,10 @@ import { seedJelCodes } from "../src/jel-seed";
 
 loadEnv({ path: resolve(__dirname, "../../../.env") });
 
+if (process.env.NODE_ENV === "production") {
+  throw new Error("Development seed is disabled in production.");
+}
+
 const databaseUrl = process.env.DATABASE_URL;
 
 if (!databaseUrl) {

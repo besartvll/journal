@@ -46,7 +46,7 @@ import { BrandingModule } from "./modules/branding/branding.module";
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     BullModule.forRoot({
-      connection: { url: process.env.REDIS_URL ?? "redis://localhost:6379" },
+      connection: redisConnection(process.env.REDIS_URL ?? "redis://localhost:6379"),
     }),
     BullModule.registerQueue({ name: "review-deadline-reminders" }),
     JwtModule.register({ global: true }),
@@ -81,3 +81,15 @@ import { BrandingModule } from "./modules/branding/branding.module";
   ],
 })
 export class AppModule {}
+
+function redisConnection(value: string) {
+  const url = new URL(value);
+  return {
+    host: url.hostname,
+    port: Number(url.port || 6379),
+    ...(url.username ? { username: decodeURIComponent(url.username) } : {}),
+    ...(url.password ? { password: decodeURIComponent(url.password) } : {}),
+    db: Number(url.pathname.slice(1) || 0),
+    ...(url.protocol === "rediss:" ? { tls: {} } : {}),
+  };
+}

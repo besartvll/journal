@@ -1,4 +1,4 @@
-import net from "node:net";
+import Redis from "ioredis";
 import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { Public } from "./common/public.decorator";
@@ -17,12 +17,16 @@ export class HealthController {
   @Public()
   async health() {
     const checks = await this.collectChecks();
+    const ready =
+      checks.database === "ok" &&
+      (process.env.NODE_ENV !== "production" ||
+        (checks.redis === "ok" && checks.storage === "ok"));
     const body = {
-      status: checks.database === "ok" ? "ok" : "degraded",
+      status: ready ? "ok" : "degraded",
       checks,
       timestamp: new Date().toISOString(),
     };
-    if (checks.database !== "ok") throw new ServiceUnavailableException(body);
+    if (!ready) throw new ServiceUnavailableException(body);
     return body;
   }
 
@@ -81,12 +85,22 @@ export class HealthController {
 
   private async checkRedis() {
     if (!process.env.REDIS_URL) return "not_configured";
+    const redis = new Redis(process.env.REDIS_URL, {
+      lazyConnect: true,
+      connectTimeout: 1000,
+      commandTimeout: 1000,
+      maxRetriesPerRequest: 0,
+      retryStrategy: () => null,
+      enableOfflineQueue: false,
+    });
+    redis.on("error", () => undefined);
     try {
-      const url = new URL(process.env.REDIS_URL);
-      await this.checkTcp(url.hostname, Number(url.port || 6379));
-      return "ok";
+      await redis.connect();
+      return (await redis.ping()) === "PONG" ? "ok" : "unavailable";
     } catch {
       return "unavailable";
+    } finally {
+      redis.disconnect();
     }
   }
 
@@ -94,19 +108,4 @@ export class HealthController {
     return this.storage.checkBucketAccess();
   }
 
-  private checkTcp(host: string, port: number) {
-    return new Promise<void>((resolve, reject) => {
-      const socket = net.createConnection({ host, port });
-      socket.setTimeout(1000);
-      socket.once("connect", () => {
-        socket.destroy();
-        resolve();
-      });
-      socket.once("timeout", () => {
-        socket.destroy();
-        reject(new Error("timeout"));
-      });
-      socket.once("error", reject);
-    });
-  }
 }
