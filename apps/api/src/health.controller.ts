@@ -107,5 +107,4 @@ export class HealthController {
   private async checkStorage() {
     return this.storage.checkBucketAccess();
   }
-
 }

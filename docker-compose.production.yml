@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: journal_management
       POSTGRES_USER: journal
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -18,11 +18,16 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?}"
+    command:
+      - /bin/sh
+      - -ec
+      - exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -32,8 +37,8 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}"
-      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}"
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?}"
       MINIO_API_CORS_ALLOW_ORIGIN: https://journal.vllnx.com
       MINIO_BROWSER: "off"
     expose:
@@ -53,8 +58,8 @@ services:
       minio:
         condition: service_healthy
     environment:
-      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}"
-      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}"
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?}"
       S3_ACCESS_KEY: "${S3_ACCESS_KEY:?Set S3_ACCESS_KEY}"
       S3_SECRET_KEY: "${S3_SECRET_KEY:?Set S3_SECRET_KEY}"
     entrypoint:
@@ -78,11 +83,11 @@ services:
     command: ["/bin/sh", "scripts/production-start.sh"]
     environment:
       NODE_ENV: production
-      DATABASE_URL: "postgresql://journal:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/journal_management?schema=public"
-      REDIS_URL: redis://redis:6379
-      JWT_ACCESS_SECRET: "${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}"
-      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}"
-      PASSWORD_PEPPER: "${PASSWORD_PEPPER:?Set PASSWORD_PEPPER}"
+      DATABASE_URL: "postgresql://journal:${POSTGRES_PASSWORD:?}@postgres:5432/journal_management?schema=public"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?}@redis:6379"
+      JWT_ACCESS_SECRET: "${JWT_ACCESS_SECRET:?}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?}"
+      PASSWORD_PEPPER: "${PASSWORD_PEPPER:?}"
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL: 7d
       JWT_ACCESS_EXPIRES_IN: 15m
@@ -105,11 +110,15 @@ services:
       S3_ACCESS_KEY: "${S3_ACCESS_KEY:?Set S3_ACCESS_KEY}"
       S3_SECRET_KEY: "${S3_SECRET_KEY:?Set S3_SECRET_KEY}"
       S3_FORCE_PATH_STYLE: "true"
-      SMTP_HOST: "${SMTP_HOST:?Set SMTP_HOST}"
+      SMTP_HOST: "${SMTP_HOST:?}"
       SMTP_PORT: "${SMTP_PORT:-587}"
-      SMTP_USER: "${SMTP_USER:?Set SMTP_USER}"
-      SMTP_PASS: "${SMTP_PASS:?Set SMTP_PASS}"
-      SMTP_FROM: "${SMTP_FROM:?Set SMTP_FROM}"
+      SMTP_USER: "${SMTP_USER:?}"
+      SMTP_PASS: "${SMTP_PASS:?}"
+      SMTP_FROM: "${SMTP_FROM:?}"
+      ORCID_ENV: production
+      ORCID_CLIENT_ID: "${ORCID_CLIENT_ID:-}"
+      ORCID_CLIENT_SECRET: "${ORCID_CLIENT_SECRET:-}"
+      ORCID_REDIRECT_URI: https://journal-api.vllnx.com/api/auth/orcid/callback
     expose:
       - "3001"
     depends_on:

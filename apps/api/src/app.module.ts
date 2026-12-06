@@ -46,7 +46,9 @@ import { BrandingModule } from "./modules/branding/branding.module";
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     BullModule.forRoot({
-      connection: redisConnection(process.env.REDIS_URL ?? "redis://localhost:6379"),
+      connection: redisConnection(
+        process.env.REDIS_URL ?? "redis://localhost:6379",
+      ),
     }),
     BullModule.registerQueue({ name: "review-deadline-reminders" }),
     JwtModule.register({ global: true }),

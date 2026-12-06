@@ -34,9 +34,9 @@ async function reference() {
       create: { key, description: key.replaceAll(".", " ") },
     });
   }
-  for (const [key, permissions] of Object.entries(ROLE_PERMISSION_MATRIX) as Array<
-    [RoleKey, (typeof ROLE_PERMISSION_MATRIX)[RoleKey]]
-  >) {
+  for (const [key, permissions] of Object.entries(
+    ROLE_PERMISSION_MATRIX,
+  ) as Array<[RoleKey, (typeof ROLE_PERMISSION_MATRIX)[RoleKey]]>) {
     const name = ROLE_DEFINITIONS[key].label;
     const role = await prisma.role.upsert({
       where: { key },
@@ -51,7 +51,9 @@ async function reference() {
         where: { key: permissionKey },
       });
       await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+        where: {
+          roleId_permissionId: { roleId: role.id, permissionId: permission.id },
+        },
         update: {},
         create: { roleId: role.id, permissionId: permission.id },
       });
@@ -64,9 +66,16 @@ async function reference() {
     ["GB", "United Kingdom"],
     ["DE", "Germany"],
   ]) {
-    await prisma.country.upsert({ where: { iso2 }, update: {}, create: { iso2, name } });
+    await prisma.country.upsert({
+      where: { iso2 },
+      update: {},
+      create: { iso2, name },
+    });
   }
-  const xml = await readFile(resolve(__dirname, "../data/jel-classification.xml"), "utf8");
+  const xml = await readFile(
+    resolve(__dirname, "../data/jel-classification.xml"),
+    "utf8",
+  );
   await seedJelCodes(prisma, parseJelClassificationXml(xml));
   console.log("Production reference data initialized.");
 }
@@ -75,34 +84,71 @@ async function admin() {
   const email = required("ADMIN_EMAIL").trim().toLowerCase();
   const password = required("ADMIN_PASSWORD");
   const pepper = required("PASSWORD_PEPPER");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /@example\.(com|org|net)$/.test(email)) {
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    /@example\.(com|org|net)$/.test(email)
+  ) {
     throw new Error("Use a real administrator email.");
   }
   if (password.length < 16 || pepper.length < 16) {
-    throw new Error("Administrator password and pepper must have at least 16 characters.");
+    throw new Error(
+      "Administrator password and pepper must have at least 16 characters.",
+    );
   }
   const firstName = (process.env.ADMIN_FIRST_NAME || "System").trim();
   const lastName = (process.env.ADMIN_LAST_NAME || "Administrator").trim();
   const passwordHash = await argon2.hash(password + pepper);
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(734251)`;
-    const role = await tx.role.findUniqueOrThrow({ where: { key: ROLE_KEYS.systemAdministrator } });
-    const existingAdmin = await tx.userRole.findFirst({
-      where: { roleId: role.id, journalId: null, active: true, user: { active: true, deletedAt: null } },
+    await tx.$queryRaw`SELECT 1::int FROM pg_advisory_xact_lock(734251)`;
+    const role = await tx.role.findUniqueOrThrow({
+      where: { key: ROLE_KEYS.systemAdministrator },
     });
-    if (existingAdmin) throw new Error("An active administrator already exists; no account was changed.");
+    const existingAdmin = await tx.userRole.findFirst({
+      where: {
+        roleId: role.id,
+        journalId: null,
+        active: true,
+        user: { active: true, deletedAt: null },
+      },
+    });
+    if (existingAdmin) {
+      throw new Error(
+        "An active administrator already exists; no account was changed.",
+      );
+    }
     if (await tx.user.findUnique({ where: { email } })) {
       throw new Error("Email already exists; no privileges or credentials were changed.");
     }
     const user = await tx.user.create({
-      data: { email, firstName, lastName, fullName: firstName + " " + lastName, passwordHash, emailVerifiedAt: new Date() },
+      data: {
+        email,
+        firstName,
+        lastName,
+        fullName: firstName + " " + lastName,
+        passwordHash,
+        emailVerifiedAt: new Date(),
+      },
     });
     await tx.userRole.create({
-      data: { userId: user.id, roleId: role.id, journalId: null, active: true, primary: true },
+      data: {
+        userId: user.id,
+        roleId: role.id,
+        journalId: null,
+        active: true,
+        primary: true,
+      },
     });
-    const registered = await tx.role.findUniqueOrThrow({ where: { key: ROLE_KEYS.registeredUser } });
+    const registered = await tx.role.findUniqueOrThrow({
+      where: { key: ROLE_KEYS.registeredUser },
+    });
     await tx.userRole.create({
-      data: { userId: user.id, roleId: registered.id, journalId: null, active: true, primary: false },
+      data: {
+        userId: user.id,
+        roleId: registered.id,
+        journalId: null,
+        active: true,
+        primary: false,
+      },
     });
   });
   console.log("Initial administrator created. No existing account was modified.");
@@ -114,7 +160,11 @@ async function main() {
   else throw new Error("Use reference or admin.");
 }
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : "Production bootstrap failed.");
-  process.exitCode = 1;
-}).finally(() => prisma.$disconnect());
+main()
+  .catch((error: unknown) => {
+    console.error(
+      error instanceof Error ? error.message : "Production bootstrap failed.",
+    );
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

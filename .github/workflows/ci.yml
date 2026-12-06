@@ -80,6 +80,36 @@ jobs:
       - run: npm run build
       - name: Validate production Compose
         run: |
-          POSTGRES_PASSWORD=$(openssl rand -hex 32) JWT_ACCESS_SECRET=$(openssl rand -hex 32) JWT_REFRESH_SECRET=$(openssl rand -hex 32) PASSWORD_PEPPER=$(openssl rand -hex 32) MINIO_ROOT_USER=ci-root MINIO_ROOT_PASSWORD=$(openssl rand -hex 32) S3_ACCESS_KEY=ci-app S3_SECRET_KEY=$(openssl rand -hex 32) SMTP_HOST=localhost SMTP_USER=ci SMTP_PASS=ci SMTP_FROM=ci@example.org docker compose -f docker-compose.production.yml config --quiet
+          POSTGRES_PASSWORD=$(openssl rand -hex 32) REDIS_PASSWORD=$(openssl rand -hex 32) JWT_ACCESS_SECRET=$(openssl rand -hex 32) JWT_REFRESH_SECRET=$(openssl rand -hex 32) PASSWORD_PEPPER=$(openssl rand -hex 32) MINIO_ROOT_USER=ci-root MINIO_ROOT_PASSWORD=$(openssl rand -hex 32) S3_ACCESS_KEY=ci-app S3_SECRET_KEY=$(openssl rand -hex 32) SMTP_HOST=localhost SMTP_USER=ci SMTP_PASS=ci SMTP_FROM=ci@example.org docker compose -f docker-compose.production.yml config --quiet
       - run: docker build -f apps/api/Dockerfile .
       - run: docker build -f apps/web/Dockerfile .
+
+  production-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate disposable production test configuration
+        run: |
+          umask 077
+          for key in POSTGRES_PASSWORD REDIS_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET PASSWORD_PEPPER MINIO_ROOT_PASSWORD S3_SECRET_KEY; do
+            printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> .env
+          done
+          printf '%s\n' 'MINIO_ROOT_USER=ci-root' 'S3_ACCESS_KEY=ci-app' 'SMTP_HOST=localhost' 'SMTP_USER=ci' 'SMTP_PASS=ci' 'SMTP_FROM=ci@example.org' >> .env
+          docker compose -f docker-compose.production.yml config --quiet
+      - name: Start production stack
+        run: docker compose -f docker-compose.production.yml up -d --build --wait --wait-timeout 300
+      - name: Verify readiness and first administrator
+        run: |
+          docker compose -f docker-compose.production.yml exec -T api node -e "fetch('http://localhost:3001/health/ready').then(async r=>{const j=await r.json();if(!r.ok||Object.values(j.checks).some(v=>v!=='ok'))process.exit(1)}).catch(()=>process.exit(1))"
+          docker compose -f docker-compose.production.yml exec -T -e ADMIN_EMAIL=ci-admin@journal.invalid -e ADMIN_PASSWORD="$(openssl rand -hex 32)" api ./node_modules/.bin/tsx packages/database/prisma/production-bootstrap.ts admin
+          if docker compose -f docker-compose.production.yml exec -T -e ADMIN_EMAIL=second@journal.invalid -e ADMIN_PASSWORD="$(openssl rand -hex 32)" api ./node_modules/.bin/tsx packages/database/prisma/production-bootstrap.ts admin; then
+            echo "Second administrator bootstrap unexpectedly succeeded"
+            exit 1
+          fi
+      - name: Capture logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.production.yml logs --tail 100
+      - name: Remove disposable stack
+        if: always()
+        run: docker compose -f docker-compose.production.yml down -v

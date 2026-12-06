@@ -26,6 +26,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/prisma.config.ts ./prisma.config.ts
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/scripts/production-start.sh ./scripts/production-start.sh
+COPY --from=build /app/scripts/production-validate.mjs ./scripts/production-validate.mjs
 COPY --from=build /app/packages/config ./packages/config
 COPY --from=build /app/packages/shared ./packages/shared
 COPY --from=build /app/packages/database ./packages/database

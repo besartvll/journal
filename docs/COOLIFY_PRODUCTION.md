@@ -9,11 +9,11 @@ Create A records to the Coolify node for journal, journal-api, journal-storage u
 - api: https://journal-api.vllnx.com:3001
 - minio: https://journal-storage.vllnx.com:9000
 
-The storage API must be reachable by browsers for presigned PUT/GET requests. Do not route port 9001, do not cache signed requests, do not alter the signed host or query string, and keep the bucket private. DNS-only storage avoids Cloudflare upload size limits; secure the origin regardless. PostgreSQL, Redis and minio-init have no domains or host port mappings.
+The storage API must be reachable by browsers for presigned PUT/GET requests. Do not route port 9001, do not cache signed requests, do not alter the signed host or query string, and keep the bucket private. DNS-only storage avoids Cloudflare upload size limits; secure the origin regardless. PostgreSQL, Redis and minio-init have no domains or host port mappings. Redis requires its own password.
 
 ## Variables
 
-Use .env.production.example as a checklist, not as real credentials. Generate distinct random hex secrets using openssl rand -hex 32. POSTGRES_PASSWORD must be URL-safe hex because Compose embeds it in DATABASE_URL. Keep PASSWORD_PEPPER stable and backed up. Use real authenticated SMTP (587 STARTTLS or 465 TLS) and a verified sender. Select reviewed MinIO and mc image tags/digests; defaults are floating and must be reviewed before real data use. Save variables in Coolify, never GitHub. Do not reuse root credentials for S3_ACCESS_KEY/S3_SECRET_KEY.
+Use .env.production.example as a checklist, not as real credentials. Generate distinct random hex secrets using openssl rand -hex 32. POSTGRES_PASSWORD and REDIS_PASSWORD must be URL-safe hex because Compose embeds it in DATABASE_URL. Keep PASSWORD_PEPPER stable and backed up. Use real authenticated SMTP (587 STARTTLS or 465 TLS) and a verified sender. Select reviewed MinIO and mc image tags/digests; defaults are floating and must be reviewed before real data use. Save variables in Coolify, never GitHub. Mark credentials runtime-only, not build variables. Optional ORCID integration requires registered client credentials and the callback https://journal-api.vllnx.com/api/auth/orcid/callback. Do not reuse root credentials for S3_ACCESS_KEY/S3_SECRET_KEY.
 
 ## Start and initialize
 
@@ -22,7 +22,8 @@ Deploy. API startup applies committed Prisma migrations and initializes system r
 Open the api container terminal in Coolify. Run the following in an interactive shell, supplying a real administrator email and a strong password (at least 16 characters). Do not save admin password in Coolify variables or shell history.
 
 ```sh
-read -r -p "Admin email: " ADMIN_EMAIL
+printf 'Admin email: '
+read -r ADMIN_EMAIL
 printf 'Admin password: '
 stty -echo
 read -r ADMIN_PASSWORD
