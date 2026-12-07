@@ -1,3 +1,11 @@
+import { buildReviewExtensionDecisionEmail } from "../communications/review-extension-decision-email";
+import { buildReviewExtensionRequestedEmail } from "../communications/review-extension-requested-email";
+import { buildReviewerAcceptedEmail } from "../communications/reviewer-accepted-email";
+import { buildInvitationDeadlineExtendedEmail } from "../communications/invitation-deadline-extended-email";
+import { buildReviewerSelfWithdrawalEmail } from "../communications/reviewer-self-withdrawal-email";
+import { buildReviewerAssignmentWithdrawnEmail } from "../communications/reviewer-assignment-withdrawn-email";
+import { buildReReviewAssignmentEmail } from "../communications/re-review-assignment-email";
+import { buildReviewerInvitationEmail } from "../communications/reviewer-invitation-email";
 import {
   BadRequestException,
   ConflictException,
@@ -103,6 +111,17 @@ export class ReviewerAssignmentsService {
           active: true,
           blacklisted: false,
           deletedAt: null,
+          user: {
+            active: true,
+            deletedAt: null,
+            roles: {
+              some: {
+                active: true,
+                journalId: context.manuscript.journalId,
+                role: { key: "REVIEWER", active: true },
+              },
+            },
+          },
         },
       });
       if (reviewers.length !== new Set(dto.reviewerIds).size) {
@@ -171,31 +190,27 @@ export class ReviewerAssignmentsService {
               responseDueAt: assignment.invitationResponseDueAt,
               reviewDueAt: assignment.reviewDueAt,
             },
-            title: `Review Invitation - Manuscript ${context.manuscript.manuscriptId} | Journal of Economy and its Applications`,
-            body: [
-              `Dear ${reviewer.name},`,
-              "",
-              `We would like to invite you to review the manuscript entitled "${context.manuscript.title}" submitted to the Journal of Economy and its Applications (JEA).`,
-              "",
-              "Based on your academic expertise and research background, we believe that your evaluation would provide valuable insight into the quality and scientific contribution of this manuscript.",
-              "",
-              `Manuscript ID: ${context.manuscript.manuscriptId}`,
-              `Title: ${context.manuscript.title}`,
-              "",
-              `We kindly ask you to accept or decline this review invitation by ${assignment.invitationResponseDueAt ? assignment.invitationResponseDueAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "the deadline shown in your reviewer workspace"}.`,
-              "",
-              "If you accept the invitation, your review deadline will be calculated from the date of acceptance and displayed in your reviewer workspace.",
-              "",
-              "Before accepting the assignment, please confirm that you have no conflict of interest and that you agree to maintain the confidentiality of the manuscript and the peer-review process.",
-              "",
-              "Please access your reviewer account to respond to this invitation and, if accepted, to access the manuscript and submit your review.",
-              "",
-              "Thank you for considering this invitation and for your contribution to the peer-review process of the Journal of Economy and its Applications.",
-              "",
-              "Kind regards,",
-              "Editorial Office",
-              "Journal of Economy and its Applications (JEA)",
-            ].join("\n"),
+            ...buildReviewerInvitationEmail({
+              journal: {
+                name: context.manuscript.journal.name,
+                shortName: context.manuscript.journal.shortName,
+              },
+              recipientName: reviewer.name,
+              manuscriptReference:
+                context.manuscript.manuscriptId ?? context.manuscript.id,
+              manuscriptTitle: context.manuscript.title,
+              responseDueDate: assignment.invitationResponseDueAt
+                ? assignment.invitationResponseDueAt.toLocaleDateString(
+                    "en-GB",
+                    {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    },
+                  )
+                : null,
+            }),
             recipients: [
               {
                 userId: reviewer.userId ?? undefined,
@@ -269,6 +284,17 @@ export class ReviewerAssignmentsService {
           active: true,
           blacklisted: false,
           deletedAt: null,
+          user: {
+            active: true,
+            deletedAt: null,
+            roles: {
+              some: {
+                active: true,
+                journalId: context.manuscript.journalId,
+                role: { key: "REVIEWER", active: true },
+              },
+            },
+          },
         },
       });
 
@@ -445,25 +471,14 @@ export class ReviewerAssignmentsService {
                   roundNumber: context.roundNumber,
                   sourceReviewerAssignmentId: draft?.sourceReviewerAssignmentId,
                 },
-                title: `Revised Manuscript Ready for Re-review - ${context.manuscript.manuscriptId}`,
-                body: [
-                  "Dear Reviewer,",
-                  "",
-                  `A revised version of "${context.manuscript.title}" has been submitted and is now ready for your re-review.`,
-                  "",
-                  `Manuscript ID: ${context.manuscript.manuscriptId}`,
-                  `Review Round: ${context.roundNumber}`,
-                  "",
-                  "As a reviewer of the previous version, you have been assigned to evaluate the revised manuscript in this review round.",
-                  "",
-                  "Please access your Reviewer workspace to review the revised version, consider the authors' responses to the previous comments, and submit your updated review report.",
-                  "",
-                  "Thank you for your continued contribution to the peer-review process.",
-                  "",
-                  "Kind regards,",
-                  "Editorial Office",
-                  "Journal of Economy and its Applications",
-                ].join("\n"),
+                ...buildReReviewAssignmentEmail({
+                  journal: context.manuscript.journal,
+                  manuscriptReference:
+                    context.manuscript.manuscriptId ?? context.manuscript.id,
+                  manuscriptTitle: context.manuscript.title,
+                  roundNumber: context.roundNumber,
+                  includeThanks: true,
+                }),
                 recipients: [
                   {
                     userId: reviewer.userId ?? undefined,
@@ -488,43 +503,27 @@ export class ReviewerAssignmentsService {
                   reviewerId: reviewer.id,
                   roundNumber: context.roundNumber,
                 },
-                title: `Review Invitation - Manuscript ${context.manuscript.manuscriptId} | Journal of Economy and its Applications`,
-                body: [
-                  `Dear ${reviewer.name},`,
-                  "",
-                  `We would like to invite you to review the manuscript entitled "${context.manuscript.title}" submitted to the Journal of Economy and its Applications (JEA).`,
-                  "",
-                  "Based on your academic expertise and research background, we believe that your evaluation would provide valuable insight into the quality and scientific contribution of this manuscript.",
-                  "",
-                  `Manuscript ID: ${context.manuscript.manuscriptId}`,
-                  `Title: ${context.manuscript.title}`,
-                  "",
-                  `We kindly ask you to accept or decline this review invitation by ${
-                    assignment.invitationResponseDueAt
-                      ? assignment.invitationResponseDueAt.toLocaleDateString(
-                          "en-GB",
-                          {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                            timeZone: "UTC",
-                          },
-                        )
-                      : "the deadline shown in your reviewer workspace"
-                  }.`,
-                  "",
-                  "If you accept the invitation, your review deadline will be calculated from the date of acceptance and displayed in your reviewer workspace.",
-                  "",
-                  "Before accepting the assignment, please confirm that you have no conflict of interest and that you agree to maintain the confidentiality of the manuscript and the peer-review process.",
-                  "",
-                  "Please access your reviewer account to respond to this invitation and, if accepted, to access the manuscript and submit your review.",
-                  "",
-                  "Thank you for considering this invitation and for your contribution to the peer-review process of the Journal of Economy and its Applications.",
-                  "",
-                  "Kind regards,",
-                  "Editorial Office",
-                  "Journal of Economy and its Applications (JEA)",
-                ].join("\n"),
+                ...buildReviewerInvitationEmail({
+                  journal: {
+                    name: context.manuscript.journal.name,
+                    shortName: context.manuscript.journal.shortName,
+                  },
+                  recipientName: reviewer.name,
+                  manuscriptReference:
+                    context.manuscript.manuscriptId ?? context.manuscript.id,
+                  manuscriptTitle: context.manuscript.title,
+                  responseDueDate: assignment.invitationResponseDueAt
+                    ? assignment.invitationResponseDueAt.toLocaleDateString(
+                        "en-GB",
+                        {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                          timeZone: "UTC",
+                        },
+                      )
+                    : null,
+                }),
                 recipients: [
                   {
                     userId: reviewer.userId ?? undefined,
@@ -657,6 +656,12 @@ export class ReviewerAssignmentsService {
               status: true,
               currentVersionId: true,
               journalId: true,
+              journal: {
+                select: {
+                  name: true,
+                  shortName: true,
+                },
+              },
             },
           },
         },
@@ -784,23 +789,14 @@ export class ReviewerAssignmentsService {
           returnedToReviewerSelection,
           remainingAssignments,
         },
-        title: `Reviewer Assignment Withdrawn - Manuscript ${assignment.manuscript.manuscriptId}`,
-        body: [
-          `Dear ${assignment.reviewer.name},`,
-          "",
-          `Your Reviewer assignment for manuscript ${assignment.manuscript.manuscriptId} has been withdrawn by the Handling Editor.`,
-          "",
-          `Manuscript ID: ${assignment.manuscript.manuscriptId}`,
-          `Title: ${assignment.manuscript.title}`,
-          "",
-          `Reason: ${reason}`,
-          "",
-          "No further review action is required for this assignment.",
-          "",
-          "Kind regards,",
-          "JEA Journal Management System",
-          "Journal of Economy and its Applications",
-        ].join("\n"),
+        ...buildReviewerAssignmentWithdrawnEmail({
+          journal: assignment.manuscript.journal,
+          recipientName: assignment.reviewer.name,
+          manuscriptReference:
+            assignment.manuscript.manuscriptId ?? assignment.manuscriptId,
+          manuscriptTitle: assignment.manuscript.title,
+          reason,
+        }),
         recipients: assignment.reviewer.email
           ? [
               {
@@ -868,6 +864,12 @@ export class ReviewerAssignmentsService {
               currentVersionId: true,
               journalId: true,
               handlingEditorId: true,
+              journal: {
+                select: {
+                  name: true,
+                  shortName: true,
+                },
+              },
             },
           },
         },
@@ -904,6 +906,12 @@ export class ReviewerAssignmentsService {
               currentVersionId: true,
               journalId: true,
               handlingEditorId: true,
+              journal: {
+                select: {
+                  name: true,
+                  shortName: true,
+                },
+              },
             },
           },
         },
@@ -1065,29 +1073,16 @@ export class ReviewerAssignmentsService {
           remainingAssignments,
         },
 
-        title: `Reviewer Withdrew from Review - Manuscript ${assignment.manuscript.manuscriptId}`,
-
-        body: [
-          "Dear Handling Editor,",
-          "",
-          `${assignment.reviewer.name} has withdrawn from the review of manuscript ${assignment.manuscript.manuscriptId} after previously accepting the assignment.`,
-          "",
-          `Manuscript ID: ${assignment.manuscript.manuscriptId}`,
-          `Title: ${assignment.manuscript.title}`,
-          "",
-          `Reason category: ${formatReviewerWithdrawalReason(dto.reason)}`,
-          "",
-          "Reviewer explanation:",
+        ...buildReviewerSelfWithdrawalEmail({
+          journal: assignment.manuscript.journal,
+          reviewerName: assignment.reviewer.name,
+          manuscriptReference:
+            assignment.manuscript.manuscriptId ?? assignment.manuscriptId,
+          manuscriptTitle: assignment.manuscript.title,
+          reasonCategory: formatReviewerWithdrawalReason(dto.reason),
           comment,
-          "",
-          returnedToReviewerSelection
-            ? "The manuscript has been returned to Reviewer Selection because the number of active Reviewer assignments is now below the required review count."
-            : "Please review the current Reviewer assignments and determine whether a replacement Reviewer is required.",
-          "",
-          "Kind regards,",
-          "JEA Journal Management System",
-          "Journal of Economy and its Applications",
-        ].join("\n"),
+          returnedToReviewerSelection,
+        }),
 
         recipients: editor
           ? [
@@ -1165,6 +1160,17 @@ export class ReviewerAssignmentsService {
           active: true,
           blacklisted: false,
           deletedAt: null,
+          user: {
+            active: true,
+            deletedAt: null,
+            roles: {
+              some: {
+                active: true,
+                journalId: previous.reviewRound.manuscript.journalId,
+                role: { key: "REVIEWER", active: true },
+              },
+            },
+          },
         },
       });
       if (!reviewer) throw new BadRequestException("Reviewer is unavailable");
@@ -1275,8 +1281,25 @@ export class ReviewerAssignmentsService {
         reviewRoundId: previous.reviewRound.id,
         previousValues: { assignmentId: previous.assignmentId },
         newValues: { assignmentId: replacement.assignmentId },
-        title: `Reviewer invitation - ${previous.reviewRound.manuscript.manuscriptId}`,
-        body: "You have been invited as a replacement Reviewer.",
+        ...buildReviewerInvitationEmail({
+          journal: {
+            name: previous.reviewRound.manuscript.journal.name,
+            shortName: previous.reviewRound.manuscript.journal.shortName,
+          },
+          recipientName: reviewer.name,
+          manuscriptReference:
+            previous.reviewRound.manuscript.manuscriptId ??
+            previous.manuscriptId,
+          manuscriptTitle: previous.reviewRound.manuscript.title,
+          responseDueDate: replacement.invitationResponseDueAt
+            ? replacement.invitationResponseDueAt.toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+              })
+            : null,
+        }),
         recipients: [
           {
             userId: reviewer.userId ?? undefined,
@@ -1328,6 +1351,12 @@ export class ReviewerAssignmentsService {
             select: {
               manuscriptId: true,
               title: true,
+              journal: {
+                select: {
+                  name: true,
+                  shortName: true,
+                },
+              },
             },
           },
         },
@@ -1369,27 +1398,19 @@ export class ReviewerAssignmentsService {
           status: "INVITATION_SENT",
           active: true,
         },
-        title: `Review Invitation Deadline Extended - Manuscript ${assignment.manuscript.manuscriptId}`,
-        body: [
-          `Dear ${assignment.reviewer.name},`,
-          "",
-          `The deadline to respond to your review invitation for manuscript ${assignment.manuscript.manuscriptId} has been extended.`,
-          "",
-          `Title: ${assignment.manuscript.title}`,
-          "",
-          `New response deadline: ${newDueAt.toLocaleDateString("en-GB", {
+        ...buildInvitationDeadlineExtendedEmail({
+          journal: assignment.manuscript.journal,
+          recipientName: assignment.reviewer.name,
+          manuscriptReference:
+            assignment.manuscript.manuscriptId ?? assignment.manuscriptId,
+          manuscriptTitle: assignment.manuscript.title,
+          responseDueDate: newDueAt.toLocaleDateString("en-GB", {
             day: "numeric",
             month: "long",
             year: "numeric",
             timeZone: "UTC",
-          })}.`,
-          "",
-          "Please access your Reviewer workspace to accept or decline the invitation.",
-          "",
-          "Kind regards,",
-          "Editorial Office",
-          "Journal of Economy and its Applications (JEA)",
-        ].join("\n"),
+          }),
+        }),
         recipients: [
           {
             userId: assignment.reviewer.userId ?? undefined,
@@ -1481,6 +1502,8 @@ export class ReviewerAssignmentsService {
               journal: {
                 select: {
                   defaultReviewDays: true,
+                  name: true,
+                  shortName: true,
                 },
               },
             },
@@ -1508,6 +1531,8 @@ export class ReviewerAssignmentsService {
               journal: {
                 select: {
                   defaultReviewDays: true,
+                  name: true,
+                  shortName: true,
                 },
               },
             },
@@ -1649,21 +1674,25 @@ export class ReviewerAssignmentsService {
         versionId: existing.versionId,
         reviewRoundId: existing.reviewRound.id,
         newValues: { response: dto.response },
-        title: `Reviewer Response - Manuscript ${existing.manuscript.manuscriptId}`,
-        body:
-          dto.response === "ACCEPTED"
-            ? [
-                "Dear Handling Editor,",
-                "",
-                `${existing.reviewer.name} has accepted the invitation to review manuscript ${existing.manuscript.manuscriptId}.`,
-                "",
-                "The Reviewer may now proceed with the peer-review assignment according to the review deadline shown in the system.",
-                "",
-                "Kind regards,",
-                "JEA Journal Management System",
-                "Journal of Economy and its Applications",
-              ].join("\n")
-            : [
+        ...(dto.response === "ACCEPTED"
+          ? buildReviewerAcceptedEmail({
+              journal: existing.manuscript.journal,
+              reviewerName: existing.reviewer.name,
+              manuscriptReference:
+                existing.manuscript.manuscriptId ?? existing.manuscriptId,
+              roundNumber: existing.reviewRound.roundNumber,
+              reviewDueDate: acceptedReviewDueAt
+                ? acceptedReviewDueAt.toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  })
+                : null,
+            })
+          : {
+              title: `Reviewer Response - Manuscript ${existing.manuscript.manuscriptId}`,
+              body: [
                 "Dear Handling Editor,",
                 "",
                 `${existing.reviewer.name} has declined the invitation to review manuscript ${existing.manuscript.manuscriptId}.`,
@@ -1676,6 +1705,7 @@ export class ReviewerAssignmentsService {
                 "JEA Journal Management System",
                 "Journal of Economy and its Applications",
               ].join("\n"),
+            }),
         recipients: editor
           ? [
               {
@@ -1754,6 +1784,13 @@ export class ReviewerAssignmentsService {
             id: true,
             manuscriptId: true,
             handlingEditorId: true,
+            title: true,
+            journal: {
+              select: {
+                name: true,
+                shortName: true,
+              },
+            },
           },
         },
       },
@@ -1852,8 +1889,16 @@ export class ReviewerAssignmentsService {
         requestedDueAt,
         reason,
       },
-      title: `Review deadline extension request - ${assignment.manuscript.manuscriptId}`,
-      body: `A Reviewer requested an extension of the review deadline to ${requestedDueAt.toISOString().slice(0, 10)}.`,
+      ...buildReviewExtensionRequestedEmail({
+        journal: assignment.manuscript.journal,
+        reviewerName: assignment.reviewer.name,
+        manuscriptReference:
+          assignment.manuscript.manuscriptId ?? assignment.manuscriptId,
+        manuscriptTitle: assignment.manuscript.title,
+        currentDueDate: assignment.reviewDueAt.toISOString().slice(0, 10),
+        requestedDueDate: requestedDueAt.toISOString().slice(0, 10),
+        reason,
+      }),
       recipients: editor
         ? [
             {
@@ -1899,6 +1944,13 @@ export class ReviewerAssignmentsService {
           manuscript: {
             select: {
               manuscriptId: true,
+              title: true,
+              journal: {
+                select: {
+                  name: true,
+                  shortName: true,
+                },
+              },
             },
           },
         },
@@ -1957,8 +2009,15 @@ export class ReviewerAssignmentsService {
           reviewDueAt: request.requestedDueAt,
           decisionNote: dto.decisionNote?.trim() || null,
         },
-        title: `Review deadline extension approved - ${assignment.manuscript.manuscriptId}`,
-        body: `The review deadline has been extended to ${request.requestedDueAt.toISOString().slice(0, 10)}.`,
+        ...buildReviewExtensionDecisionEmail({
+          journal: assignment.manuscript.journal,
+          manuscriptReference:
+            assignment.manuscript.manuscriptId ?? assignment.manuscriptId,
+          manuscriptTitle: assignment.manuscript.title,
+          approved: true,
+          dueDate: request.requestedDueAt.toISOString().slice(0, 10),
+          decisionNote: dto.decisionNote?.trim(),
+        }),
         recipients: assignment.reviewer.user
           ? [
               {
@@ -2010,6 +2069,13 @@ export class ReviewerAssignmentsService {
           manuscript: {
             select: {
               manuscriptId: true,
+              title: true,
+              journal: {
+                select: {
+                  name: true,
+                  shortName: true,
+                },
+              },
             },
           },
         },
@@ -2055,8 +2121,17 @@ export class ReviewerAssignmentsService {
           requestedDueAt: request.requestedDueAt,
           decisionNote: dto.decisionNote?.trim() || null,
         },
-        title: `Review deadline extension rejected - ${assignment.manuscript.manuscriptId}`,
-        body: "The review deadline extension request was not approved.",
+        ...buildReviewExtensionDecisionEmail({
+          journal: assignment.manuscript.journal,
+          manuscriptReference:
+            assignment.manuscript.manuscriptId ?? assignment.manuscriptId,
+          manuscriptTitle: assignment.manuscript.title,
+          approved: false,
+          dueDate: assignment.reviewDueAt
+            ? assignment.reviewDueAt.toISOString().slice(0, 10)
+            : null,
+          decisionNote: dto.decisionNote?.trim(),
+        }),
         recipients: assignment.reviewer.user
           ? [
               {

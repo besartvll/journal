@@ -31,6 +31,9 @@ export class ReviewerApplicationJelCodeDto {
 }
 
 export class CreateReviewerApplicationDto {
+  @IsUUID()
+  journalId!: string;
+
   @IsString()
   @MinLength(1)
   @MaxLength(100)
@@ -296,4 +299,9 @@ export class ReviewerApplicationListDto {
   @IsString()
   @MaxLength(200)
   q?: string;
+}
+
+export class BindLegacyReviewerJournalDto {
+  @IsUUID()
+  journalId!: string;
 }

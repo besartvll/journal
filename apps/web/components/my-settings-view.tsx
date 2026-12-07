@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
-import { PERMISSIONS } from "@jms/shared";
+import {
+  PERMISSIONS,
+  PASSWORD_POLICY_MESSAGE,
+  satisfiesPasswordPolicy,
+} from "@jms/shared";
 import { AppShell } from "./app-shell";
 import { useAuth } from "../lib/auth";
 
@@ -39,16 +43,8 @@ export function MySettingsView() {
       return;
     }
 
-    if (
-      newPassword.length < 12 ||
-      !/[a-z]/.test(newPassword) ||
-      !/[A-Z]/.test(newPassword) ||
-      !/[0-9]/.test(newPassword) ||
-      !/[^A-Za-z0-9]/.test(newPassword)
-    ) {
-      setError(
-        "Password must have at least 12 characters, including uppercase, lowercase, a number and a symbol.",
-      );
+    if (!satisfiesPasswordPolicy(newPassword)) {
+      setError(PASSWORD_POLICY_MESSAGE);
       return;
     }
 

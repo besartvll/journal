@@ -39,13 +39,16 @@ describe("api client", () => {
     ).toBe("Email or password is incorrect.");
   });
 
-  it("maps database outages to a specific user-safe login error", () => {
+  it("preserves the server's availability message instead of assuming every 503 is a database outage", () => {
     expect(
       authErrorMessage(
         new ApiClientError("Database connection could not be established", 503),
       ),
-    ).toBe(
-      "The journal server is temporarily unavailable because the database connection could not be established.",
-    );
+    ).toBe("Database connection could not be established");
+    expect(
+      authErrorMessage(
+        new ApiClientError("Scheduled platform maintenance", 503),
+      ),
+    ).toBe("Scheduled platform maintenance");
   });
 });

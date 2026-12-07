@@ -1,3 +1,4 @@
+import { buildReviewerReminderEmail } from "../communications/reviewer-reminder-email";
 import { Injectable } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
@@ -24,7 +25,11 @@ export class RemindersService {
         reviewSubmittedAt: null,
         status: { notIn: ["DECLINED", "CANCELLED", "COMPLETED"] },
       },
-      include: { reviewer: true, manuscript: true, version: true },
+      include: {
+        reviewer: true,
+        manuscript: { include: { journal: true } },
+        version: true,
+      },
     });
 
     const executions = [];
@@ -66,21 +71,39 @@ export class RemindersService {
       include: {
         rule: true,
         reviewerAssignment: {
-          include: { reviewer: true, manuscript: true, version: true },
+          include: {
+            reviewer: true,
+            manuscript: { include: { journal: true } },
+            version: true,
+          },
         },
       },
     });
     if (execution.executedAt || !execution.reviewerAssignment) return execution;
     const assignment = execution.reviewerAssignment;
+    const reminder = buildReviewerReminderEmail({
+      journal: {
+        name: assignment.manuscript.journal.name,
+        shortName: assignment.manuscript.journal.shortName,
+      },
+      recipientName: assignment.reviewer.name,
+      manuscriptReference:
+        assignment.manuscript.manuscriptId ?? assignment.manuscriptId,
+      manuscriptTitle: assignment.manuscript.title,
+      dueDate: assignment.reviewDueAt?.toISOString().slice(0, 10) ?? null,
+    });
+
     await this.communications.logSystemEmail({
       manuscriptId: assignment.manuscriptId,
       versionId: assignment.versionId,
       toEmail: assignment.reviewer.email,
       recipientType: "Reviewer",
       communicationType: "Reviewer Reminder",
-      subject: `Reviewer Reminder - ${assignment.manuscript.manuscriptId}`,
+      subject: reminder.subject,
       relatedReviewerAssignmentId: assignment.id,
-      notes: `Review due date: ${assignment.reviewDueAt?.toISOString().slice(0, 10)}.`,
+      plainTextBody: reminder.text,
+      htmlBody: reminder.html,
+      notes: "Reviewer reminder prepared from the current assignment.",
     });
     await this.prisma.reviewerAssignment.update({
       where: { id: assignment.id },

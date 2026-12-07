@@ -19,7 +19,7 @@
     "@jms/database": "0.1.0",
     "@jms/shared": "0.1.0",
     "@nestjs/bullmq": "^10.2.3",
-    "@nestjs/common": "^10.4.15",
+    "@nestjs/common": "^10.4.22",
     "@nestjs/config": "^3.3.0",
     "@nestjs/core": "^10.4.15",
     "@nestjs/jwt": "^10.2.0",
@@ -45,7 +45,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "sharp": "^0.34.5",
-    "zod": "^3.24.1"
+    "zod": "^3.24.1",
+    "fast-xml-parser": "^5.10.1"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.4.8",

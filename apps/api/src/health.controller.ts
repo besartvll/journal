@@ -1,112 +1,47 @@
-import net from "node:net";
-import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+﻿import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { Public } from "./common/public.decorator";
-import { PrismaService } from "./prisma/prisma.service";
-import { StorageService } from "./storage/storage.service";
+import { PlatformHealthService } from "./modules/platform-admin/platform-health.service";
 
-@ApiTags("health")
 @Controller("health")
 export class HealthController {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly storage: StorageService,
-  ) {}
+  constructor(private readonly healthChecks: PlatformHealthService) {}
 
   @Get()
   @Public()
   async health() {
-    const checks = await this.collectChecks();
-    const body = {
-      status: checks.database === "ok" ? "ok" : "degraded",
-      checks,
-      timestamp: new Date().toISOString(),
+    const checks = await this.healthChecks.collect();
+    const ready = [checks.postgres, checks.redis, checks.minio].every(
+      (check) => check.status === "healthy",
+    );
+    const result = {
+      status: ready ? "ok" : "degraded",
+      timestamp: checks.checkedAt,
     };
-    if (checks.database !== "ok") throw new ServiceUnavailableException(body);
-    return body;
+    if (!ready) throw new ServiceUnavailableException(result);
+    return result;
   }
 
   @Get("live")
   @Public()
   live() {
-    return {
-      status: "ok",
-      checks: { application: "ok" },
-      timestamp: new Date().toISOString(),
-    };
+    return { status: "ok", timestamp: new Date().toISOString() };
   }
 
   @Get("ready")
   @Public()
-  async ready() {
+  ready() {
     return this.health();
   }
 
   @Get("database")
   @Public()
   async database() {
-    try {
-      await this.prisma.$queryRaw`SELECT 1`;
-      return {
-        status: "ok",
-        checks: { database: "ok" },
-        timestamp: new Date().toISOString(),
-      };
-    } catch {
-      throw new ServiceUnavailableException({
-        status: "degraded",
-        checks: { database: "unavailable" },
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }
-
-  private async collectChecks() {
-    const [database, redis, storage] = await Promise.all([
-      this.checkDatabase(),
-      this.checkRedis(),
-      this.checkStorage(),
-    ]);
-    return { application: "ok", database, redis, storage };
-  }
-
-  private async checkDatabase() {
-    try {
-      await this.prisma.$queryRaw`SELECT 1`;
-      return "ok";
-    } catch {
-      return "unavailable";
-    }
-  }
-
-  private async checkRedis() {
-    if (!process.env.REDIS_URL) return "not_configured";
-    try {
-      const url = new URL(process.env.REDIS_URL);
-      await this.checkTcp(url.hostname, Number(url.port || 6379));
-      return "ok";
-    } catch {
-      return "unavailable";
-    }
-  }
-
-  private async checkStorage() {
-    return this.storage.checkBucketAccess();
-  }
-
-  private checkTcp(host: string, port: number) {
-    return new Promise<void>((resolve, reject) => {
-      const socket = net.createConnection({ host, port });
-      socket.setTimeout(1000);
-      socket.once("connect", () => {
-        socket.destroy();
-        resolve();
-      });
-      socket.once("timeout", () => {
-        socket.destroy();
-        reject(new Error("timeout"));
-      });
-      socket.once("error", reject);
-    });
+    const checks = await this.healthChecks.collect();
+    const result = {
+      status: checks.postgres.status === "healthy" ? "ok" : "degraded",
+      timestamp: checks.checkedAt,
+    };
+    if (result.status !== "ok") throw new ServiceUnavailableException(result);
+    return result;
   }
 }

@@ -46,7 +46,11 @@ type ApplicationDocument = {
   active: boolean;
 };
 
+type JournalOption = { id: string; name: string; shortName: string };
+
 type ReviewerApplication = {
+  journalId: string | null;
+  journal?: JournalOption | null;
   id: string;
   status: ApplicationStatus;
 
@@ -245,6 +249,31 @@ function sectionClassName() {
 
 export function ReviewerApplicationForm() {
   const { user, authFetch } = useAuth();
+  const [journals, setJournals] = useState<JournalOption[]>([]);
+  const [selectedJournalId, setSelectedJournalId] = useState("");
+  const [allApplications, setAllApplications] = useState<ReviewerApplication[]>(
+    [],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    authFetch("/journals")
+      .then(parseResponse<JournalOption[]>)
+      .then((items) => {
+        if (cancelled) return;
+        setJournals(items);
+        setSelectedJournalId((current) => current || items[0]?.id || "");
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setError(
+            err instanceof Error ? err.message : "Unable to load journals.",
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authFetch]);
 
   const [application, setApplication] = useState<ReviewerApplication | null>(
     null,
@@ -373,12 +402,18 @@ export function ReviewerApplicationForm() {
       await authFetch("/reviewer-applications/me"),
     );
 
-    if (mine.length) {
-      hydrate(mine[0]);
+    setAllApplications(mine);
+    const selected = mine.find(
+      (entry) =>
+        entry.journalId === selectedJournalId ||
+        `legacy:${entry.id}` === selectedJournalId,
+    );
+    if (selected) {
+      hydrate(selected);
     } else {
       setApplication(null);
     }
-  }, [authFetch, hydrate]);
+  }, [authFetch, hydrate, selectedJournalId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -401,9 +436,14 @@ export function ReviewerApplicationForm() {
 
         setJelCodes(codes);
 
-        if (mine.length) {
-          hydrate(mine[0]);
-        }
+        setAllApplications(mine);
+        const selected = mine.find(
+          (entry) =>
+            entry.journalId === selectedJournalId ||
+            `legacy:${entry.id}` === selectedJournalId,
+        );
+        if (selected) hydrate(selected);
+        else setApplication(null);
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -420,10 +460,14 @@ export function ReviewerApplicationForm() {
     return () => {
       cancelled = true;
     };
-  }, [authFetch, hydrate]);
+  }, [authFetch, hydrate, selectedJournalId]);
 
   async function createApplication() {
     if (!user) return;
+    if (!journals.some((entry) => entry.id === selectedJournalId)) {
+      setError("Select a journal before starting an application.");
+      return;
+    }
 
     try {
       setSaving(true);
@@ -453,6 +497,7 @@ export function ReviewerApplicationForm() {
         await authFetch("/reviewer-applications", {
           method: "POST",
           body: JSON.stringify({
+            journalId: selectedJournalId,
             firstName,
             lastName,
             email,
@@ -857,6 +902,52 @@ export function ReviewerApplicationForm() {
     }
   }
 
+  const journalSelector = (
+    <section className={sectionClassName()}>
+      <label
+        className="block text-sm font-semibold"
+        htmlFor="reviewer-application-journal"
+      >
+        Application journal
+      </label>
+      <select
+        id="reviewer-application-journal"
+        className={fieldClassName()}
+        value={selectedJournalId}
+        disabled={saving || submitting || uploadingCv}
+        onChange={(event) => {
+          setApplication(null);
+          setSelectedJournalId(event.target.value);
+          setError(null);
+          setMessage(null);
+        }}
+      >
+        <option value="">Select a journal</option>
+        {journals.map((journal) => (
+          <option key={journal.id} value={journal.id}>
+            {journal.name}
+          </option>
+        ))}
+        {allApplications
+          .filter((entry) => !entry.journalId)
+          .map((entry) => (
+            <option key={entry.id} value={`legacy:${entry.id}`}>
+              Legacy application — journal not linked ({entry.id.slice(0, 8)})
+            </option>
+          ))}
+      </select>
+      <p className="mt-2 text-sm text-stone-600">
+        Each journal evaluates and approves its own reviewer applications.
+      </p>
+      {application && !application.journalId ? (
+        <p className="mt-2 text-sm text-amber-800">
+          This older application requires a verified journal link by the System
+          Administrator before submission or approval.
+        </p>
+      ) : null}
+    </section>
+  );
+
   if (loading) {
     return (
       <div className={sectionClassName()}>
@@ -870,6 +961,7 @@ export function ReviewerApplicationForm() {
   if (!application) {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
+        {journalSelector}
         {error ? (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {error}
@@ -903,6 +995,7 @@ export function ReviewerApplicationForm() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      {journalSelector}
       <div className="flex flex-col gap-4 rounded-2xl border border-stone-200 bg-stone-50 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">

@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
-import { useEffect } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { apiBase } from "../lib/auth";
 import {
   type BrandingColors,
+  type BrandingConfig,
   isValidBrandingConfig,
 } from "../lib/platform-branding-api";
 
@@ -23,12 +24,14 @@ const CSS_VARIABLES: Record<keyof BrandingColors, string> = {
   text: "--brand-text",
 };
 
-function applyBrandingColors(colors: BrandingColors) {
-  const root = document.documentElement;
+const PublishedBrandingContext = createContext<BrandingConfig | null>(null);
 
-  for (const key of Object.keys(CSS_VARIABLES) as Array<keyof BrandingColors>) {
-    root.style.setProperty(CSS_VARIABLES[key], colors[key]);
-  }
+export function usePublishedBranding() {
+  return useContext(PublishedBrandingContext);
+}
+
+export function publishedAssetUrl(assetId: string) {
+  return `/branding-assets/${encodeURIComponent(assetId)}`;
 }
 
 export function PlatformBrandingProvider({
@@ -36,10 +39,19 @@ export function PlatformBrandingProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const [published, setPublished] = useState<BrandingConfig | null>(null);
+
   useEffect(() => {
     const controller = new AbortController();
 
-    applyBrandingColors(DEFAULT_COLORS);
+    for (const key of Object.keys(CSS_VARIABLES) as Array<
+      keyof BrandingColors
+    >) {
+      document.documentElement.style.setProperty(
+        CSS_VARIABLES[key],
+        DEFAULT_COLORS[key],
+      );
+    }
 
     async function loadPublishedBranding() {
       try {
@@ -48,23 +60,41 @@ export function PlatformBrandingProvider({
           signal: controller.signal,
         });
 
-        if (!response.ok) {
-          throw new Error("Unable to load published branding.");
+        if (!response.ok) return;
+
+        const config: unknown = await response.json();
+
+        if (controller.signal.aborted || !isValidBrandingConfig(config)) return;
+
+        setPublished(config);
+
+        for (const key of Object.keys(CSS_VARIABLES) as Array<
+          keyof BrandingColors
+        >) {
+          document.documentElement.style.setProperty(
+            CSS_VARIABLES[key],
+            config.colors[key],
+          );
         }
 
-        const body = await response.text();
+        if (config.assets?.faviconFileId) {
+          const href = publishedAssetUrl(config.assets.faviconFileId);
 
-        if (controller.signal.aborted) return;
+          let favicon = document.querySelector<HTMLLinkElement>(
+            'link[data-ilirias-branding-favicon="true"]',
+          );
 
-        if (!body.trim()) return;
+          if (!favicon) {
+            favicon = document.createElement("link");
+            favicon.rel = "icon";
+            favicon.dataset.iliriasBrandingFavicon = "true";
+            document.head.appendChild(favicon);
+          }
 
-        const config: unknown = JSON.parse(body);
-
-        if (isValidBrandingConfig(config)) {
-          applyBrandingColors(config.colors);
+          favicon.href = href;
         }
       } catch {
-        // Keep institutional defaults if the API is unavailable.
+        // Preserve default institutional branding if the API is unavailable.
       }
     }
 
@@ -75,5 +105,9 @@ export function PlatformBrandingProvider({
     };
   }, []);
 
-  return <>{children}</>;
+  return (
+    <PublishedBrandingContext.Provider value={published}>
+      {children}
+    </PublishedBrandingContext.Provider>
+  );
 }

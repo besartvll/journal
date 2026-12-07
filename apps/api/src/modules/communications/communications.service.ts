@@ -48,7 +48,21 @@ export class CommunicationsService {
   }) {
     const sender = senderFor(input.senderIdentity);
 
+    const manuscript = input.manuscriptId
+      ? await this.prisma.manuscript.findUnique({
+          where: { id: input.manuscriptId },
+          select: {
+            journal: { select: { name: true, shortName: true } },
+          },
+        })
+      : null;
+
+    if (input.manuscriptId && !manuscript) {
+      throw new Error("Cannot render journal email: manuscript not found");
+    }
+
     const rendered = renderJournalEmail({
+      journal: manuscript?.journal ?? null,
       category: input.category,
       recipientName: input.recipientName,
       title: input.title,

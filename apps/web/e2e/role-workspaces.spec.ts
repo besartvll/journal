@@ -48,7 +48,7 @@ const workspaces = [
     role: "Author",
     email: "author@example.org",
     route: "/dashboard",
-    heading: "Author dashboard",
+    heading: "Dashboard",
     menu: ["Dashboard", "Manuscripts", "Submit"],
   },
   {
@@ -136,7 +136,8 @@ for (const phaseTwoPage of phaseTwoPages) {
 
 test("logout blocks a protected route", async ({ page }) => {
   await login(page, "author@example.org");
-  await page.getByRole("button", { name: "Logout" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign Out" }).click();
   await expect(page).toHaveURL(/\/login(?:\?redirect=.+)?$/);
 
   await page.goto("/dashboard");
@@ -161,7 +162,7 @@ test("direct workspace and API access reject an Author", async ({ page }) => {
   expect(spoofedWorkspace.status()).toBe(403);
 
   await page.goto("/admin/dashboard");
-  await expect(page).toHaveURL(/\/access-denied$/);
+  await expect(page).toHaveURL(/\/access-denied(?:\?.*)?$/);
 });
 
 test("the Auditor cannot call a mutating manuscript API", async ({ page }) => {
@@ -177,15 +178,21 @@ test("a multi-role workspace switch persists across refresh", async ({
   page,
 }) => {
   await login(page, "multi.role@example.org");
-  await expect(page).toHaveURL(/\/author\/dashboard$/);
-
-  await page.getByLabel("Active workspace role").selectOption("REVIEWER");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/workspace");
+  await page.getByLabel("Role", { exact: true }).selectOption("REVIEWER");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/reviewer\/dashboard$/);
   await page.reload();
   await expect(page).toHaveURL(/\/reviewer\/dashboard$/);
+  await expect(
+    page.getByRole("heading", { name: "Reviewer dashboard", exact: true }),
+  ).toBeVisible();
 
-  await page.getByLabel("Active workspace role").selectOption("AUTHOR");
-  await expect(page).toHaveURL(/\/author\/dashboard$/);
+  await page.goto("/workspace");
+  await page.getByLabel("Role", { exact: true }).selectOption("AUTHOR");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test("the root redirects to login when no refresh cookie exists", async ({
@@ -203,7 +210,7 @@ test("a stale refresh cookie is cleared and never leaves the root loading", asyn
     {
       name: "jms_refresh",
       value: "stale-token",
-      url: "http://localhost:3000",
+      url: process.env.E2E_BASE_URL ?? "http://localhost:3000",
     },
   ]);
   await page.goto("/");
@@ -260,7 +267,7 @@ test("a protected request refreshes and retries exactly once after 401", async (
 
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Author dashboard" }),
+    page.getByRole("heading", { name: "Dashboard", exact: true }),
   ).toBeVisible();
   await expect.poll(() => dashboardCalls).toBe(2);
 });
@@ -293,6 +300,13 @@ async function login(page: import("@playwright/test").Page, email: string) {
     accessToken: string;
     redirectTo: string;
   };
-  await page.waitForURL((url) => url.pathname === session.redirectTo);
+  await page.waitForURL(
+    (url) =>
+      url.pathname === session.redirectTo || url.pathname === "/workspace",
+  );
+  if (new URL(page.url()).pathname === "/workspace") {
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.waitForURL((url) => url.pathname !== "/workspace");
+  }
   return session.accessToken;
 }

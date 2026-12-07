@@ -67,14 +67,17 @@ export class RbacGuard implements CanActivate {
       !session ||
       session.userId !== payload.sub ||
       session.revokedAt ||
-      session.expiresAt < new Date() ||
+      session.expiresAt <= new Date() ||
       !session.user.active ||
       session.user.deletedAt
     ) {
       throw new UnauthorizedException("Account is inactive");
     }
 
-    const roles = session.user.roles;
+    // Legacy global Reviewer assignments must never grant journal privileges.
+    const roles = session.user.roles.filter(
+      (entry) => entry.role.key !== "REVIEWER" || entry.journalId !== null,
+    );
 
     const activeRole = session.activeRoleKey
       ? roles.find(
@@ -110,6 +113,16 @@ export class RbacGuard implements CanActivate {
     }
 
     const activeRoleKey = activeRole?.role.key ?? null;
+    if (
+      activeRoleKey &&
+      !["SYSTEM_ADMINISTRATOR", "REGISTERED_USER"].includes(activeRoleKey) &&
+      (!session.activeJournalId ||
+        activeRole?.journalId !== session.activeJournalId)
+    ) {
+      throw new UnauthorizedException(
+        "A journal-scoped workspace is required for this role",
+      );
+    }
     const permissions = [
       ...new Set(
         (activeRole?.role.permissions ?? []).map(

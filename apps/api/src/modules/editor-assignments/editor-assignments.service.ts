@@ -1,3 +1,4 @@
+import { buildHandlingEditorReassignmentEmail } from "../communications/handling-editor-reassignment-email";
 import {
   BadRequestException,
   ConflictException,
@@ -101,6 +102,13 @@ export class EditorAssignmentsService {
           select: {
             id: true,
             manuscriptId: true,
+            title: true,
+            journal: {
+              select: {
+                name: true,
+                shortName: true,
+              },
+            },
             journalId: true,
             status: true,
             currentVersionId: true,
@@ -211,8 +219,13 @@ export class EditorAssignmentsService {
             versionId: manuscript.currentVersionId,
             previousValues: { editorId: current?.editorId },
             newValues: { editorId: editor.id },
-            title: `Handling Editor reassignment - ${manuscript.manuscriptId}`,
-            body: reason!,
+            ...buildHandlingEditorReassignmentEmail({
+              journal: manuscript.journal,
+              recipientName: editor.fullName,
+              manuscriptReference: manuscript.manuscriptId ?? manuscript.id,
+              manuscriptTitle: manuscript.title,
+              reason,
+            }),
             recipients: [recipient],
           });
         }

@@ -10,6 +10,8 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/coverage/**",
       "**/next-env.d.ts",
+      "**/backups/**",
+      "**/tmp-output/**",
     ],
   },
   js.configs.recommended,

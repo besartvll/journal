@@ -1807,6 +1807,7 @@ export class FilesController {
       where: {
         id,
         active: true,
+        deletedAt: null,
         ...(this.hasProductionFileAccess(user)
           ? {
               OR: [
@@ -1857,11 +1858,6 @@ export class FilesController {
       },
     });
     if (!file) throw new NotFoundException("File not found");
-    await this.assertManuscriptAccess(
-      file.manuscriptId,
-      user,
-      file.versionId ?? undefined,
-    );
     if (
       user.activeRoleKey === ROLE_KEYS.reviewer &&
       (!reviewerCategories.includes(file.category as never) ||
@@ -1870,6 +1866,45 @@ export class FilesController {
     ) {
       throw new NotFoundException("File not found");
     }
+    let accessVersionId = file.versionId ?? undefined;
+    if (user.activeRoleKey === ROLE_KEYS.reviewer) {
+      // Use the assigned review version, which may explicitly inherit this file
+      // from a previous upload version. Do not grant access to arbitrary history.
+      const assignment = await this.prisma.reviewerAssignment.findFirst({
+        where: {
+          manuscriptId: file.manuscriptId,
+          reviewer: { userId: user.sub },
+          active: true,
+          invitationResponse: "ACCEPTED",
+          confidentialityAgreementAccepted: true,
+          status: {
+            in: [
+              "ACCEPTED",
+              "REVIEW_IN_PROGRESS",
+              "DUE_SOON",
+              "OVERDUE",
+              "SUBMITTED",
+              "COMPLETED",
+            ],
+          },
+        },
+        orderBy: { invitationSentAt: "desc" },
+        select: { versionId: true },
+      });
+      if (!assignment) throw new NotFoundException("File not found");
+      if (file.versionId !== assignment.versionId) {
+        const inherited = await this.prisma.manuscriptVersionFile.findFirst({
+          where: {
+            manuscriptVersionId: assignment.versionId,
+            manuscriptFileId: file.id,
+          },
+          select: { id: true },
+        });
+        if (!inherited) throw new NotFoundException("File not found");
+      }
+      accessVersionId = assignment.versionId;
+    }
+    await this.assertManuscriptAccess(file.manuscriptId, user, accessVersionId);
 
     const filename =
       user.activeRoleKey === ROLE_KEYS.reviewer

@@ -70,7 +70,10 @@ export function authErrorMessage(error: unknown) {
     return "Too many login attempts. Please wait a moment and try again.";
   }
   if (error.status === 503) {
-    return "The journal server is temporarily unavailable because the database connection could not be established.";
+    return (
+      error.message ||
+      "The journal server is temporarily unavailable. Please try again later."
+    );
   }
   return "The server could not complete the sign-in request. Please try again.";
 }

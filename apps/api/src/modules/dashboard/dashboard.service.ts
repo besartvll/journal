@@ -1,4 +1,5 @@
-import net from "node:net";
+import Redis from "ioredis";
+import { bounded } from "../platform-admin/platform-health.service";
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { ROLE_KEYS } from "@jms/shared";
 import type { Prisma } from "@jms/database";
@@ -51,6 +52,7 @@ export class DashboardService {
       case ROLE_KEYS.reviewer:
         return this.reviewer(user);
       case ROLE_KEYS.author:
+      case ROLE_KEYS.registeredUser:
         return this.author(user);
       case ROLE_KEYS.productionEditor:
         return this.production(user);
@@ -179,9 +181,9 @@ export class DashboardService {
         metric(
           "systemHealth",
           "System health",
-          database === "ok" ? "Operational" : "Degraded",
-          "Application and dependencies",
-          database === "ok" ? "green" : "red",
+          database === "ok" && redis === "ok" ? "Operational" : "Degraded",
+          "PostgreSQL and Redis checks; see Maintenance for storage and workers",
+          database === "ok" && redis === "ok" ? "green" : "red",
         ),
         metric(
           "postgresql",
@@ -194,7 +196,7 @@ export class DashboardService {
           "redis",
           "Redis",
           redis,
-          "TCP connectivity check",
+          "Redis PING command check",
           redis === "ok" ? "green" : "red",
         ),
       ],
@@ -886,7 +888,7 @@ export class DashboardService {
 
   private async checkDatabase() {
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await bounded(this.prisma.$queryRaw`SELECT 1`);
       return "ok";
     } catch {
       return "unavailable";
@@ -895,27 +897,22 @@ export class DashboardService {
 
   private async checkRedis() {
     if (!process.env.REDIS_URL) return "not configured";
+    const client = new Redis(process.env.REDIS_URL, {
+      lazyConnect: true,
+      connectTimeout: 1000,
+      maxRetriesPerRequest: 0,
+      retryStrategy: () => null,
+      enableOfflineQueue: false,
+    });
+    client.on("error", () => undefined);
     try {
-      const url = new URL(process.env.REDIS_URL);
-      await new Promise<void>((resolve, reject) => {
-        const socket = net.createConnection({
-          host: url.hostname,
-          port: Number(url.port || 6379),
-        });
-        socket.setTimeout(1000);
-        socket.once("connect", () => {
-          socket.destroy();
-          resolve();
-        });
-        socket.once("timeout", () => {
-          socket.destroy();
-          reject(new Error("timeout"));
-        });
-        socket.once("error", reject);
-      });
+      await bounded(client.connect());
+      if ((await bounded(client.ping())) !== "PONG") return "unavailable";
       return "ok";
     } catch {
       return "unavailable";
+    } finally {
+      client.disconnect();
     }
   }
 }

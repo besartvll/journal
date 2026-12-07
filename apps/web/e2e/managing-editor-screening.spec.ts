@@ -27,6 +27,13 @@ test("Managing Editor completes screening and assigns a Handling Editor from the
       await route.fulfill({ json: { items: [], unread: 0 } });
       return;
     }
+    if (
+      path === `/review-rounds/manuscript/${manuscriptId}` ||
+      path === "/production"
+    ) {
+      await route.fulfill({ json: [] });
+      return;
+    }
     if (path.startsWith("/manuscripts?") && request.method() === "GET") {
       await route.fulfill({
         json: { items: [manuscript], total: 1, page: 1, pageSize: 20 },

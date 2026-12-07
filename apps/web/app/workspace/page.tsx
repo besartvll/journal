@@ -8,8 +8,6 @@ import { AuthPanel } from "../../components/auth-panel";
 import { useAuth } from "../../lib/auth";
 import { authErrorMessage } from "../../lib/api-client";
 
-const DEFAULT_WORKSPACE_ROLE = "REGISTERED_USER";
-
 export default function WorkspacePage() {
   const router = useRouter();
   const { user, loading, setActiveWorkspace } = useAuth();
@@ -28,6 +26,38 @@ export default function WorkspacePage() {
   const [journalId, setJournalId] = useState("");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [roleKey, setRoleKey] = useState("");
+
+  const availableRoles = useMemo(() => {
+    const eligible = (user?.roles ?? []).filter(
+      (role) =>
+        role.active &&
+        (role.journalId === journalId ||
+          (role.key === "REGISTERED_USER" && role.journalId === null)),
+    );
+    // Hide the base workspace when Author is available.
+    const hasAuthor = eligible.some((role) => role.key === "AUTHOR");
+    const visible = hasAuthor
+      ? eligible.filter((role) => role.key !== "REGISTERED_USER")
+      : eligible;
+
+    return visible.filter(
+      (role, index) =>
+        visible.findIndex((entry) => entry.key === role.key) === index,
+    );
+  }, [user, journalId]);
+
+  const selectedRole =
+    availableRoles.find((role) => role.key === roleKey) ??
+    availableRoles.find((role) => role.key === user?.activeRoleKey) ??
+    availableRoles.find((role) => role.primary) ??
+    availableRoles[0];
+  const hasSystemAdministration = user?.roles.some(
+    (role) =>
+      role.key === "SYSTEM_ADMINISTRATOR" &&
+      role.active &&
+      role.journalId === null,
+  );
 
   useEffect(() => {
     if (!loading && !user) {
@@ -47,14 +77,16 @@ export default function WorkspacePage() {
       return;
     }
 
+    if (!selectedRole) {
+      setError("No active role is assigned for this journal.");
+      return;
+    }
+
     setError(null);
     setWorking(true);
 
     try {
-      const nextUser = await setActiveWorkspace(
-        journalId,
-        DEFAULT_WORKSPACE_ROLE,
-      );
+      const nextUser = await setActiveWorkspace(journalId, selectedRole.key);
 
       router.replace(nextUser.redirectTo);
     } catch (workspaceError) {
@@ -85,7 +117,7 @@ export default function WorkspacePage() {
     );
   }
 
-  if (journals.length === 0) {
+  if (journals.length === 0 && !hasSystemAdministration) {
     return (
       <AuthPanel title="Workspace">
         <div className="grid gap-4">
@@ -98,7 +130,7 @@ export default function WorkspacePage() {
   }
 
   return (
-    <AuthPanel title="Choose journal">
+    <AuthPanel title="Choose workspace">
       <div className="grid gap-5">
         {user.roles.some(
           (role) =>
@@ -115,17 +147,41 @@ export default function WorkspacePage() {
         ) : null}
         <Field label="Journal">
           <select
+            aria-label="Journal"
             value={journalId}
             onChange={(event) => {
               setJournalId(event.target.value);
+              setRoleKey("");
               setError(null);
             }}
           >
             {journals.map((journal) => (
               <option key={journal.id} value={journal.id}>
-                {journal.shortName} — {journal.name}
+                {journal.shortName} - {journal.name}
               </option>
             ))}
+          </select>
+        </Field>
+
+        <Field label="Role">
+          <select
+            aria-label="Role"
+            value={selectedRole?.key ?? ""}
+            disabled={working || availableRoles.length === 0}
+            onChange={(event) => {
+              setRoleKey(event.target.value);
+              setError(null);
+            }}
+          >
+            {availableRoles.length === 0 ? (
+              <option value="">No assigned role</option>
+            ) : (
+              availableRoles.map((role) => (
+                <option key={role.key} value={role.key}>
+                  {role.key === "REGISTERED_USER" ? "Author" : role.name}
+                </option>
+              ))
+            )}
           </select>
         </Field>
 
@@ -136,7 +192,7 @@ export default function WorkspacePage() {
         ) : null}
 
         <Button
-          disabled={working || !journalId}
+          disabled={working || !journalId || !selectedRole}
           onClick={() => void continueFromJournal()}
         >
           <ArrowRight size={16} />

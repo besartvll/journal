@@ -1,52 +1,32 @@
-import { ServiceUnavailableException } from "@nestjs/common";
+﻿import { ServiceUnavailableException } from "@nestjs/common";
 import { HealthController } from "./health.controller";
 
 describe("HealthController", () => {
-  const originalEnv = process.env;
-
-  beforeEach(() => {
-    process.env = { ...originalEnv };
-    delete process.env.REDIS_URL;
-    delete process.env.S3_ENDPOINT;
+  function controller(down?: string) {
+    return new HealthController({
+      collect: jest.fn().mockResolvedValue({
+        checkedAt: new Date().toISOString(),
+        postgres: { status: down === "postgres" ? "unavailable" : "healthy" },
+        redis: { status: down === "redis" ? "unavailable" : "healthy" },
+        minio: { status: down === "minio" ? "unavailable" : "healthy" },
+        queues: [{ secret: "must-not-leak" }],
+      }),
+    } as never);
+  }
+  it("returns readiness without administrative details", async () => {
+    const result = await controller().health();
+    expect(result.status).toBe("ok");
+    expect(Object.keys(result).sort()).toEqual(["status", "timestamp"]);
   });
-
-  afterEach(() => {
-    process.env = originalEnv;
-  });
-
-  it("returns ok when the database is reachable", async () => {
-    const controller = new HealthController(
-      {
-        $queryRaw: jest.fn().mockResolvedValue([{ "?column?": 1 }]),
-      } as never,
-      {
-        checkBucketAccess: jest.fn().mockResolvedValue("not_configured"),
-      } as never,
-    );
-
-    await expect(controller.health()).resolves.toMatchObject({
-      status: "ok",
-      checks: {
-        application: "ok",
-        database: "ok",
-        redis: "not_configured",
-        storage: "not_configured",
-      },
-    });
-  });
-
-  it("returns 503 when the database is unavailable", async () => {
-    const controller = new HealthController(
-      {
-        $queryRaw: jest.fn().mockRejectedValue(new Error("database down")),
-      } as never,
-      {
-        checkBucketAccess: jest.fn().mockResolvedValue("not_configured"),
-      } as never,
-    );
-
-    await expect(controller.health()).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
+  it.each(["postgres", "redis", "minio"])(
+    "returns 503 when %s is unavailable",
+    async (service) => {
+      await expect(controller(service).ready()).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    },
+  );
+  it("keeps liveness independent of infrastructure", () => {
+    expect(controller("postgres").live().status).toBe("ok");
   });
 });

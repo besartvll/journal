@@ -1,3 +1,5 @@
+import { Optional } from "@nestjs/common";
+import { EmailBrandingService } from "./email-branding.service";
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
 import nodemailer from "nodemailer";
@@ -5,7 +7,10 @@ import { PrismaService } from "../../prisma/prisma.service";
 
 @Processor("email", { drainDelay: 1 })
 export class EmailProcessor extends WorkerHost {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly branding?: EmailBrandingService,
+  ) {
     super();
   }
 
@@ -56,13 +61,18 @@ export class EmailProcessor extends WorkerHost {
     let sent: Awaited<ReturnType<typeof transporter.sendMail>>;
 
     try {
+      const branded = this.branding
+        ? await this.branding.forDelivery(queued.htmlBody)
+        : { html: queued.htmlBody, attachments: [] };
+
       sent = await transporter.sendMail({
         from: fromAddress,
         replyTo: queued.replyToEmail ?? undefined,
         to: queued.toEmail,
         cc: queued.ccEmails,
         subject: queued.subject,
-        html: queued.htmlBody,
+        html: branded.html ?? undefined,
+        attachments: branded.attachments,
         text: queued.plainTextBody,
       });
     } catch (error) {

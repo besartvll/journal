@@ -1,3 +1,5 @@
+import { buildReviewerSelectionRequiredEmail } from "../communications/reviewer-selection-required-email";
+import { buildReReviewAssignmentEmail } from "../communications/re-review-assignment-email";
 import {
   ConflictException,
   ForbiddenException,
@@ -221,6 +223,8 @@ export class ReviewRoundsService {
         journalId: true,
         journal: {
           select: {
+            name: true,
+            shortName: true,
             defaultReviewDays: true,
           },
         },
@@ -427,25 +431,14 @@ export class ReviewRoundsService {
             automaticContinuity: true,
             triggeredByUserId: triggeredBy.sub,
           },
-          title: `Revised Manuscript Ready for Re-review - ${manuscript.manuscriptId}`,
-          body: [
-            "Dear Reviewer,",
-            "",
-            `A revised version of "${manuscript.title}" has been submitted and is ready for your re-review.`,
-            "",
-            `Manuscript ID: ${manuscript.manuscriptId}`,
-            `Version: ${manuscript.currentVersion.versionId}`,
-            `Review Round: ${round.roundNumber}`,
-            `Review deadline: ${reviewDueAt.toISOString().slice(0, 10)}`,
-            "",
-            "As a reviewer of the previous version, you have been assigned to evaluate the revised manuscript in this review round.",
-            "",
-            "Please access your Reviewer workspace to review the revised version, consider the authors' responses to the previous comments, and submit your updated review report by the deadline indicated above.",
-            "",
-            "Kind regards,",
-            "Editorial Office",
-            "Journal of Economy and its Applications",
-          ].join("\n"),
+          ...buildReReviewAssignmentEmail({
+            journal: manuscript.journal,
+            manuscriptReference: manuscript.manuscriptId ?? manuscript.id,
+            manuscriptTitle: manuscript.title,
+            versionCode: manuscript.currentVersion.versionId,
+            roundNumber: round.roundNumber,
+            dueDate: reviewDueAt.toISOString().slice(0, 10),
+          }),
           recipients: [
             {
               userId: previous.reviewer.userId ?? undefined,
@@ -506,8 +499,15 @@ export class ReviewRoundsService {
               automaticContinuity: true,
               triggeredByUserId: triggeredBy.sub,
             },
-            title: `Reviewer selection required - ${manuscript.manuscriptId}`,
-            body: `${continuedReviewerCount} previous Reviewers continued automatically, but ${round.requiredReviewCount} reviews are required. Please select the remaining Reviewer(s).`,
+            ...buildReviewerSelectionRequiredEmail({
+              journal: manuscript.journal,
+              manuscriptReference: manuscript.manuscriptId ?? manuscript.id,
+              manuscriptTitle: manuscript.title,
+              versionCode: manuscript.currentVersion.versionId,
+              roundNumber: round.roundNumber,
+              continuedReviewerCount,
+              requiredReviewCount: round.requiredReviewCount,
+            }),
             recipients: [
               {
                 userId: handlingEditor.id,
@@ -562,6 +562,8 @@ export class ReviewRoundsService {
             include: {
               journal: {
                 select: {
+                  name: true,
+                  shortName: true,
                   defaultReviewDays: true,
                 },
               },
@@ -814,24 +816,14 @@ export class ReviewRoundsService {
               sourceReviewerAssignmentId: previous.id,
               reviewDueAt: reviewDueAt.toISOString(),
             },
-            title: `Revised Manuscript Ready for Re-review - ${round.manuscript.manuscriptId}`,
-            body: [
-              "Dear Reviewer,",
-              "",
-              `A revised version of "${round.manuscript.title}" has been submitted and is ready for your re-review.`,
-              "",
-              `Manuscript ID: ${round.manuscript.manuscriptId}`,
-              `Review Round: ${round.roundNumber}`,
-              `Review deadline: ${reviewDueAt.toISOString().slice(0, 10)}`,
-              "",
-              "As a reviewer of the previous version, you have been assigned to evaluate the revised manuscript in this review round.",
-              "",
-              "Please access your Reviewer workspace to review the revised version, consider the authors' responses to the previous comments, and submit your updated review report by the deadline indicated above.",
-              "",
-              "Kind regards,",
-              "Editorial Office",
-              "Journal of Economy and its Applications",
-            ].join("\n"),
+            ...buildReReviewAssignmentEmail({
+              journal: round.manuscript.journal,
+              manuscriptReference:
+                round.manuscript.manuscriptId ?? round.manuscriptId,
+              manuscriptTitle: round.manuscript.title,
+              roundNumber: round.roundNumber,
+              dueDate: reviewDueAt.toISOString().slice(0, 10),
+            }),
             recipients: [
               {
                 userId: previous.reviewer.userId ?? undefined,

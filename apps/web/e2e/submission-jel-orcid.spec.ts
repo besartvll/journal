@@ -176,9 +176,13 @@ test("JEL and ORCID values survive a draft reload and API errors stay inline", a
 
   await page.getByRole("button", { name: "3. Authors" }).click();
   await page.getByLabel("ORCID").fill("0000-0002-1825-0098");
-  await expect(page.locator("#corresponding-orcid-error")).toHaveText(
-    "ORCID checksum is invalid.",
+  await expect(page.getByLabel("ORCID")).toHaveAttribute(
+    "aria-invalid",
+    "true",
   );
+  await expect(
+    page.getByText("ORCID checksum is invalid.", { exact: true }).last(),
+  ).toHaveText("ORCID checksum is invalid.");
   expect(pageErrors).toEqual([]);
 });
 
