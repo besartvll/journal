@@ -16,12 +16,14 @@ function setup(active = true, administrator = false) {
       findFirst: jest.fn().mockResolvedValue({
         id: "user-1",
         active,
+        emailVerifiedAt: null,
         email: "user@example.org",
         fullName: "User",
         roles: administrator ? [{ id: "admin-role" }] : [],
       }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    emailVerificationToken: { updateMany: jest.fn() },
     userSession: { updateMany: jest.fn() },
     auditLog: { create: jest.fn() },
   };
@@ -154,5 +156,122 @@ describe("Administrative account status", () => {
     } finally {
       warning.mockRestore();
     }
+  });
+});
+
+describe("Last-resort administrative email verification", () => {
+  const dto = {
+    email: "user@example.org",
+    reason: "Confirmed using an independent institutional channel",
+    ownershipConfirmedAfterResend: true,
+  };
+
+  it.each([
+    { activeRoleKey: "MANAGING_EDITOR", activeJournalId: null },
+    { activeRoleKey: "SYSTEM_ADMINISTRATOR", activeJournalId: "journal-1" },
+  ])(
+    "rejects a non-global administrator even with users access: %j",
+    async (workspace) => {
+      const { service, tx } = setup();
+      await expect(
+        service.manuallyVerifyEmail("user-1", dto, {
+          ...actor,
+          ...workspace,
+        } as never),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(tx.user.findFirst).not.toHaveBeenCalled();
+    },
+  );
+
+  it("requires explicit confirmation, a reason and another user's account", async () => {
+    const { service, tx } = setup();
+    for (const [id, request] of [
+      ["user-1", { ...dto, ownershipConfirmedAfterResend: false }],
+      ["user-1", { ...dto, reason: "     " }],
+      ["admin-1", dto],
+    ] as const) {
+      await expect(
+        service.manuallyVerifyEmail(id, request, actor as never),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+    expect(tx.user.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("rejects inactive accounts and addresses that changed", async () => {
+    const inactive = setup(false);
+    await expect(
+      inactive.service.manuallyVerifyEmail("user-1", dto, actor as never),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(inactive.tx.user.updateMany).not.toHaveBeenCalled();
+
+    const { service, tx } = setup();
+    await expect(
+      service.manuallyVerifyEmail(
+        "user-1",
+        { ...dto, email: "old@example.org" },
+        actor as never,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("verifies the exact active account, retires links and audits without sending email", async () => {
+    const { service, tx, communications } = setup();
+    const result = await service.manuallyVerifyEmail(
+      "user-1",
+      dto,
+      actor as never,
+    );
+    expect(result).toEqual({
+      changed: true,
+      emailVerifiedAt: expect.any(Date),
+    });
+    expect(tx.user.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "user-1",
+        email: dto.email,
+        active: true,
+        deletedAt: null,
+        emailVerifiedAt: null,
+      },
+      data: { emailVerifiedAt: result.emailVerifiedAt },
+    });
+    expect(tx.emailVerificationToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", usedAt: null },
+      data: { usedAt: result.emailVerifiedAt },
+    });
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: actor.sub,
+        sessionId: actor.sessionId,
+        entityId: "user-1",
+        action: "auth.email_verified_manually",
+        metadata: { reason: dto.reason, ownershipConfirmedAfterResend: true },
+      }),
+    });
+    expect(communications.sendJournalEmail).not.toHaveBeenCalled();
+  });
+
+  it("does not rewrite an already-verified account or audit a conflicting change", async () => {
+    const prior = new Date(0);
+    const { service, tx } = setup();
+    tx.user.findFirst.mockResolvedValueOnce({
+      active: true,
+      email: dto.email,
+      emailVerifiedAt: prior,
+    });
+    await expect(
+      service.manuallyVerifyEmail("user-1", dto, actor as never),
+    ).resolves.toEqual({
+      emailVerifiedAt: prior,
+      changed: false,
+    });
+    expect(tx.user.updateMany).not.toHaveBeenCalled();
+    tx.user.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      service.manuallyVerifyEmail("user-1", dto, actor as never),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.emailVerificationToken.updateMany).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
 });
