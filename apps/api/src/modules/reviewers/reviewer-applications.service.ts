@@ -80,11 +80,9 @@ export class ReviewerApplicationsService {
         deletedAt: null,
       },
       select: {
-        id: true,
         email: true,
         firstName: true,
         lastName: true,
-        fullName: true,
       },
     });
 
@@ -119,24 +117,19 @@ export class ReviewerApplicationsService {
       );
     }
 
-    const email = dto.email.trim().toLowerCase();
-
-    if (email !== account.email.trim().toLowerCase()) {
+    const email = account.email.trim().toLowerCase();
+    const name = applicantName(account);
+    if (!name.firstName || !name.lastName || !email) {
       throw new BadRequestException(
-        "Reviewer application email must match the registered account email",
+        "Complete your account profile with a first name, last name, and email before starting a reviewer application.",
       );
     }
-
-    const firstName = dto.firstName.trim();
-    const lastName = dto.lastName.trim();
 
     return this.prisma.reviewerApplication.create({
       data: {
         userId: user.sub,
         journalId: dto.journalId,
-        firstName,
-        lastName,
-        fullName: `${firstName} ${lastName}`.trim(),
+        ...name,
         email,
       },
       include: this.applicationInclude(),
@@ -167,27 +160,11 @@ export class ReviewerApplicationsService {
   ) {
     const application = await this.assertOwnerCanEdit(applicationId, user);
 
-    const firstName =
-      dto.firstName !== undefined
-        ? dto.firstName.trim()
-        : application.firstName;
-
-    const lastName =
-      dto.lastName !== undefined ? dto.lastName.trim() : application.lastName;
-
     return this.prisma.reviewerApplication.update({
       where: {
         id: application.id,
       },
       data: {
-        ...(dto.firstName !== undefined ? { firstName } : {}),
-        ...(dto.lastName !== undefined ? { lastName } : {}),
-        ...(dto.firstName !== undefined || dto.lastName !== undefined
-          ? {
-              fullName: `${firstName} ${lastName}`.trim(),
-            }
-          : {}),
-
         ...(dto.country !== undefined
           ? { country: cleanOptional(dto.country) }
           : {}),
@@ -589,6 +566,8 @@ export class ReviewerApplicationsService {
       });
     }
 
+    await this.assertApplicantNameMatches(user.sub, application);
+
     return this.prisma.reviewerApplication.update({
       where: {
         id: application.id,
@@ -909,6 +888,8 @@ export class ReviewerApplicationsService {
         "This legacy application must be linked to a verified journal before approval.",
       );
     }
+    await this.assertApplicantNameMatches(application.userId, application);
+
     const journalId = application.journalId;
     const journal = await this.prisma.journal.findFirst({
       where: { id: journalId, active: true, deletedAt: null },
@@ -1313,6 +1294,28 @@ export class ReviewerApplicationsService {
     return application;
   }
 
+  private async assertApplicantNameMatches(
+    userId: string,
+    application: { firstName: string; lastName: string; fullName: string },
+  ) {
+    const account = await this.prisma.user.findFirst({
+      where: { id: userId, active: true, deletedAt: null },
+      select: { firstName: true, lastName: true },
+    });
+    const name = account && applicantName(account);
+    if (
+      !name?.firstName ||
+      !name.lastName ||
+      name.firstName !== application.firstName.trim() ||
+      name.lastName !== application.lastName.trim() ||
+      name.fullName !== application.fullName.trim()
+    ) {
+      throw new ConflictException(
+        "The name on this application does not match the registered account. Contact the editorial office to resolve it before proceeding.",
+      );
+    }
+  }
+
   private validateSubmission(application: {
     firstName: string;
     lastName: string;
@@ -1460,6 +1463,15 @@ export class ReviewerApplicationsService {
       },
     };
   }
+}
+
+function applicantName(account: {
+  firstName: string | null;
+  lastName: string | null;
+}) {
+  const firstName = account.firstName?.trim() ?? "";
+  const lastName = account.lastName?.trim() ?? "";
+  return { firstName, lastName, fullName: `${firstName} ${lastName}`.trim() };
 }
 
 function cleanOptional(value: string) {
