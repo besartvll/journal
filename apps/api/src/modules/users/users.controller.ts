@@ -1,5 +1,8 @@
 import { AccountStatusService } from "./account-status.service";
-import { UpdateAccountStatusDto } from "./account-status.dto";
+import {
+  ManuallyVerifyEmailDto,
+  UpdateAccountStatusDto,
+} from "./account-status.dto";
 import {
   Body,
   Controller,
@@ -54,6 +57,16 @@ export class UsersController {
   list(@Query() query: PaginationDto) {
     return this.users.list(query);
   }
+  @Patch(":id/email-verification")
+  @Permissions(PERMISSIONS.usersView)
+  manuallyVerifyEmail(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: ManuallyVerifyEmailDto,
+    @CurrentUser() actor: RequestUser,
+  ) {
+    return this.accountStatus.manuallyVerifyEmail(id, dto, actor);
+  }
+
   @Patch(":id/status")
   @Permissions(PERMISSIONS.usersView)
   updateAccountStatus(
