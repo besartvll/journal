@@ -37,6 +37,10 @@ unset ADMIN_EMAIL ADMIN_PASSWORD
 
 This creates only the first global administrator, refuses an existing email or active admin and never resets existing credentials. Log in, change the initial password, configure the actual journal through the administrator UI, article types, sender settings and editorial roles. No fictional journal or manuscripts are inserted.
 
+## Split-host authentication
+
+The refresh cookie is deliberately host-only on journal-api.vllnx.com. Next.js middleware must not require it on journal.vllnx.com; the client session provider restores the session with credentialed API requests, and API guards enforce JWT, session and role permissions. Do not set COOKIE_DOMAIN to .vllnx.com to work around redirects. Verify login, dashboard navigation, reload and logout in a browser.
+
 ## Verification and release gates
 
 - GET https://journal-api.vllnx.com/health/ready must return 200 with database, redis, storage all ok.
