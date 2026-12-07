@@ -1,3 +1,8 @@
+import { PublicationIntegrationsService } from "../integrations/publication-integrations.service";
+import { Optional } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { CommunicationsService } from "../communications/communications.service";
+import { buildRoleChangedEmail } from "../communications/role-changed-email";
 import {
   BadRequestException,
   ConflictException,
@@ -35,6 +40,8 @@ export class JournalsService {
     private readonly audit: AuditService,
     @InjectQueue(ISSUE_PUBLICATION_QUEUE)
     private readonly issuePublicationQueue: Queue,
+    private readonly communications: CommunicationsService,
+    @Optional() private readonly integrations?: PublicationIntegrationsService,
   ) {}
 
   listPublic() {
@@ -524,14 +531,24 @@ export class JournalsService {
 
     const publishedAt = new Date();
 
-    const updated = await this.prisma.issue.update({
+    const publicationUpdate = {
       where: { id: issueId },
       data: {
         status: IssueStatus.PUBLISHED,
         scheduledAt: null,
         publishedAt,
       },
-    });
+    } satisfies Prisma.IssueUpdateArgs;
+    const updated = this.integrations
+      ? await this.prisma.$transaction(
+          async (tx) => {
+            const published = await tx.issue.update(publicationUpdate);
+            await this.integrations!.captureIssue(tx, issueId);
+            return published;
+          },
+          { timeout: 60000, maxWait: 10000 },
+        )
+      : await this.prisma.issue.update(publicationUpdate);
 
     await this.removeIssuePublicationJob(issueId);
 
@@ -1005,6 +1022,7 @@ export class JournalsService {
       return {
         assignment,
         previousAssignments,
+        notifyAssigned: !existingAssignment?.active,
       };
     });
 
@@ -1040,6 +1058,10 @@ export class JournalsService {
         },
       },
     });
+
+    if (result.notifyAssigned) {
+      await this.notifyEditorialRoleAssigned(id, result.assignment);
+    }
 
     return result.assignment;
   }
@@ -1348,6 +1370,7 @@ export class JournalsService {
       return {
         assignment,
         previousAssignments,
+        notifyAssigned: !existingAssignment?.active,
       };
     });
 
@@ -1385,6 +1408,10 @@ export class JournalsService {
       },
     });
 
+    if (result.notifyAssigned) {
+      await this.notifyEditorialRoleAssigned(journalId, result.assignment);
+    }
+
     return result.assignment;
   }
 
@@ -1398,6 +1425,7 @@ export class JournalsService {
   ) {
     await this.requireJournal(journalId);
 
+    let notifyAssigned = false;
     const assignment = await this.prisma.$transaction(async (tx) => {
       const targetUser = await tx.user.findFirst({
         where: {
@@ -1485,6 +1513,7 @@ export class JournalsService {
         },
       });
 
+      notifyAssigned = true;
       const primary = !otherPrimaryAssignment;
 
       return existingAssignment
@@ -1560,8 +1589,43 @@ export class JournalsService {
       },
     });
 
+    if (notifyAssigned) {
+      await this.notifyEditorialRoleAssigned(journalId, assignment);
+    }
+
     return assignment;
   }
+  private async notifyEditorialRoleAssigned(
+    journalId: string,
+    assignment: {
+      user: { email: string; fullName: string | null };
+      role: { name: string };
+    },
+  ) {
+    try {
+      const journal = await this.prisma.journal.findUnique({
+        where: { id: journalId },
+        select: { name: true, shortName: true },
+      });
+      if (!journal) {
+        console.warn("Role assignment notification journal unavailable.");
+        return;
+      }
+      await this.communications.sendJournalEmail({
+        ...buildRoleChangedEmail({
+          roleName: assignment.role.name,
+          journal,
+        }),
+        toEmail: assignment.user.email,
+        recipientType: "User",
+        recipientName: assignment.user.fullName ?? undefined,
+        idempotencyKey: `role-assigned:${randomUUID()}`,
+      });
+    } catch {
+      console.warn("Role assignment saved, but its email notification failed.");
+    }
+  }
+
   private async upsertReviewReminderRule(
     journalId: string,
     daysBeforeDue: number,

@@ -17,7 +17,9 @@ type UserRow = {
 };
 
 export default function UsersAdminPage() {
-  const { authFetch } = useAuth();
+  const { authFetch, user } = useAuth();
+  const [pendingUserId, setPendingUserId] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [rows, setRows] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +41,57 @@ export default function UsersAdminPage() {
       .finally(() => setLoading(false));
   }, [authFetch]);
 
+  async function changeStatus(row: UserRow) {
+    const reason = window.prompt(
+      `Reason for ${row.active ? "deactivating" : "reactivating"} ${row.fullName}:`,
+    );
+    if (reason === null) return;
+    if (reason.trim().length < 5) {
+      setError("Enter a reason of at least five characters.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `${row.active ? "Deactivate" : "Reactivate"} ${row.email}? ${row.active ? "Existing sessions will be revoked." : "Existing roles will not be changed."}`,
+      )
+    )
+      return;
+    setPendingUserId(row.id);
+    setError(null);
+    setMessage(null);
+    try {
+      const response = await authFetch(`/users/${row.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: !row.active, reason: reason.trim() }),
+      });
+      const payload = await response.json();
+      if (!response.ok)
+        throw new Error(
+          Array.isArray(payload.message)
+            ? payload.message.join(" ")
+            : payload.message || "Unable to update account status.",
+        );
+      setRows((current) =>
+        current.map((entry) =>
+          entry.id === row.id ? { ...entry, active: payload.active } : entry,
+        ),
+      );
+      setMessage(
+        payload.changed && !payload.notificationQueued
+          ? "Account status saved, but the notification could not be queued."
+          : payload.changed
+            ? "Account status saved and notification queued."
+            : "Account status was already up to date.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to update account status.",
+      );
+    } finally {
+      setPendingUserId(null);
+    }
+  }
+
   return (
     <AppShell
       title="Users"
@@ -50,6 +103,9 @@ export default function UsersAdminPage() {
           {error}
         </section>
       ) : null}
+      {message ? (
+        <p className="mb-4 border border-stone-200 p-4 text-sm">{message}</p>
+      ) : null}
       <DataTable>
         <table className="w-full text-left text-sm">
           <thead className="bg-stone-50 text-xs uppercase text-stone-500">
@@ -59,12 +115,13 @@ export default function UsersAdminPage() {
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Verified</th>
               <th className="px-4 py-3">Last login</th>
+              <th className="px-4 py-3">Account action</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td className="px-4 py-6 text-stone-600" colSpan={5}>
+                <td className="px-4 py-6 text-stone-600" colSpan={6}>
                   Loading users...
                 </td>
               </tr>
@@ -97,11 +154,27 @@ export default function UsersAdminPage() {
                       ? new Date(row.lastLoginAt).toLocaleString()
                       : "Never"}
                   </td>
+                  <td className="px-4 py-3">
+                    {user?.activeRoleKey === "SYSTEM_ADMINISTRATOR" ? (
+                      <button
+                        type="button"
+                        className="border border-stone-300 px-3 py-2 text-sm disabled:opacity-50"
+                        disabled={Boolean(pendingUserId) || row.id === user.id}
+                        onClick={() => void changeStatus(row)}
+                      >
+                        {pendingUserId === row.id
+                          ? "Saving..."
+                          : row.active
+                            ? "Deactivate"
+                            : "Reactivate"}
+                      </button>
+                    ) : null}
+                  </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td className="px-4 py-6 text-stone-600" colSpan={5}>
+                <td className="px-4 py-6 text-stone-600" colSpan={6}>
                   No users found.
                 </td>
               </tr>

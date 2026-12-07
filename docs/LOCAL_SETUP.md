@@ -1,6 +1,6 @@
 # Local Setup
 
-1. Install Node.js 20.11+ and npm 10+.
+1. Install Node.js 20.19+, 22.12+, or 24+ and npm 10+. This matches the installed Prisma 7 engine requirements.
 2. Install Docker Desktop.
 3. Copy `.env.example` to `.env` and replace development secrets before real use.
 4. Install dependencies:
@@ -27,12 +27,16 @@ On Windows without Docker, set `DATABASE_URL` in `.env`, then run:
 npm run db:setup
 ```
 
-7. Apply migrations once migrations are added, then seed:
+7. Apply the checked-in migrations and seed only a new development database:
 
 ```bash
-npm run db:migrate
+npm run db:deploy
 npm run db:seed
 ```
+
+For an existing database, create and verify a backup before migration and do not
+run seed or reset. See `BACKUP_RESTORE.md`. For isolated functional tests, use
+`compose.audit.yml` and `scripts/audit-local.mjs` as documented in README.
 
 8. Start the app:
 

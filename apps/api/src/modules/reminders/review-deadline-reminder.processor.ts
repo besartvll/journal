@@ -1,3 +1,4 @@
+import { buildReviewDeadlineReminderEmail } from "../communications/review-deadline-reminder-email";
 import { OnModuleInit } from "@nestjs/common";
 import { InjectQueue, Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job, Queue } from "bullmq";
@@ -163,6 +164,9 @@ export class ReviewDeadlineReminderProcessor
               id: true,
               manuscriptId: true,
               title: true,
+              journal: {
+                select: { name: true, shortName: true },
+              },
             },
           },
         },
@@ -217,32 +221,25 @@ export class ReviewDeadlineReminderProcessor
             timeZone: "UTC",
           });
 
+          const reminder = buildReviewDeadlineReminderEmail({
+            journal: assignment.manuscript.journal,
+            recipientName: assignment.reviewer.name,
+            manuscriptReference:
+              assignment.manuscript.manuscriptId ?? assignment.manuscriptId,
+            manuscriptTitle: assignment.manuscript.title,
+            dueDate,
+          });
+
           await this.communications.logSystemEmail({
             manuscriptId: assignment.manuscriptId,
             versionId: assignment.versionId,
             toEmail: reviewerEmail,
             recipientType: "Reviewer",
             communicationType: "Review Deadline Reminder",
-            subject:
-              `Review Deadline Reminder - Manuscript ` +
-              assignment.manuscript.manuscriptId,
-            notes: [
-              `Dear ${assignment.reviewer.name},`,
-              "",
-              "This is an automated reminder that your peer-review report is approaching its deadline.",
-              "",
-              `Manuscript ID: ${assignment.manuscript.manuscriptId}`,
-              `Title: ${assignment.manuscript.title}`,
-              `Review deadline: ${dueDate}`,
-              "",
-              "Please submit your review through your Reviewer workspace by the deadline shown above.",
-              "",
-              "If additional time is required, you may submit a deadline-extension request through the system.",
-              "",
-              "Kind regards,",
-              "JEA Journal Management System",
-              "Journal of Economy and its Applications",
-            ].join("\n"),
+            subject: reminder.subject,
+            plainTextBody: reminder.text,
+            htmlBody: reminder.html,
+            notes: "Automated review deadline reminder.",
             relatedReviewerAssignmentId: assignment.id,
             idempotencyKey: executionKey,
           });

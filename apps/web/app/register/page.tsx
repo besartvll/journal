@@ -7,6 +7,7 @@ import { FormEvent, useState } from "react";
 import { Button, Field } from "@jms/ui";
 import { AuthPanel } from "../../components/auth-panel";
 import { useAuth } from "../../lib/auth";
+import { PASSWORD_POLICY_MESSAGE, satisfiesPasswordPolicy } from "@jms/shared";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -32,6 +33,11 @@ export default function RegisterPage() {
 
     if (!acceptTerms) {
       setError("You must accept the Terms of Use.");
+      return;
+    }
+
+    if (!satisfiesPasswordPolicy(password)) {
+      setError(PASSWORD_POLICY_MESSAGE);
       return;
     }
 
@@ -112,7 +118,7 @@ export default function RegisterPage() {
         </Field>
 
         <p className="text-xs leading-5 text-stone-500">
-          Use at least 12 characters. Your account will become available after
+          {PASSWORD_POLICY_MESSAGE} Your account will become available after
           your email address has been verified.
         </p>
 

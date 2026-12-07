@@ -1,3 +1,8 @@
+import { buildSubmissionAcknowledgement } from "../communications/submission-acknowledgement";
+import {
+  senderFor,
+  SENDER_IDENTITIES,
+} from "../communications/email-classification";
 import {
   BadRequestException,
   ConflictException,
@@ -800,7 +805,7 @@ export class ManuscriptsService {
     );
     const versionId = formatVersionId(manuscriptId, 1);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const manuscript = await tx.manuscript.create({
         data: {
           journalId: dto.journalId,
@@ -930,22 +935,69 @@ export class ManuscriptsService {
         newValues: { manuscriptId, versionId },
       });
 
-      await this.communications.logSystemEmail({
-        manuscriptId: manuscript.id,
-        versionId: version.id,
-        toEmail: corresponding?.author.email ?? user.email,
-        ccEmails: manuscriptAuthors
-          .filter((entry) => !entry.isCorresponding)
-          .sort((a, b) => a.authorOrder - b.authorOrder)
-          .map((entry) => entry.author.email),
-        recipientType: "Authors",
-        communicationType: "Submission Acknowledgement",
-        subject: `Submission Acknowledgement - ${manuscriptId}`,
-        notes: "Automatic acknowledgement queued after final submission.",
+      const acknowledgement = buildSubmissionAcknowledgement({
+        journal: { name: journal.name, shortName: journal.shortName },
+        recipientName: corresponding?.author.fullName,
+        manuscriptReference: manuscriptId,
+        manuscriptTitle: dto.title,
+      });
+      const sender = senderFor(SENDER_IDENTITIES.editorialOffice);
+      const toEmail = corresponding?.author.email ?? user.email;
+      const ccEmails = manuscriptAuthors
+        .filter((entry) => !entry.isCorresponding)
+        .sort((a, b) => a.authorOrder - b.authorOrder)
+        .map((entry) => entry.author.email);
+      const idempotencyKey = `submission-acknowledgement:${manuscript.id}:${version.id}`;
+
+      const communication = await tx.communicationLog.create({
+        data: {
+          manuscriptId: manuscript.id,
+          versionId: version.id,
+          toEmail,
+          ccEmails,
+          recipientType: "Authors",
+          communicationType: "Submission Acknowledgement",
+          emailCategory: "AUTHOR",
+          senderIdentity: sender.identity,
+          fromName: sender.name,
+          fromEmail: sender.email,
+          replyToEmail: sender.replyToEmail,
+          subject: acknowledgement.subject,
+          direction: "OUTGOING",
+          deliveryStatus: "QUEUED",
+          notes: "Submission acknowledgement recorded after final submission.",
+        },
       });
 
-      return this.findOne(manuscript.id, user);
+      await tx.emailQueue.create({
+        data: {
+          idempotencyKey,
+          toEmail,
+          ccEmails,
+          subject: acknowledgement.subject,
+          emailCategory: "AUTHOR",
+          senderIdentity: sender.identity,
+          fromName: sender.name,
+          fromEmail: sender.email,
+          replyToEmail: sender.replyToEmail,
+          htmlBody: acknowledgement.html,
+          plainTextBody: acknowledgement.text,
+        },
+      });
+
+      return {
+        manuscriptId: manuscript.id,
+        idempotencyKey,
+        communicationLogId: communication.id,
+      };
     });
+
+    await this.communications.enqueueRecordedEmail(
+      result.idempotencyKey,
+      result.communicationLogId,
+    );
+
+    return this.findOne(result.manuscriptId, user);
   }
 
   async list(query: PaginationDto, user: RequestUser) {

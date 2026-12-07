@@ -1,4 +1,5 @@
 "use client";
+import { OrcidWritePermission } from "./orcid-write-permission";
 
 import { CheckCircle2, ExternalLink, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -340,6 +341,7 @@ export function ProfileView() {
         </div>
       ) : profile && form ? (
         <div className="mx-auto max-w-6xl space-y-6">
+          <OrcidWritePermission />
           <div className="flex flex-col gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-2xl font-semibold text-stone-950">

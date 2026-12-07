@@ -3,6 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 const PUBLIC_ROUTES = new Set([
   "/login",
   "/register",
+  "/verify-email",
+  "/terms",
+  "/privacy",
   "/forgot-password",
   "/reset-password",
   "/access-denied",
@@ -15,6 +18,7 @@ export function middleware(request: NextRequest) {
   if (
     PUBLIC_ROUTES.has(pathname) ||
     pathname.startsWith("/_next/") ||
+    pathname.startsWith("/branding-assets/") ||
     pathname === "/favicon.ico"
   ) {
     return NextResponse.next();

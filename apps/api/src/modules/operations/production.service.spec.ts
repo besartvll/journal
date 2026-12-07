@@ -17,6 +17,10 @@ function acceptedManuscript() {
     id: "manuscript-1",
     manuscriptId: "26-JEA-0001",
     journalId: "journal-1",
+    journal: {
+      name: "Journal of Economy and its Applications",
+      shortName: "JEA",
+    },
     status: "ACCEPTED",
     currentVersionId: "version-3",
     submissionDate: new Date("2026-07-01T10:00:00.000Z"),
@@ -303,6 +307,21 @@ function setup(options?: {
 }
 
 describe("ProductionService", () => {
+  it("uses a source explicitly inherited by the accepted version after a metadata-only correction", async () => {
+    const decision = acceptedDecision();
+    decision.version.versionFiles = decision.version.versionFiles.filter(
+      (link) => link.manuscriptFile.id === "anonymous-file",
+    );
+    decision.version.files = [];
+    const { service } = setup({ decision });
+    const result = await service.startProduction(
+      "manuscript-1",
+      productionEditor,
+    );
+    expect(result.productionPackageSnapshot.productionSource.id).toBe(
+      "anonymous-file",
+    );
+  });
   it("starts production from the accepted manuscript and selects CLEAN_REVISION", async () => {
     const { service, transaction, transitions, events } = setup();
 
@@ -513,6 +532,9 @@ describe("ProductionService", () => {
     const decision = acceptedDecision({
       includeCleanRevision: false,
     });
+    decision.version.versionFiles = decision.version.versionFiles.filter(
+      (link) => link.manuscriptFile.category === "AUTHOR_RESPONSE_LETTER",
+    );
 
     const { service, transaction, transitions } = setup({ decision });
 
@@ -1659,7 +1681,22 @@ describe("ProductionService", () => {
         publishedAt: null,
         manuscript: {
           id: "manuscript-1",
+          manuscriptId: "26-JEA-0001",
+          title: "Digital Trade Openness and Small Economy Growth",
           publicationDate: null,
+          journal: {
+            name: "Journal of Economy and its Applications",
+            shortName: "JEA",
+          },
+          authors: [
+            {
+              emailSnapshot: null,
+              author: {
+                userId: "author-user-1",
+                email: "author@example.org",
+              },
+            },
+          ],
         },
       }),
       updateMany: jest.fn().mockResolvedValue({
@@ -1697,12 +1734,16 @@ describe("ProductionService", () => {
       dispatch: jest.fn().mockResolvedValue(undefined),
     };
 
+    const integrations = {
+      captureArticle: jest.fn().mockResolvedValue(undefined),
+    };
     const service = new ProductionService(
       prisma as never,
       transitions as never,
       events as never,
       {} as never,
       {} as never,
+      integrations as never,
     );
 
     await expect(
@@ -1747,6 +1788,13 @@ describe("ProductionService", () => {
       }),
     );
 
+    expect(integrations.captureArticle).toHaveBeenCalledWith(
+      transaction,
+      "manuscript-1",
+    );
+    expect(
+      integrations.captureArticle.mock.invocationCallOrder[0],
+    ).toBeLessThan(events.dispatch.mock.invocationCallOrder[0]);
     expect(events.dispatch).toHaveBeenCalledWith(["published-email"]);
   });
 });

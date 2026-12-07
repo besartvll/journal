@@ -22,6 +22,8 @@ tmp
 tmp-output/
 
 # Local backup files
+backups/
+*.dump
 *.bak
 *.backup
 *.backup-*
