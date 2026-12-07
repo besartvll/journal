@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Patch, Post, Query } from "@nestjs/common";
+import { AccountStatusService } from "./account-status.service";
+import { UpdateAccountStatusDto } from "./account-status.dto";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { PERMISSIONS } from "@jms/shared";
 import { CurrentUser, RequestUser } from "../../common/current-user.decorator";
@@ -11,7 +22,10 @@ import { UsersService } from "./users.service";
 @ApiTags("users")
 @Controller("users")
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly accountStatus: AccountStatusService,
+  ) {}
 
   @Get("me/profile")
   profile(@CurrentUser() user: RequestUser) {
@@ -39,5 +53,14 @@ export class UsersController {
   @Permissions(PERMISSIONS.usersView)
   list(@Query() query: PaginationDto) {
     return this.users.list(query);
+  }
+  @Patch(":id/status")
+  @Permissions(PERMISSIONS.usersView)
+  updateAccountStatus(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UpdateAccountStatusDto,
+    @CurrentUser() actor: RequestUser,
+  ) {
+    return this.accountStatus.update(id, dto, actor);
   }
 }

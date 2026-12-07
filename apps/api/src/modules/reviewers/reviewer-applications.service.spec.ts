@@ -77,6 +77,8 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       {} as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     await expect(
@@ -110,6 +112,8 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       {} as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     const result = await service.initiateCvUpload(
@@ -162,6 +166,8 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       {} as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     await expect(
@@ -199,6 +205,8 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       storage as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     await expect(
@@ -236,6 +244,8 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       storage as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     await expect(
@@ -273,6 +283,8 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       storage as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     await expect(
@@ -326,6 +338,8 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       storage as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     const result = await service.finalizeCvUpload(
@@ -387,6 +401,8 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       {} as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     const result = await service.getOwnCvSignedUrl(
@@ -426,9 +442,16 @@ describe("ReviewerApplicationsService CV workflow", () => {
     const service = new ReviewerApplicationsService(
       prisma as never,
       {} as never,
+
+      { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
-    const result = await service.getEditorialCvSignedUrl(APPLICATION_ID);
+    const result = await service.getEditorialCvSignedUrl(APPLICATION_ID, {
+      ...USER,
+      activeRoleKey: "MANAGING_EDITOR",
+      activeJournalId: "journal-1",
+      journalIds: ["journal-1"],
+    } as never);
 
     expect(result.url).toBe("http://storage.example/signed-url");
 

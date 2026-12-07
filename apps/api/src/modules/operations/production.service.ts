@@ -1,8 +1,13 @@
+import { PublicationIntegrationsService } from "../integrations/publication-integrations.service";
+import { buildPublicationNotificationEmail } from "../communications/publication-notification-email";
+import { buildPublicationPreparationEmail } from "../communications/publication-preparation-email";
+import { buildProofReadyEmail } from "../communications/proof-ready-email";
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import type { Prisma } from "@jms/database";
 import type { RequestUser } from "../../common/current-user.decorator";
@@ -24,6 +29,7 @@ export class ProductionService {
     private readonly events: WorkflowEventsService,
     private readonly productionDocuments: ProductionDocumentService,
     private readonly storage: StorageService,
+    @Optional() private readonly integrations?: PublicationIntegrationsService,
   ) {}
 
   async startProduction(manuscriptId: string, user: RequestUser) {
@@ -40,6 +46,7 @@ export class ProductionService {
           status: "ACCEPTED",
         },
         include: {
+          journal: { select: { name: true, shortName: true } },
           authors: {
             include: {
               author: true,
@@ -152,7 +159,20 @@ export class ProductionService {
         effectiveFiles.find(
           ({ file, inherited }) =>
             file.category === "ANONYMOUS_MANUSCRIPT" && !inherited,
-        )?.file;
+        )?.file ??
+        // A metadata-only correction can explicitly retain the submitted source.
+        // Consider only files linked to the accepted version, in source priority order.
+        [
+          "CLEAN_REVISION",
+          "REVISED_MANUSCRIPT",
+          "ORIGINAL_MANUSCRIPT",
+          "ANONYMOUS_MANUSCRIPT",
+        ]
+          .map(
+            (category) =>
+              linkedFiles.find(({ file }) => file.category === category)?.file,
+          )
+          .find((file) => file !== undefined);
 
       if (!productionSource) {
         throw new ConflictException(
@@ -315,6 +335,17 @@ export class ProductionService {
         manuscriptId: manuscript.id,
         action: "START_COPYEDITING",
         actor: user,
+        ...buildPublicationPreparationEmail({
+          journal: manuscript.journal,
+          manuscriptReference: manuscript.manuscriptId ?? manuscript.id,
+          manuscriptTitle: decisionVersion.titleSnapshot,
+          versionCode: decisionVersion.versionId,
+        }),
+        recipients: manuscript.authors.map((entry) => ({
+          userId: entry.author.userId ?? undefined,
+          email: entry.emailSnapshot?.trim() || entry.author.email,
+          recipientType: "Author",
+        })),
         reason:
           "Production and copyediting started for the accepted manuscript.",
         metadata: {
@@ -697,7 +728,13 @@ export class ProductionService {
         manuscriptId,
         action: "SEND_PROOFS",
         actor: user,
-        title: emailTitle,
+        ...buildProofReadyEmail({
+          journal: production.manuscript.journal,
+          subject: emailTitle,
+          body: emailBody,
+          correctedProof,
+          managingEditorName,
+        }),
         reason: emailBody,
         recipients: production.manuscript.authors.map((entry) => ({
           userId: entry.author.userId ?? undefined,
@@ -1359,6 +1396,8 @@ export class ProductionService {
             publicationDate,
           },
         });
+        if (this.integrations)
+          await this.integrations.captureArticle(tx, manuscriptId);
       }
 
       return updated;
@@ -1391,8 +1430,17 @@ export class ProductionService {
           manuscript: {
             select: {
               id: true,
+              manuscriptId: true,
               title: true,
               publicationDate: true,
+              journal: { select: { name: true, shortName: true } },
+              authors: {
+                orderBy: { authorOrder: "asc" },
+                select: {
+                  emailSnapshot: true,
+                  author: { select: { email: true, userId: true } },
+                },
+              },
             },
           },
         },
@@ -1484,10 +1532,27 @@ export class ProductionService {
           publicationDate: publishedAt,
         },
       });
+      if (this.integrations)
+        await this.integrations.captureArticle(tx, manuscriptId);
       const transitioned = await this.transitions.apply(tx, {
         manuscriptId,
         action: "PUBLISH_MANUSCRIPT",
         actor: user,
+        ...buildPublicationNotificationEmail({
+          journal: production.manuscript.journal,
+          manuscriptReference:
+            production.manuscript.manuscriptId ?? manuscriptId,
+          manuscriptTitle: production.manuscript.title,
+          publicationDate: publishedAt.toISOString().slice(0, 10),
+          doi: production.doi,
+          pageRange: production.pageRange,
+          publicUrl: production.publicUrl,
+        }),
+        recipients: production.manuscript.authors.map((entry) => ({
+          userId: entry.author.userId ?? undefined,
+          email: entry.emailSnapshot?.trim() || entry.author.email,
+          recipientType: "Author",
+        })),
         reason: "The final approved proof was published.",
         metadata: {
           productionRecordId: production.id,

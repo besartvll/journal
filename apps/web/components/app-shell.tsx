@@ -1,5 +1,8 @@
 "use client";
 
+import { SidebarBrandLogo } from "./sidebar-brand-logo";
+import { usePlatformIdentity } from "./platform-identity-provider";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -21,6 +24,11 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useProtectedRoute } from "../lib/auth";
 import { AccountMenu } from "./account-menu";
+import { useNavigationLabels } from "../lib/navigation-labels";
+import {
+  publishedAssetUrl,
+  usePublishedBranding,
+} from "./platform-branding-provider";
 import {
   findRouteMetadata,
   hasAnyPermission,
@@ -62,6 +70,9 @@ export function AppShell({
     authFetch,
     logout,
   } = useProtectedRoute(requiredPermission);
+  const publishedBranding = usePublishedBranding();
+  const { platformName } = usePlatformIdentity();
+  const { labels: navigationLabels } = useNavigationLabels();
   const pathname = usePathname();
   const router = useRouter();
   const [workspaceTarget, setWorkspaceTarget] = useState<string | null>(null);
@@ -135,37 +146,25 @@ export function AppShell({
   return (
     <div className="min-h-screen">
       <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-stone-200 bg-white lg:block">
-        <div className="flex h-16 items-center gap-3 border-b border-stone-200 px-5">
-          <div className="grid size-9 place-items-center rounded-md bg-[var(--brand-primary)] text-white">
-            {isSystemAdministrator ? (
-              <Settings size={19} />
-            ) : (
-              <BookOpen size={19} />
-            )}
+        <div className="border-b border-[#DCE3E8] px-4 py-4">
+          <div className="overflow-hidden rounded-md bg-[#042B4A]">
+            <SidebarBrandLogo />
           </div>
-          <div>
+
+          <div className="mt-3 text-center">
             <p className="text-sm font-semibold text-stone-950">
               {isSystemAdministrator
-                ? "ILIRIAS-MS Administration"
+                ? platformName
                 : activeJournal
                   ? `${activeJournal.shortName} Editorial`
                   : "Editorial Workspace"}
             </p>
-            <p className="text-xs text-stone-500">
+
+            <p className="mt-1 text-xs text-stone-500">
               {isSystemAdministrator
                 ? "Platform management"
                 : (activeJournal?.name ?? "Journal operations")}
             </p>
-            {!isSystemAdministrator &&
-            user.journals &&
-            user.journals.length > 1 ? (
-              <Link
-                href="/workspace"
-                className="mt-0.5 inline-block text-xs font-medium text-[var(--brand-accent)] hover:underline"
-              >
-                Change journal
-              </Link>
-            ) : null}
           </div>
         </div>
         <nav className="grid gap-1 p-3" aria-label="Primary navigation">
@@ -187,7 +186,7 @@ export function AppShell({
                 }`}
               >
                 <Icon size={17} />
-                {item.label}
+                {navigationLabels[item.id] ?? item.label}
               </Link>
             );
           })}

@@ -3,6 +3,7 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { assertAuditDatabase } from "./assert-audit-database";
 
 const password = process.env.E2E_PASSWORD ?? "ChangeMe123!";
 
@@ -24,7 +25,7 @@ const workspaces = [
     "/api/dashboard/handling-editor",
   ],
   ["reviewer@example.org", "/reviewer/dashboard", "/api/dashboard/reviewer"],
-  ["author@example.org", "/author/dashboard", "/api/dashboard/author"],
+  ["author@example.org", "/dashboard", "/api/dashboard/author"],
   [
     "production.editor@example.org",
     "/production/dashboard",
@@ -38,6 +39,7 @@ describe("RBAC API integration", () => {
   let prisma: PrismaService;
 
   beforeAll(async () => {
+    assertAuditDatabase();
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -56,6 +58,39 @@ describe("RBAC API integration", () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it("does not expose a secret-marked setting through the public maintenance response", async () => {
+    const key = "maintenance.mode";
+    const previous = await prisma.systemSetting.findUnique({ where: { key } });
+    try {
+      await prisma.systemSetting.upsert({
+        where: { key },
+        create: {
+          key,
+          secret: true,
+          value: { enabled: true, message: "private-audit-marker" },
+        },
+        update: {
+          secret: true,
+          value: { enabled: true, message: "private-audit-marker" },
+        },
+      });
+      const response = await request(app.getHttpServer())
+        .get("/api/maintenance/status")
+        .expect(200);
+      expect(response.body.enabled).toBe(false);
+      expect(JSON.stringify(response.body)).not.toContain(
+        "private-audit-marker",
+      );
+    } finally {
+      if (previous)
+        await prisma.systemSetting.update({
+          where: { key },
+          data: { secret: previous.secret, value: previous.value as object },
+        });
+      else await prisma.systemSetting.delete({ where: { key } });
+    }
   });
 
   it.each(workspaces)(
@@ -184,12 +219,17 @@ describe("RBAC API integration", () => {
 
   it("persists a valid multi-role workspace selection", async () => {
     const session = await login(app, "multi.role@example.org");
-    expect(session.body.redirectTo).toBe("/author/dashboard");
+    expect(session.body.redirectTo).toBe("/dashboard");
 
     const switched = await request(app.getHttpServer())
       .post("/api/auth/workspace")
       .set("Authorization", `Bearer ${session.body.accessToken}`)
-      .send({ roleKey: "REVIEWER" })
+      .send({
+        roleKey: "REVIEWER",
+        journalId: session.body.user.journals.find(
+          (journal: { shortName: string }) => journal.shortName === "JEA",
+        ).id,
+      })
       .expect(200);
     expect(switched.body.activeRoleKey).toBe("REVIEWER");
     expect(switched.body.redirectTo).toBe("/reviewer/dashboard");
@@ -201,7 +241,12 @@ describe("RBAC API integration", () => {
     await request(app.getHttpServer())
       .post("/api/auth/workspace")
       .set("Authorization", authorization)
-      .send({ roleKey: "REVIEWER" })
+      .send({
+        roleKey: "REVIEWER",
+        journalId: session.body.user.journals.find(
+          (journal: { shortName: string }) => journal.shortName === "JEA",
+        ).id,
+      })
       .expect(200);
 
     const assignment = await prisma.userRole.findFirstOrThrow({
@@ -219,15 +264,17 @@ describe("RBAC API integration", () => {
       await request(app.getHttpServer())
         .get("/api/dashboard/reviewer")
         .set("Authorization", authorization)
-        .expect(403);
-      const current = await request(app.getHttpServer())
+        .expect(401);
+      await request(app.getHttpServer())
         .get("/api/auth/me")
         .set("Authorization", authorization)
-        .expect(200);
-      expect(current.body.activeRoleKey).toBe("AUTHOR");
-      expect(
-        current.body.roles.map((role: { key: string }) => role.key),
-      ).toEqual(["AUTHOR"]);
+        .expect(401);
+      const current = await login(app, "multi.role@example.org");
+      const roles = current.body.user.roles.map(
+        (role: { key: string }) => role.key,
+      );
+      expect(roles).toContain("AUTHOR");
+      expect(roles).not.toContain("REVIEWER");
     } finally {
       await prisma.userRole.update({
         where: { id: assignment.id },
@@ -273,16 +320,29 @@ describe("RBAC API integration", () => {
           lastName: "Author",
           institution: "Integration Test University",
           country: "Kosovo",
+          acceptTerms: true,
+          acceptPrivacy: true,
         })
         .expect(201);
-      userId = registration.body.user.id;
-      const authorization = `Bearer ${registration.body.accessToken}`;
+      expect(registration.body.verificationRequired).toBe(true);
+      expect(registration.body.accessToken).toBeUndefined();
+      const fixture = await prisma.user.findUniqueOrThrow({ where: { email } });
+      userId = fixture.id;
+      // Email verification itself is covered against Mailpit by platform-audit.spec.ts.
+      await prisma.user.update({
+        where: { id: userId },
+        data: { emailVerifiedAt: new Date() },
+      });
+      const session = await login(app, email);
+      const authorization = `Bearer ${session.body.accessToken}`;
 
       const journals = await request(app.getHttpServer())
         .get("/api/journals")
         .set("Authorization", authorization)
         .expect(200);
-      const journal = journals.body[0];
+      const journal = journals.body.find(
+        (entry: { shortName: string }) => entry.shortName === "JEA",
+      );
       expect(journal.articleTypes.length).toBeGreaterThan(0);
 
       const created = await request(app.getHttpServer())

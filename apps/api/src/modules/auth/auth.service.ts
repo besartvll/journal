@@ -1,3 +1,8 @@
+import { Optional } from "@nestjs/common";
+import { PlatformPolicyService } from "../platform-admin/platform-policy.service";
+import { IntegrationSettingsService } from "../integrations/integration-settings.service";
+import { OrcidGrantsService } from "../integrations/orcid-grants.service";
+import { buildAccountSecurityEmail } from "../communications/account-security-email";
 import {
   BadRequestException,
   ForbiddenException,
@@ -27,14 +32,21 @@ import { ChangePasswordDto, RegisterDto, ResetPasswordDto } from "./dto";
 
 const ACTIVE_ROLE_INCLUDE = {
   roles: {
-    where: { active: true, role: { active: true } },
+    where: {
+      active: true,
+      role: { active: true },
+      OR: [
+        { journalId: { not: null } },
+        { role: { key: { not: ROLE_KEYS.reviewer } } },
+      ],
+    },
     include: {
       role: {
         include: { permissions: { include: { permission: true } } },
       },
     },
   },
-} as const;
+} satisfies import("@prisma/client").Prisma.UserInclude;
 
 @Injectable()
 export class AuthService {
@@ -43,6 +55,10 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
     private readonly communications: CommunicationsService,
+    @Optional()
+    private readonly integrationSettings?: IntegrationSettingsService,
+    @Optional() private readonly orcidGrants?: OrcidGrantsService,
+    @Optional() private readonly platformPolicy?: PlatformPolicyService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -146,12 +162,11 @@ export class AuthService {
       recipientType: "User",
       recipientName: user.fullName,
 
-      subject:
-        "Verify your email address Ã¢â‚¬â€œ Journal of Economy and its Applications",
+      subject: "Verify your email address - ILIRIAS Management System",
       title: "Verify your email address",
 
       intro:
-        "Thank you for creating an account with the Journal of Economy and its Applications (JEA).",
+        "Thank you for creating an account with ILIRIAS Management System.",
 
       paragraphs: [
         "To complete your registration and activate your account, please verify your email address by clicking the button below.",
@@ -203,7 +218,10 @@ export class AuthService {
         where: { email: { equals: email, mode: "insensitive" } },
       })
       .catch((error) => this.handleDatabaseError(error));
-    if (!user) throw new UnauthorizedException("Invalid credentials");
+    if (!user) {
+      await this.audit.log({ action: "auth.failed_login", entityType: "User" });
+      throw new UnauthorizedException("Invalid credentials");
+    }
     if (!user.active || user.deletedAt)
       throw new ForbiddenException("Account is inactive");
     if (!user.emailVerifiedAt)
@@ -218,22 +236,9 @@ export class AuthService {
       )
       .catch(() => false);
     if (!valid) {
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginCount: { increment: 1 },
-          lockedUntil:
-            user.failedLoginCount >= 4
-              ? new Date(Date.now() + 15 * 60 * 1000)
-              : undefined,
-        },
-      });
-      await this.audit.log({
-        userId: user.id,
-        action: "auth.failed_login",
-        entityType: "User",
-        entityId: user.id,
-      });
+      await (
+        this.platformPolicy ?? new PlatformPolicyService(this.prisma)
+      ).failedLogin(user.id);
       throw new UnauthorizedException("Invalid credentials");
     }
 
@@ -274,10 +279,16 @@ export class AuthService {
       .catch(() => false);
     if (!valid) throw new UnauthorizedException("Invalid session");
 
-    await this.prisma.userSession.update({
-      where: { id: session.id },
+    const claimed = await this.prisma.userSession.updateMany({
+      where: {
+        id: session.id,
+        userId: payload.sub,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
       data: { revokedAt: new Date() },
     });
+    if (claimed.count !== 1) throw new UnauthorizedException("Invalid session");
     return this.issueTokens(
       payload.sub,
       Boolean(payload.rememberMe),
@@ -553,14 +564,31 @@ export class AuthService {
     const verificationUrl =
       `${this.webAppUrl()}/verify-email?token=` + encodeURIComponent(token);
 
-    await this.communications.logSystemEmail({
+    await this.communications.sendJournalEmail({
+      category: EMAIL_CATEGORIES.account,
+      type: COMMUNICATION_TYPES.emailVerification,
+      senderIdentity: SENDER_IDENTITIES.system,
+
       toEmail: user.email,
       recipientType: "User",
-      communicationType: "Email Verification",
-      subject: "Verify your journal account email",
-      notes:
-        `Verify your email address using this link within 24 hours: ` +
-        verificationUrl,
+      recipientName: user.fullName,
+
+      subject: "Verify your email address - ILIRIAS Management System",
+      title: "Verify your email address",
+      intro:
+        "You requested a new email verification link for your ILIRIAS Management System account.",
+      paragraphs: [
+        "To complete your registration and activate your account, please verify your email address by clicking the button below.",
+        "This verification link will remain valid for 24 hours.",
+      ],
+      action: {
+        label: "Verify Email Address",
+        url: verificationUrl,
+      },
+      noticeTitle: "Security notice",
+      notice:
+        "If you did not request this email, you may safely ignore it. Please do not forward this message or share the verification link with others.",
+      signOff: "SYSTEM",
       idempotencyKey: `email-verification:${verification.id}`,
     });
 
@@ -599,12 +627,29 @@ export class AuthService {
         });
       });
       const resetUrl = `${process.env.WEB_APP_URL ?? process.env.FRONTEND_URL ?? "http://localhost:3000"}/reset-password?token=${encodeURIComponent(token)}`;
-      await this.communications.logSystemEmail({
+      await this.communications.sendJournalEmail({
+        category: EMAIL_CATEGORIES.account,
+        type: COMMUNICATION_TYPES.passwordReset,
+        senderIdentity: SENDER_IDENTITIES.system,
         toEmail: user.email,
         recipientType: "User",
-        communicationType: "Password Reset",
-        subject: "Reset your journal account password",
-        notes: `Use this link within 30 minutes to reset your password: ${resetUrl}`,
+        recipientName: user.fullName,
+        subject: "Reset your password - ILIRIAS Management System",
+        title: "Reset your password",
+        intro:
+          "We received a request to reset the password for your ILIRIAS Management System account.",
+        paragraphs: [
+          "To choose a new password, click the button below.",
+          "This password reset link will remain valid for 30 minutes.",
+        ],
+        action: {
+          label: "Reset Password",
+          url: resetUrl,
+        },
+        noticeTitle: "Security notice",
+        notice:
+          "If you did not request a password reset, you may safely ignore this email. Your password will remain unchanged unless you complete the reset process. Please do not forward this message or share the reset link with others.",
+        signOff: "SYSTEM",
         idempotencyKey: `password-reset:${reset.id}`,
       });
       await this.audit.log({
@@ -622,6 +667,8 @@ export class AuthService {
       where: { id: userId },
       select: {
         id: true,
+        email: true,
+        fullName: true,
         passwordHash: true,
         active: true,
         deletedAt: true,
@@ -684,6 +731,8 @@ export class AuthService {
       entityId: userId,
     });
 
+    await this.notifyAccountSecurity(user, "changed");
+
     return { ok: true };
   }
   async resetPassword(dto: ResetPasswordDto) {
@@ -737,7 +786,43 @@ export class AuthService {
       entityType: "User",
       entityId: userId,
     });
+
+    try {
+      const recipient = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { email: true, fullName: true },
+      });
+      if (recipient) {
+        await this.notifyAccountSecurity(recipient, "reset");
+      } else {
+        console.warn("Account security notification recipient unavailable.");
+      }
+    } catch {
+      console.warn(
+        "Account security notification failed after password reset.",
+      );
+    }
+
     return { ok: true };
+  }
+
+  private async notifyAccountSecurity(
+    recipient: { email: string; fullName: string | null },
+    event: "changed" | "reset",
+  ) {
+    try {
+      await this.communications.sendJournalEmail({
+        ...buildAccountSecurityEmail(event),
+        toEmail: recipient.email,
+        recipientType: "User",
+        recipientName: recipient.fullName ?? undefined,
+        idempotencyKey: `account-security:${randomUUID()}`,
+      });
+    } catch {
+      console.warn(
+        "Account security notification failed after password update.",
+      );
+    }
   }
 
   private async issueTokens(
@@ -972,7 +1057,14 @@ export class AuthService {
 
     url.searchParams.set("client_id", clientId);
     url.searchParams.set("response_type", "code");
-    url.searchParams.set("scope", "/authenticate");
+    const integrationConfig = await this.integrationSettings?.config();
+    const allowWrite =
+      integrationConfig?.orcidWrite &&
+      this.integrationSettings?.canWriteOrcid();
+    url.searchParams.set(
+      "scope",
+      allowWrite ? "/authenticate /activities/update" : "/authenticate",
+    );
     url.searchParams.set("redirect_uri", redirectUri);
     url.searchParams.set("state", state);
 
@@ -1134,6 +1226,8 @@ export class AuthService {
           orcid,
         },
       });
+      if (this.orcidGrants)
+        await this.orcidGrants.save(tx, user.id, orcid, tokenData);
     });
 
     await this.audit.log({

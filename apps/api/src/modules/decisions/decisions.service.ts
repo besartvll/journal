@@ -1,3 +1,5 @@
+import { buildFinalDecisionEmail } from "../communications/final-decision-email";
+import { buildRevisionRequestedEmail } from "../communications/revision-requested-email";
 import {
   BadRequestException,
   Injectable,
@@ -809,6 +811,13 @@ export class DecisionsService {
           ccEmails: manuscript.authors
             .filter((author) => !author.isCorresponding)
             .map((author) => author.author.email),
+          recipientName: corresponding?.author.fullName,
+          journal: {
+            name: manuscript.journal.name,
+            shortName: manuscript.journal.shortName,
+          },
+          manuscriptReference: manuscript.manuscriptId ?? manuscript.id,
+          manuscriptTitle: manuscript.title,
           subject: `Final Decision - ${manuscript.manuscriptId}`,
         },
       };
@@ -843,6 +852,31 @@ export class DecisionsService {
     ];
 
     const decisionEmailBody = decisionEmailSections.join("\n");
+    const isRevisionDecision = ["MINOR_REVISION", "MAJOR_REVISION"].includes(
+      dto.decisionType,
+    );
+    const renderedDecision = isRevisionDecision
+      ? buildRevisionRequestedEmail({
+          journal: result.communication.journal,
+          recipientName: result.communication.recipientName,
+          subject: result.communication.subject,
+          manuscriptReference: result.communication.manuscriptReference,
+          manuscriptTitle: result.communication.manuscriptTitle,
+          revisionType:
+            dto.decisionType === "MINOR_REVISION"
+              ? "Minor revision"
+              : "Major revision",
+          dueDate: dto.revisionDueAt
+            ? new Date(dto.revisionDueAt).toISOString().slice(0, 10)
+            : undefined,
+          decisionLetter: dto.decisionLetter.trim(),
+        })
+      : buildFinalDecisionEmail({
+          journal: result.communication.journal,
+          recipientName: result.communication.recipientName,
+          subject: result.communication.subject,
+          body: decisionEmailBody,
+        });
 
     await this.communications.logSystemEmail({
       manuscriptId: result.communication.manuscriptId,
@@ -853,7 +887,10 @@ export class DecisionsService {
       communicationType: "Final Decision",
       subject: result.communication.subject,
       relatedEditorialDecisionId: result.decision.id,
-      plainTextBody: decisionEmailBody,
+      plainTextBody: isRevisionDecision
+        ? renderedDecision.text
+        : decisionEmailBody,
+      htmlBody: renderedDecision.html,
       notes: "Decision letter queued and immutable decision record saved.",
     });
 

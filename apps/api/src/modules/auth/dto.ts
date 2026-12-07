@@ -8,18 +8,12 @@ import {
   IsStrongPassword,
   MinLength,
 } from "class-validator";
-import { ROLE_KEYS } from "@jms/shared";
+import { PASSWORD_POLICY, ROLE_KEYS } from "@jms/shared";
 export class RegisterDto {
   @IsEmail()
   email!: string;
 
-  @IsStrongPassword({
-    minLength: 12,
-    minNumbers: 1,
-    minLowercase: 1,
-    minUppercase: 1,
-    minSymbols: 1,
-  })
+  @IsStrongPassword(PASSWORD_POLICY)
   password!: string;
 
   @IsString()
@@ -85,13 +79,7 @@ export class ResetPasswordDto {
   @IsString()
   token!: string;
 
-  @IsStrongPassword({
-    minLength: 12,
-    minNumbers: 1,
-    minLowercase: 1,
-    minUppercase: 1,
-    minSymbols: 1,
-  })
+  @IsStrongPassword(PASSWORD_POLICY)
   password!: string;
 }
 
@@ -111,12 +99,6 @@ export class ChangePasswordDto {
   @MinLength(1)
   currentPassword!: string;
 
-  @IsStrongPassword({
-    minLength: 12,
-    minNumbers: 1,
-    minLowercase: 1,
-    minUppercase: 1,
-    minSymbols: 1,
-  })
+  @IsStrongPassword(PASSWORD_POLICY)
   newPassword!: string;
 }

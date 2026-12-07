@@ -27,6 +27,7 @@ export class StorageService {
     try {
       await this.client.send(
         new HeadBucketCommand({ Bucket: process.env.S3_BUCKET }),
+        { abortSignal: AbortSignal.timeout(2000) },
       );
       return "ok" as const;
     } catch {

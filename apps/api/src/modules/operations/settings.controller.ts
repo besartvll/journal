@@ -14,6 +14,11 @@ import { Permissions } from "../../common/permissions.decorator";
 import { PrismaService } from "../../prisma/prisma.service";
 import { GeneralSettingsDto } from "./general-settings.dto";
 import {
+  NavigationLabelsDto,
+  NAVIGATION_LABELS_KEY,
+  readNavigationLabels,
+} from "./navigation-labels.dto";
+import {
   CurrentUser,
   type RequestUser,
 } from "../../common/current-user.decorator";
@@ -57,6 +62,45 @@ class ReviewPolicySettingsDto {
 @Controller("settings")
 export class SettingsController {
   constructor(private readonly prisma: PrismaService) {}
+
+  @Get("navigation-labels")
+  async navigationLabels() {
+    // Authenticated readers receive only this allowlisted, non-secret UI setting.
+    const setting = await this.prisma.systemSetting.findFirst({
+      where: { key: NAVIGATION_LABELS_KEY, secret: false },
+      select: { value: true },
+    });
+    return { labels: readNavigationLabels(setting?.value) };
+  }
+
+  @Put("system/navigation-labels")
+  @Permissions(PERMISSIONS.settingsManage)
+  async updateNavigationLabels(
+    @Body() dto: NavigationLabelsDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    assertSystemSettingsAccess(user);
+    const labels = readNavigationLabels(
+      Object.fromEntries(dto.labels.map(({ id, label }) => [id, label])),
+    );
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.systemSetting.findUnique({
+        where: { key: NAVIGATION_LABELS_KEY },
+        select: { secret: true },
+      });
+      if (existing?.secret) {
+        throw new BadRequestException(
+          "Navigation labels cannot overwrite a secret setting",
+        );
+      }
+      await tx.systemSetting.upsert({
+        where: { key: NAVIGATION_LABELS_KEY },
+        update: { value: labels },
+        create: { key: NAVIGATION_LABELS_KEY, value: labels, secret: false },
+      });
+      return { labels };
+    });
+  }
 
   @Get("system")
   @Permissions(PERMISSIONS.settingsManage)

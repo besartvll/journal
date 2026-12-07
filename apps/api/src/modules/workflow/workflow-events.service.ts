@@ -28,6 +28,7 @@ export type WorkflowEventInput = {
   metadata?: unknown;
   title: string;
   body: string;
+  htmlBody?: string;
   recipients?: WorkflowRecipient[];
 };
 
@@ -116,7 +117,9 @@ export class WorkflowEventsService {
           idempotencyKey,
           toEmail: email,
           subject: input.title,
-          htmlBody: `<p>${escapeHtml(input.body).replace(/\n/g, "<br />")}</p>`,
+          htmlBody:
+            input.htmlBody ??
+            `<p>${escapeHtml(input.body).replace(/\n/g, "<br />")}</p>`,
           plainTextBody: input.body,
         },
       });

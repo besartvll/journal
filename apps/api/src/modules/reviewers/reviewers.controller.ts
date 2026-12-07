@@ -72,14 +72,18 @@ export class ReviewersController {
       );
     }
 
+    if (
+      !user.activeJournalId ||
+      !user.journalIds.includes(user.activeJournalId)
+    ) {
+      throw new ForbiddenException("Select your active journal workspace.");
+    }
     const manuscript = query.manuscriptId
       ? await this.prisma.manuscript.findFirst({
           where: {
             id: query.manuscriptId,
             deletedAt: null,
-            journalId: user.journalIds.length
-              ? { in: user.journalIds }
-              : undefined,
+            journalId: user.activeJournalId,
             editorAssignments: {
               some: {
                 editorId: user.sub,
@@ -138,22 +142,17 @@ export class ReviewersController {
         blacklisted: false,
         deletedAt: null,
 
-        ...(manuscript
-          ? {
-              user: {
-                roles: {
-                  some: {
-                    active: true,
-                    journalId: manuscript.journalId,
-                    role: {
-                      key: ROLE_KEYS.reviewer,
-                      active: true,
-                    },
-                  },
-                },
-              },
-            }
-          : {}),
+        user: {
+          active: true,
+          deletedAt: null,
+          roles: {
+            some: {
+              active: true,
+              journalId: user.activeJournalId,
+              role: { key: ROLE_KEYS.reviewer, active: true },
+            },
+          },
+        },
 
         ...(query.manuscriptId
           ? {

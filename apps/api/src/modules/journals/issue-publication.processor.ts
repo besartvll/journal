@@ -1,3 +1,6 @@
+import type { Prisma } from "@prisma/client";
+import { PublicationIntegrationsService } from "../integrations/publication-integrations.service";
+import { Optional } from "@nestjs/common";
 import { OnModuleInit } from "@nestjs/common";
 import { InjectQueue, Processor, WorkerHost } from "@nestjs/bullmq";
 import { IssueStatus } from "@prisma/client";
@@ -18,6 +21,7 @@ export class IssuePublicationProcessor
     private readonly audit: AuditService,
     @InjectQueue(ISSUE_PUBLICATION_QUEUE)
     private readonly queue: Queue,
+    @Optional() private readonly integrations?: PublicationIntegrationsService,
   ) {
     super();
   }
@@ -85,37 +89,49 @@ export class IssuePublicationProcessor
     }
 
     const publishedAt = new Date();
+    const scheduledAt = issue.scheduledAt;
 
-    const updated = await this.prisma.issue.update({
-      where: { id: issue.id },
+    const publicationUpdate = {
+      where: { id: issue.id, status: IssueStatus.SCHEDULED, scheduledAt },
       data: {
         status: IssueStatus.PUBLISHED,
         scheduledAt: null,
         publishedAt,
       },
-    });
-
-    await this.audit.log({
-      action: "journal.issue.publish.scheduled",
-      entityType: "Issue",
-      entityId: issue.id,
-      journalId: issue.volume.journalId,
-      activeRoleKey: null,
-      previousValues: {
-        status: issue.status,
-        scheduledAt: issue.scheduledAt.toISOString(),
-        publishedAt: issue.publishedAt?.toISOString() ?? null,
+    } satisfies Prisma.IssueUpdateManyArgs;
+    await this.prisma.$transaction(
+      async (tx) => {
+        // Claim the scheduled state once; retries and concurrent jobs become no-ops.
+        const claimed = await tx.issue.updateMany(publicationUpdate);
+        if (claimed.count !== 1) return;
+        if (this.integrations)
+          await this.integrations.captureIssue(tx, issue.id);
+        await tx.auditLog.create({
+          data: {
+            action: "journal.issue.publish.scheduled",
+            entityType: "Issue",
+            entityId: issue.id,
+            journalId: issue.volume.journalId,
+            activeRoleKey: null,
+            previousValues: {
+              status: issue.status,
+              scheduledAt: scheduledAt.toISOString(),
+              publishedAt: issue.publishedAt?.toISOString() ?? null,
+            },
+            newValues: {
+              status: IssueStatus.PUBLISHED,
+              scheduledAt: null,
+              publishedAt: publishedAt.toISOString(),
+            },
+            metadata: {
+              trigger: "scheduled-publication",
+              queue: ISSUE_PUBLICATION_QUEUE,
+            },
+          },
+        });
       },
-      newValues: {
-        status: updated.status,
-        scheduledAt: null,
-        publishedAt: updated.publishedAt?.toISOString() ?? null,
-      },
-      metadata: {
-        trigger: "scheduled-publication",
-        queue: ISSUE_PUBLICATION_QUEUE,
-      },
-    });
+      { timeout: 60000, maxWait: 10000 },
+    );
   }
 
   private jobId(issueId: string) {

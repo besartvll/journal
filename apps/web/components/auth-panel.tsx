@@ -1,4 +1,15 @@
-import { BookOpen } from "lucide-react";
+"use client";
+import type { ReactNode } from "react";
+import { usePlatformIdentity } from "./platform-identity-provider";
+import { SidebarBrandLogo } from "./sidebar-brand-logo";
+
+function AuthBrandLogo() {
+  return (
+    <div className="w-full max-w-[400px]">
+      <SidebarBrandLogo variant="auth" />
+    </div>
+  );
+}
 
 export function AuthPanel({
   title,
@@ -6,26 +17,17 @@ export function AuthPanel({
   variant = "default",
 }: {
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
   variant?: "default" | "login";
 }) {
+  const identity = usePlatformIdentity();
   if (variant === "login") {
     return (
-      <main className="min-h-screen bg-stone-100 px-4 py-8 lg:px-8">
+      <main className="min-h-screen bg-[var(--brand-surface)] px-4 py-8 lg:px-8">
         <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm lg:grid-cols-[1.1fr_0.9fr]">
-          <section className="hidden bg-moss p-12 text-white lg:flex lg:flex-col lg:justify-between">
+          <section className="hidden bg-[var(--brand-primary)] p-12 text-white lg:flex lg:flex-col lg:justify-between">
             <div>
-              <div className="flex items-center gap-3">
-                <div className="grid size-12 place-items-center rounded-xl bg-white/10">
-                  <BookOpen size={24} />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-white/75">
-                    Journal Management System
-                  </p>
-                  <h1 className="text-3xl font-semibold">ILIRIAS</h1>
-                </div>
-              </div>
+              <AuthBrandLogo />
 
               <div className="mt-16 max-w-lg">
                 <h2 className="text-4xl font-semibold leading-tight">
@@ -40,9 +42,9 @@ export function AuthPanel({
             </div>
 
             <p className="text-xs tracking-[0.04em] text-white/55">
-              © All rights reserved by{" "}
+              &copy; All rights reserved by{" "}
               <span className="font-semibold uppercase tracking-[0.08em] text-white/80">
-                ILIRIAS RESEARCH INSTITUTE
+                {identity.institutionName}
               </span>
             </p>
           </section>
@@ -50,27 +52,13 @@ export function AuthPanel({
           <section className="flex items-center justify-center p-6 sm:p-10 lg:p-14">
             <div className="w-full max-w-md">
               <div className="mb-8 lg:hidden">
-                <div className="flex items-center gap-3">
-                  <div className="grid size-10 place-items-center rounded-md bg-moss text-white">
-                    <BookOpen size={19} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-stone-500">
-                      Journal Management System
-                    </p>
-                    <p className="text-xl font-semibold text-stone-950">
-                      IliriasMS
-                    </p>
-                  </div>
-                </div>
+                <AuthBrandLogo />
               </div>
 
-              <p className="text-sm font-medium text-moss">ILIRIAS</p>
-              <h1 className="mt-1 text-3xl font-semibold text-stone-950">
-                {title}
-              </h1>
+              <h1 className="text-3xl font-semibold text-stone-950">{title}</h1>
               <p className="mt-2 text-sm leading-6 text-stone-600">
-                Sign in to access your journal workspace.
+                {identity.platformName} — Sign in to access your journal
+                workspace.
               </p>
 
               <div className="mt-8">{children}</div>
@@ -82,19 +70,12 @@ export function AuthPanel({
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-stone-100 px-4 py-10">
+    <main className="grid min-h-screen place-items-center bg-[var(--brand-surface)] px-4 py-10">
       <section className="w-full max-w-md bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-md bg-moss text-white">
-            <BookOpen size={19} />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-stone-950">IliriasMS</p>
-            <p className="text-xs text-stone-500">Journal Management System</p>
-            <h1 className="mt-1 text-xl font-semibold text-stone-950">
-              {title}
-            </h1>
-          </div>
+        <div className="mb-6">
+          <AuthBrandLogo />
+          <p className="mt-3 text-sm text-stone-600">{identity.platformName}</p>
+          <h1 className="mt-5 text-xl font-semibold text-stone-950">{title}</h1>
         </div>
 
         {children}

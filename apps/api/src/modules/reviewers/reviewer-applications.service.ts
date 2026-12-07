@@ -1,3 +1,5 @@
+import { CommunicationsService } from "../communications/communications.service";
+import { buildReviewerRoleAssignedEmail } from "../communications/reviewer-role-assigned-email";
 import {
   GetObjectCommand,
   PutObjectCommand,
@@ -49,6 +51,7 @@ export class ReviewerApplicationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly communications: CommunicationsService,
   ) {}
 
   async getMine(user: RequestUser) {
@@ -65,6 +68,11 @@ export class ReviewerApplicationsService {
   }
 
   async create(dto: CreateReviewerApplicationDto, user: RequestUser) {
+    const journal = await this.prisma.journal.findFirst({
+      where: { id: dto.journalId, active: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!journal) throw new NotFoundException("Active journal not found");
     const account = await this.prisma.user.findFirst({
       where: {
         id: user.sub,
@@ -87,9 +95,11 @@ export class ReviewerApplicationsService {
     const existing = await this.prisma.reviewerApplication.findFirst({
       where: {
         userId: user.sub,
+        journalId: dto.journalId,
         deletedAt: null,
         status: {
           in: [
+            "APPROVED",
             "DRAFT",
             "SUBMITTED",
             "UNDER_REVIEW",
@@ -123,6 +133,7 @@ export class ReviewerApplicationsService {
     return this.prisma.reviewerApplication.create({
       data: {
         userId: user.sub,
+        journalId: dto.journalId,
         firstName,
         lastName,
         fullName: `${firstName} ${lastName}`.trim(),
@@ -521,8 +532,8 @@ export class ReviewerApplicationsService {
     return this.cvSignedUrl(applicationId);
   }
 
-  async getEditorialCvSignedUrl(applicationId: string) {
-    await this.getEditorial(applicationId);
+  async getEditorialCvSignedUrl(applicationId: string, editor: RequestUser) {
+    await this.getEditorial(applicationId, editor);
     return this.cvSignedUrl(applicationId);
   }
 
@@ -557,6 +568,17 @@ export class ReviewerApplicationsService {
         "Reviewer application cannot be submitted in its current status",
       );
     }
+
+    if (!application.journalId) {
+      throw new ConflictException(
+        "Select a verified journal for this legacy application before submitting.",
+      );
+    }
+    const journal = await this.prisma.journal.findFirst({
+      where: { id: application.journalId, active: true, deletedAt: null },
+    });
+    if (!journal)
+      throw new ConflictException("The application journal is unavailable.");
 
     const missing = this.validateSubmission(application);
 
@@ -641,10 +663,12 @@ export class ReviewerApplicationsService {
       include: this.applicationInclude(),
     });
   }
-  async listEditorial(query: ReviewerApplicationListDto) {
+  async listEditorial(query: ReviewerApplicationListDto, editor: RequestUser) {
+    const scope = this.editorialScope(editor);
     return this.prisma.reviewerApplication.findMany({
       where: {
         deletedAt: null,
+        ...scope,
         ...(query.status
           ? {
               status: query.status as ReviewerApplicationStatus,
@@ -693,11 +717,13 @@ export class ReviewerApplicationsService {
     });
   }
 
-  async getEditorial(applicationId: string) {
+  async getEditorial(applicationId: string, editor: RequestUser) {
+    const scope = this.editorialScope(editor);
     const application = await this.prisma.reviewerApplication.findFirst({
       where: {
         id: applicationId,
         deletedAt: null,
+        ...scope,
       },
       include: this.applicationInclude(),
     });
@@ -710,7 +736,7 @@ export class ReviewerApplicationsService {
   }
 
   async markUnderReview(applicationId: string, editor: RequestUser) {
-    const application = await this.getEditorial(applicationId);
+    const application = await this.getEditorial(applicationId, editor);
 
     if (application.status !== "SUBMITTED") {
       throw new ConflictException(
@@ -736,7 +762,7 @@ export class ReviewerApplicationsService {
     dto: ReviewerApplicationRequiredDecisionDto,
     editor: RequestUser,
   ) {
-    const application = await this.getEditorial(applicationId);
+    const application = await this.getEditorial(applicationId, editor);
 
     if (!["SUBMITTED", "UNDER_REVIEW"].includes(application.status)) {
       throw new ConflictException(
@@ -763,7 +789,7 @@ export class ReviewerApplicationsService {
     dto: ReviewerApplicationRequiredDecisionDto,
     editor: RequestUser,
   ) {
-    const application = await this.getEditorial(applicationId);
+    const application = await this.getEditorial(applicationId, editor);
 
     if (!["SUBMITTED", "UNDER_REVIEW"].includes(application.status)) {
       throw new ConflictException(
@@ -794,6 +820,7 @@ export class ReviewerApplicationsService {
       where: {
         id: applicationId,
         deletedAt: null,
+        ...this.editorialScope(editor),
       },
     });
 
@@ -835,6 +862,7 @@ export class ReviewerApplicationsService {
       where: {
         id: applicationId,
         deletedAt: null,
+        ...this.editorialScope(editor),
       },
       include: {
         jelCodes: true,
@@ -876,9 +904,34 @@ export class ReviewerApplicationsService {
       );
     }
 
+    if (!application.journalId) {
+      throw new ConflictException(
+        "This legacy application must be linked to a verified journal before approval.",
+      );
+    }
+    const journalId = application.journalId;
+    const journal = await this.prisma.journal.findFirst({
+      where: { id: journalId, active: true, deletedAt: null },
+      select: { name: true, shortName: true },
+    });
+    if (!journal) throw new NotFoundException("Active journal not found");
     const now = new Date();
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.reviewerApplication.updateMany({
+        where: {
+          id: application.id,
+          journalId,
+          deletedAt: null,
+          status: { in: ["SUBMITTED", "UNDER_REVIEW"] },
+          updatedAt: application.updatedAt,
+        },
+        data: { status: "UNDER_REVIEW" },
+      });
+      if (claimed.count !== 1)
+        throw new ConflictException(
+          "Application changed. Reload before approving.",
+        );
       const reviewerByUser = await tx.reviewer.findUnique({
         where: {
           userId: application.userId!,
@@ -1000,7 +1053,7 @@ export class ReviewerApplicationsService {
         where: {
           userId: application.userId!,
           roleId: reviewerRole.id,
-          journalId: null,
+          journalId,
         },
       });
 
@@ -1020,7 +1073,7 @@ export class ReviewerApplicationsService {
           data: {
             userId: application.userId!,
             roleId: reviewerRole.id,
-            journalId: null,
+            journalId,
             active: true,
             primary: false,
           },
@@ -1060,7 +1113,135 @@ export class ReviewerApplicationsService {
         include: this.applicationInclude(),
       });
 
-      return approved;
+      return {
+        approved,
+        notifyRoleAssigned: !existingUserRole?.active,
+      };
+    });
+
+    if (result.notifyRoleAssigned) {
+      try {
+        const recipient = await this.prisma.user.findUnique({
+          where: { id: application.userId! },
+          select: { email: true, fullName: true },
+        });
+        if (!recipient) {
+          console.warn("Reviewer role notification recipient unavailable.");
+        } else {
+          await this.communications.sendJournalEmail({
+            ...buildReviewerRoleAssignedEmail(journal),
+            toEmail: recipient.email,
+            recipientType: "User",
+            recipientName: recipient.fullName ?? undefined,
+            idempotencyKey: `reviewer-role-approved:${application.id}`,
+          });
+        }
+      } catch {
+        console.warn("Reviewer approval saved, but role notification failed.");
+      }
+    }
+
+    return result.approved;
+  }
+
+  private editorialScope(editor: RequestUser): { journalId?: string } {
+    if (editor.activeRoleKey === ROLE_KEYS.systemAdministrator) return {};
+    if (
+      editor.activeRoleKey !== ROLE_KEYS.managingEditor ||
+      !editor.activeJournalId ||
+      !editor.journalIds.includes(editor.activeJournalId)
+    ) {
+      throw new ForbiddenException(
+        "An active Managing Editor journal workspace is required.",
+      );
+    }
+    return { journalId: editor.activeJournalId };
+  }
+
+  async bindLegacyJournal(
+    applicationId: string,
+    journalId: string,
+    editor: RequestUser,
+  ) {
+    if (editor.activeRoleKey !== ROLE_KEYS.systemAdministrator) {
+      throw new ForbiddenException(
+        "Only the System Administrator can link legacy applications.",
+      );
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const application = await tx.reviewerApplication.findFirst({
+        where: { id: applicationId, journalId: null, deletedAt: null },
+      });
+      if (!application)
+        throw new ConflictException(
+          "Only an unlinked legacy application can be linked.",
+        );
+      const journal = await tx.journal.findFirst({
+        where: { id: journalId, active: true, deletedAt: null },
+      });
+      if (!journal) throw new NotFoundException("Active journal not found");
+      if (application.userId) {
+        const duplicate = await tx.reviewerApplication.findFirst({
+          where: {
+            id: { not: applicationId },
+            userId: application.userId,
+            journalId,
+            deletedAt: null,
+            status: {
+              in: [
+                "DRAFT",
+                "SUBMITTED",
+                "UNDER_REVIEW",
+                "MORE_INFORMATION_REQUIRED",
+                "APPROVED",
+              ],
+            },
+          },
+          select: { id: true },
+        });
+        if (duplicate)
+          throw new ConflictException(
+            "An active application already exists for this user and journal. Review the records before linking.",
+          );
+      }
+      const claimed = await tx.reviewerApplication.updateMany({
+        where: {
+          id: applicationId,
+          journalId: null,
+          updatedAt: application.updatedAt,
+        },
+        data: {
+          journalId,
+          ...(application.status === "APPROVED"
+            ? {
+                status: "UNDER_REVIEW",
+                reviewedById: null,
+                reviewedAt: null,
+                decisionNote: null,
+              }
+            : {}),
+        },
+      });
+      if (claimed.count !== 1)
+        throw new ConflictException("Application changed. Reload and retry.");
+      await tx.auditLog.create({
+        data: {
+          userId: editor.sub,
+          action: "reviewer_application.legacy_journal_linked",
+          entityType: "ReviewerApplication",
+          entityId: applicationId,
+          journalId,
+          previousValues: { journalId: null, status: application.status },
+          newValues: {
+            journalId,
+            requiresNewApproval: application.status === "APPROVED",
+          },
+        },
+      });
+      return tx.reviewerApplication.findUnique({
+        where: { id: applicationId },
+        include: this.applicationInclude(),
+      });
     });
   }
 
@@ -1231,6 +1412,7 @@ export class ReviewerApplicationsService {
 
   private applicationInclude() {
     return {
+      journal: { select: { id: true, name: true, shortName: true } },
       jelCodes: {
         include: {
           jelCode: true,

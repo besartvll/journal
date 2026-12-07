@@ -1,3 +1,4 @@
+import { buildRevisionSubmittedEmail } from "../communications/revision-submitted-email";
 import {
   BadRequestException,
   ConflictException,
@@ -186,9 +187,7 @@ export class RevisionsService {
           currentVersionId: true,
           handlingEditorId: true,
           journal: {
-            select: {
-              contactEmail: true,
-            },
+            select: { contactEmail: true, name: true, shortName: true },
           },
           currentVersion: {
             select: {
@@ -332,6 +331,15 @@ export class RevisionsService {
         manuscript.id,
         user,
       );
+      const currentState = await tx.manuscript.findFirst({
+        where: { id: manuscript.id },
+        select: { status: true },
+      });
+      if (!currentState) {
+        throw new NotFoundException(
+          "Manuscript state not found after revision continuity",
+        );
+      }
 
       return {
         revisionRequest: updatedRevisionRequest,
@@ -347,6 +355,11 @@ export class RevisionsService {
           toEmail: handlingEditor?.email ?? manuscript.journal.contactEmail,
           subject: `Revision Submitted - ${manuscript.manuscriptId}`,
           title: manuscript.title,
+          journal: {
+            name: manuscript.journal.name,
+            shortName: manuscript.journal.shortName,
+          },
+          status: currentState.status,
           versionCode: manuscript.currentVersion.versionId,
           versionNumber: manuscript.currentVersion.versionNumber,
         },
@@ -354,6 +367,16 @@ export class RevisionsService {
     });
 
     await this.events.dispatch(result.recordedEmails);
+
+    const revisionEmail = buildRevisionSubmittedEmail({
+      journal: result.communication.journal,
+      manuscriptReference:
+        result.manuscriptReference ?? result.communication.manuscriptId,
+      manuscriptTitle: result.communication.title,
+      versionCode: result.communication.versionCode,
+      versionNumber: result.communication.versionNumber,
+      status: result.communication.status,
+    });
 
     await this.communications.logSystemEmail({
       manuscriptId: result.communication.manuscriptId,
@@ -363,25 +386,8 @@ export class RevisionsService {
       recipientType: "Editor",
       communicationType: "Revision Submitted",
       subject: result.communication.subject,
-      plainTextBody: [
-        "Dear Handling Editor,",
-        "",
-        `The author has submitted a revised version of "${result.communication.title}".`,
-        "",
-        `Manuscript ID: ${result.manuscriptReference}`,
-        `Version: ${result.communication.versionCode}`,
-        `Revision version number: ${result.communication.versionNumber}`,
-        "Status: Under Review",
-        "",
-        "The revised manuscript version has been locked and the next review round has been initiated automatically.",
-        "Eligible reviewers from the previous round have been continued automatically where applicable.",
-        "",
-        "You may monitor the progress of the re-review through your Handling Editor workspace.",
-        "",
-        "Kind regards,",
-        "Editorial Office",
-        "Journal of Economy and its Applications",
-      ].join("\n"),
+      plainTextBody: revisionEmail.text,
+      htmlBody: revisionEmail.html,
       notes: "Author revision received and reviewer continuity initiated.",
     });
 

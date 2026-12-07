@@ -1,9 +1,13 @@
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { hash } from "argon2";
+import { createHash } from "node:crypto";
+import JSZip from "jszip";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { assertAuditDatabase } from "./assert-audit-database";
+import { IssuePublicationProcessor } from "../src/modules/journals/issue-publication.processor";
 
 const password = process.env.E2E_PASSWORD ?? "ChangeMe123!";
 
@@ -15,6 +19,7 @@ describe("Phase 2 editorial workflow", () => {
   const workflowEntityIds: string[] = [];
 
   beforeAll(async () => {
+    assertAuditDatabase();
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -32,27 +37,32 @@ describe("Phase 2 editorial workflow", () => {
   });
 
   afterAll(async () => {
-    if (manuscriptId) {
-      await prisma.notification.deleteMany({
-        where: { entityId: { in: [manuscriptId, ...workflowEntityIds] } },
-      });
-      await prisma.auditLog.deleteMany({ where: { manuscriptId } });
-      await prisma.communicationLog.deleteMany({ where: { manuscriptId } });
-      await prisma.manuscript.update({
-        where: { id: manuscriptId },
-        data: { currentVersionId: null, correspondingAuthorId: null },
-      });
-      await prisma.manuscript.delete({ where: { id: manuscriptId } });
+    try {
+      if (manuscriptId) {
+        await prisma.notification.deleteMany({
+          where: { entityId: { in: [manuscriptId, ...workflowEntityIds] } },
+        });
+        await prisma.auditLog.deleteMany({ where: { manuscriptId } });
+        await prisma.communicationLog.deleteMany({ where: { manuscriptId } });
+        await prisma.integrationTask.deleteMany({ where: { manuscriptId } });
+        await prisma.publishedArticle.deleteMany({ where: { manuscriptId } });
+        await prisma.manuscript.update({
+          where: { id: manuscriptId },
+          data: { currentVersionId: null, correspondingAuthorId: null },
+        });
+        await prisma.manuscript.delete({ where: { id: manuscriptId } });
+      }
+      for (const userId of temporaryUserIds) {
+        await prisma.notification.deleteMany({ where: { userId } });
+        await prisma.auditLog.deleteMany({ where: { userId } });
+        await prisma.userSession.deleteMany({ where: { userId } });
+        await prisma.userRole.deleteMany({ where: { userId } });
+        await prisma.reviewer.deleteMany({ where: { userId } });
+        await prisma.user.delete({ where: { id: userId } });
+      }
+    } finally {
+      await app?.close();
     }
-    for (const userId of temporaryUserIds) {
-      await prisma.notification.deleteMany({ where: { userId } });
-      await prisma.auditLog.deleteMany({ where: { userId } });
-      await prisma.userSession.deleteMany({ where: { userId } });
-      await prisma.userRole.deleteMany({ where: { userId } });
-      await prisma.reviewer.deleteMany({ where: { userId } });
-      await prisma.user.delete({ where: { id: userId } });
-    }
-    await app.close();
   });
 
   it("lists, searches, and filters the official JEL hierarchy", async () => {
@@ -86,22 +96,22 @@ describe("Phase 2 editorial workflow", () => {
     expect(codes).toEqual([...codes].sort());
   });
 
-  it("moves a real manuscript from Author draft through REVIEWS_COMPLETED", async () => {
+  it("moves a real manuscript from draft through review, acceptance, production, author proofs and publication", async () => {
     const author = await login("author@example.org");
     const manager = await login("managing.editor@example.org");
     const handlingEditor = await login("handling.editor@example.org");
     const editorInChief = await login("editor.in.chief@example.org");
     const journal = await prisma.journal.findFirstOrThrow({
-      where: { active: true },
+      where: { active: true, shortName: "JEA" },
       include: { articleTypes: { where: { active: true }, take: 1 } },
     });
     const handlingEditorUser = await prisma.user.findUniqueOrThrow({
       where: { email: "handling.editor@example.org" },
     });
     const reviewers = await Promise.all([
-      createReviewer("phase2-reviewer-one"),
-      createReviewer("phase2-reviewer-two"),
-      createReviewer("phase2-reviewer-replacement"),
+      createReviewer("phase2-reviewer-one", journal.id),
+      createReviewer("phase2-reviewer-two", journal.id),
+      createReviewer("phase2-reviewer-replacement", journal.id),
     ]);
     const reviewerSessions = await Promise.all(
       reviewers.map((reviewer) => login(reviewer.email)),
@@ -214,46 +224,50 @@ describe("Phase 2 editorial workflow", () => {
     expect(updated.body.jelCodes).toHaveLength(2);
     expect(updated.body.authors[0].orcidSnapshot).toBe("0000-0002-1825-0097");
 
-    const fileBase = {
-      manuscriptId: createdManuscriptId,
-      versionId,
-      uploadedById: author.userId,
-      mimeType: "application/pdf",
-      sizeBytes: BigInt(1024),
-      processingStatus: "UPLOADED" as const,
-      visibility: "AUTHOR_VISIBLE" as const,
-      active: true,
-    };
-    const originalAnonymousFile = await prisma.manuscriptFile.create({
-      data: {
-        ...fileBase,
-        originalFilename: "anonymous-manuscript.pdf",
-        generatedStorageFilename: "phase2-anonymous.pdf",
-        checksum: "phase2-anonymous-checksum",
+    const sourceDocx = await minimalDocx();
+    const checksum = createHash("sha256").update(sourceDocx).digest("hex");
+    const initiated = await api(author.token)
+      .post(`/api/files/manuscript/${manuscriptId}/initiate-upload`)
+      .send({
+        versionId,
+        filename: "anonymous-manuscript.docx",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        sizeBytes: sourceDocx.length,
         category: "ANONYMOUS_MANUSCRIPT",
-        storagePath: `e2e/${createdManuscriptId}/anonymous.pdf`,
-      },
-    });
-    const originalTitlePage = await prisma.manuscriptFile.create({
-      data: {
-        ...fileBase,
-        originalFilename: "title-page.pdf",
-        generatedStorageFilename: "phase2-title-page.pdf",
-        checksum: "phase2-title-checksum",
-        category: "TITLE_PAGE",
-        storagePath: `e2e/${createdManuscriptId}/title-page.pdf`,
-      },
-    });
-    const identifyingSupplement = await prisma.manuscriptFile.create({
-      data: {
-        ...fileBase,
-        originalFilename: "author-biographies.pdf",
-        generatedStorageFilename: "phase2-identifying.pdf",
-        checksum: "phase2-identifying-checksum",
-        category: "IDENTIFYING_SUPPLEMENTARY",
-        storagePath: `e2e/${createdManuscriptId}/identifying.pdf`,
-      },
-    });
+        checksum,
+      })
+      .expect(201);
+    expect(
+      (
+        await fetch(initiated.body.uploadUrl, {
+          method: "PUT",
+          headers: initiated.body.headers,
+          body: new Uint8Array(sourceDocx),
+        })
+      ).ok,
+    ).toBe(true);
+    const finalized = await api(author.token)
+      .post(`/api/files/${initiated.body.file.id}/finalize-upload`)
+      .send({ checksum, metadataSanitizationConfirmed: true })
+      .expect(201);
+    const originalAnonymousFile = finalized.body;
+    const originalTitlePage = await authorUpload(
+      author.token,
+      manuscriptId!,
+      versionId,
+      "TITLE_PAGE",
+      "title-page.docx",
+      sourceDocx,
+    );
+    const identifyingSupplement = await authorUpload(
+      author.token,
+      manuscriptId!,
+      versionId,
+      "IDENTIFYING_SUPPLEMENTARY",
+      "author-biographies.docx",
+      sourceDocx,
+    );
 
     const submitted = await api(author.token)
       .post(`/api/manuscripts/${manuscriptId}/submit`)
@@ -287,6 +301,10 @@ describe("Phase 2 editorial workflow", () => {
     await api(author.token)
       .post(`/api/manuscripts/${manuscriptId}/submit`)
       .send({})
+      .expect((response) => {
+        if (response.status !== 201)
+          throw new Error(JSON.stringify(response.body));
+      })
       .expect(201);
 
     await api(manager.token)
@@ -312,6 +330,12 @@ describe("Phase 2 editorial workflow", () => {
       .send({ handlingEditorId: handlingEditorUser.id })
       .expect(201);
 
+    await api(handlingEditor.token)
+      .post(
+        `/api/editorial-recommendations/manuscript/${manuscriptId}/initial-review/start`,
+      )
+      .send({})
+      .expect(201);
     const round = await api(handlingEditor.token)
       .post(`/api/review-rounds/manuscript/${manuscriptId}/start`)
       .send({ requiredReviewCount: 2 })
@@ -388,7 +412,7 @@ describe("Phase 2 editorial workflow", () => {
       originalAnonymousFile.id,
     ]);
     expect(reviewerFiles.body[0]).toEqual(
-      expect.objectContaining({ downloadName: "manuscript.pdf" }),
+      expect.objectContaining({ downloadName: "manuscript.docx" }),
     );
     for (const hidden of [
       "originalFilename",
@@ -405,6 +429,16 @@ describe("Phase 2 editorial workflow", () => {
     await api(reviewerSessions[0].token)
       .get(`/api/files/${identifyingSupplement.id}/signed-url`)
       .expect(404);
+    const download = await api(reviewerSessions[0].token)
+      .get(`/api/files/${originalAnonymousFile.id}/signed-url`)
+      .expect(200);
+    expect(download.body.expiresIn).toBe(300);
+    const downloaded = Buffer.from(
+      await (await fetch(download.body.url)).arrayBuffer(),
+    );
+    expect(createHash("sha256").update(downloaded).digest("hex")).toBe(
+      checksum,
+    );
 
     const reportInput = {
       recommendation: "MAJOR_REVISION",
@@ -533,13 +567,318 @@ describe("Phase 2 editorial workflow", () => {
     expect(finalDecision.editorInChiefApprovalId).toBe(editorInChief.userId);
     expect(finalDecision.handlingEditorRecommendation).toBe("ACCEPT");
 
+    const production = await login("production.editor@example.org");
+    await api(author.token)
+      .post(`/api/production/manuscript/${manuscriptId}/start`)
+      .send({})
+      .expect(403);
+    const started = await api(production.token)
+      .post(`/api/production/manuscript/${manuscriptId}/start`)
+      .send({})
+      .expect(201);
+    expect(started.body.acceptedSourceFileId).toBe(originalAnonymousFile.id);
+    await api(manager.token)
+      .post(`/api/production/manuscript/${manuscriptId}/publish`)
+      .send({})
+      .expect(404);
+    await api(production.token)
+      .post(
+        `/api/production/manuscript/${manuscriptId}/generate-working-document`,
+      )
+      .send({})
+      .expect((response) => {
+        if (response.status !== 201)
+          throw new Error(JSON.stringify(response.body));
+      })
+      .expect(201);
+    for (const stage of ["copyedited", "typeset", "proofread"] as const) {
+      await productionUpload(
+        production.token,
+        manuscriptId!,
+        stage,
+        sourceDocx,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      );
+    }
+    const proof = await productionUpload(
+      production.token,
+      manuscriptId!,
+      "proof",
+      Buffer.from("%PDF-1.4\n% Isolated audit proof\n%%EOF"),
+      "application/pdf",
+    );
+    await api(production.token)
+      .post(`/api/production/manuscript/${manuscriptId}/send-proofs`)
+      .send({})
+      .expect(201);
+    await api(production.token)
+      .post(
+        `/api/production/manuscript/${manuscriptId}/mark-ready-for-publication`,
+      )
+      .send({})
+      .expect(404);
+    await api(author.token)
+      .post(`/api/production/manuscript/${manuscriptId}/author-proof-response`)
+      .send({ response: "APPROVE" })
+      .expect(201);
+    await api(production.token)
+      .post(
+        `/api/production/manuscript/${manuscriptId}/mark-ready-for-publication`,
+      )
+      .send({})
+      .expect(201);
+    const ready = await prisma.productionRecord.findUniqueOrThrow({
+      where: { manuscriptId: manuscriptId! },
+    });
+    expect(ready.finalApprovedProofFileId).toBe(proof.id);
+    await api(manager.token)
+      .put(`/api/production/manuscript/${manuscriptId}/publication-metadata`)
+      .send({
+        pageRange: "1-9",
+        publicUrl: "https://example.org/isolated-audit-publication",
+      })
+      .expect(200);
+    const published = await api(manager.token)
+      .post(`/api/production/manuscript/${manuscriptId}/publish`)
+      .send({})
+      .expect(201);
+    expect(published.body).toBeDefined();
+    expect(
+      (
+        await prisma.manuscript.findUniqueOrThrow({
+          where: { id: manuscriptId! },
+        })
+      ).status,
+    ).toBe("PUBLISHED");
+    expect(
+      await prisma.publishedArticle.count({
+        where: { manuscriptId: manuscriptId! },
+      }),
+    ).toBe(1);
+    expect(
+      await prisma.integrationTask.count({
+        where: { manuscriptId: manuscriptId!, provider: "CROSSREF" },
+      }),
+    ).toBe(1);
+    await api(manager.token)
+      .put(`/api/production/manuscript/${manuscriptId}/publication-metadata`)
+      .send({ pageRange: "10-19" })
+      .expect(200);
+    expect(
+      await prisma.integrationTask.count({
+        where: { manuscriptId: manuscriptId!, provider: "CROSSREF" },
+      }),
+    ).toBe(2);
+    await api(manager.token)
+      .put(`/api/production/manuscript/${manuscriptId}/publication-metadata`)
+      .send({ pageRange: "10-19" })
+      .expect(200);
+    expect(
+      await prisma.integrationTask.count({
+        where: { manuscriptId: manuscriptId!, provider: "CROSSREF" },
+      }),
+    ).toBe(2);
+    await api(manager.token)
+      .post(`/api/production/manuscript/${manuscriptId}/publish`)
+      .send({})
+      .expect(404);
+    expect(
+      await prisma.publishedArticle.count({
+        where: { manuscriptId: manuscriptId! },
+      }),
+    ).toBe(1);
+
     expect(
       await prisma.auditLog.count({ where: { manuscriptId } }),
     ).toBeGreaterThan(10);
     expect(
       await prisma.communicationLog.count({ where: { manuscriptId } }),
     ).toBeGreaterThan(5);
-  }, 60_000);
+  }, 120_000);
+
+  it("publishes a scheduled issue once without publishing a draft assigned to it", async () => {
+    const journal = await prisma.journal.findUniqueOrThrow({
+      where: { shortName: "JEA" },
+      include: { articleTypes: { take: 1 } },
+    });
+    const volume = await prisma.volume.create({
+      data: {
+        journalId: journal.id,
+        number: `audit-${Date.now()}`,
+        year: 2026,
+      },
+    });
+    const issue = await prisma.issue.create({
+      data: { volumeId: volume.id, number: "1", status: "DRAFT" },
+    });
+    const author = await login("author@example.org");
+    const admin = await login("admin@example.org");
+    const draft = await api(author.token)
+      .post("/api/manuscripts")
+      .send({
+        journalId: journal.id,
+        articleTypeId: journal.articleTypes[0].id,
+        title: "Unapproved draft must not publish with an issue",
+      })
+      .expect(201);
+    try {
+      await prisma.productionRecord.create({
+        data: {
+          manuscriptId: draft.body.id,
+          issueId: issue.id,
+          volumeId: volume.id,
+          status: "COPYEDITING",
+        },
+      });
+      const scheduledAt = new Date(Date.now() + 2000).toISOString();
+      await api(admin.token)
+        .post(
+          `/api/journals/admin/${journal.id}/volumes/${volume.id}/issues/${issue.id}/schedule`,
+        )
+        .send({ scheduledAt })
+        .expect(201);
+      for (let attempt = 0; attempt < 40; attempt++) {
+        if (
+          (await prisma.issue.findUniqueOrThrow({ where: { id: issue.id } }))
+            .status === "PUBLISHED"
+        )
+          break;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      expect(
+        (await prisma.issue.findUniqueOrThrow({ where: { id: issue.id } }))
+          .status,
+      ).toBe("PUBLISHED");
+      await app.get(IssuePublicationProcessor).process({
+        name: "publish-issue",
+        data: { issueId: issue.id, scheduledAt },
+      } as never);
+      expect(
+        await prisma.auditLog.count({
+          where: {
+            entityId: issue.id,
+            action: "journal.issue.publish.scheduled",
+          },
+        }),
+      ).toBe(1);
+      expect(
+        (
+          await prisma.manuscript.findUniqueOrThrow({
+            where: { id: draft.body.id },
+          })
+        ).status,
+      ).toBe("DRAFT");
+      expect(
+        await prisma.publishedArticle.count({
+          where: { manuscriptId: draft.body.id },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.integrationTask.count({
+          where: { manuscriptId: draft.body.id },
+        }),
+      ).toBe(0);
+    } finally {
+      await prisma.manuscript.update({
+        where: { id: draft.body.id },
+        data: { currentVersionId: null, correspondingAuthorId: null },
+      });
+      await prisma.manuscript.delete({ where: { id: draft.body.id } });
+      await prisma.issue.delete({ where: { id: issue.id } });
+      await prisma.volume.delete({ where: { id: volume.id } });
+    }
+  }, 30000);
+
+  async function minimalDocx() {
+    const zip = new JSZip();
+    zip.file(
+      "[Content_Types].xml",
+      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    );
+    zip.file(
+      "_rels/.rels",
+      '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    );
+    zip.file(
+      "word/document.xml",
+      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Introduction</w:t></w:r></w:p><w:p><w:r><w:t>Anonymous isolated audit manuscript</w:t></w:r></w:p><w:p><w:r><w:t>References</w:t></w:r></w:p><w:p><w:r><w:t>Audit reference.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+    );
+    return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  }
+
+  async function productionUpload(
+    token: string,
+    id: string,
+    stage: string,
+    body: Buffer,
+    mimeType: string,
+  ) {
+    const checksum = createHash("sha256").update(body).digest("hex");
+    const upload = await api(token)
+      .post(`/api/files/production/manuscript/${id}/initiate-${stage}-upload`)
+      .send({
+        filename: `audit-${stage}.${stage === "proof" ? "pdf" : "docx"}`,
+        mimeType,
+        sizeBytes: body.length,
+        checksum,
+      })
+      .expect(201);
+    expect(
+      (
+        await fetch(upload.body.uploadUrl, {
+          method: "PUT",
+          headers: upload.body.headers,
+          body: new Uint8Array(body),
+        })
+      ).ok,
+    ).toBe(true);
+    return (
+      await api(token)
+        .post(
+          `/api/files/production/${upload.body.file.id}/finalize-${stage}-upload`,
+        )
+        .send({ checksum })
+        .expect(201)
+    ).body;
+  }
+
+  async function authorUpload(
+    token: string,
+    id: string,
+    versionId: string,
+    category: string,
+    filename: string,
+    body: Buffer,
+  ) {
+    const checksum = createHash("sha256").update(body).digest("hex");
+    const upload = await api(token)
+      .post(`/api/files/manuscript/${id}/initiate-upload`)
+      .send({
+        versionId,
+        filename,
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        sizeBytes: body.length,
+        category,
+        checksum,
+      })
+      .expect(201);
+    expect(
+      (
+        await fetch(upload.body.uploadUrl, {
+          method: "PUT",
+          headers: upload.body.headers,
+          body: new Uint8Array(body),
+        })
+      ).ok,
+    ).toBe(true);
+    return (
+      await api(token)
+        .post(`/api/files/${upload.body.file.id}/finalize-upload`)
+        .send({ checksum, metadataSanitizationConfirmed: true })
+        .expect(201)
+    ).body;
+  }
 
   function api(token: string) {
     return {
@@ -555,6 +894,10 @@ describe("Phase 2 editorial workflow", () => {
         request(app.getHttpServer())
           .patch(path)
           .set("Authorization", `Bearer ${token}`),
+      put: (path: string) =>
+        request(app.getHttpServer())
+          .put(path)
+          .set("Authorization", `Bearer ${token}`),
     };
   }
 
@@ -569,7 +912,7 @@ describe("Phase 2 editorial workflow", () => {
     };
   }
 
-  async function createReviewer(prefix: string) {
+  async function createReviewer(prefix: string, journalId: string) {
     const email = `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}@example.org`;
     const reviewerRole = await prisma.role.findUniqueOrThrow({
       where: { key: "REVIEWER" },
@@ -589,7 +932,7 @@ describe("Phase 2 editorial workflow", () => {
         roles: {
           create: {
             roleId: reviewerRole.id,
-            journalId: null,
+            journalId,
             active: true,
             primary: true,
           },

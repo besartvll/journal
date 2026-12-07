@@ -16,6 +16,7 @@ type ReviewerApplicationStatus =
   | "WITHDRAWN";
 
 type ReviewerApplicationRow = {
+  journal?: { name: string } | null;
   id: string;
   fullName: string;
   email: string;
@@ -269,6 +270,10 @@ export function ReviewerApplicationsList({
                       <td className="px-5 py-4">
                         <div className="font-medium text-stone-950">
                           {application.fullName}
+                          <span className="block text-xs font-normal text-stone-500">
+                            {application.journal?.name ??
+                              "Legacy: journal not linked"}
+                          </span>
                         </div>
                         <div className="mt-1 text-xs text-stone-500">
                           {application.academicTitle

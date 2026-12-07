@@ -99,6 +99,8 @@ describe("JournalsService", () => {
         prisma as any,
         audit as any,
         issuePublicationQueue as any,
+
+        { sendJournalEmail: jest.fn().mockResolvedValue(undefined) } as never,
       ),
     };
   }

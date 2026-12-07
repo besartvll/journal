@@ -1,0 +1,10 @@
+# Use scripts/restart-integrations.ps1 so these variables remain attached to API containers.
+services:
+  api:
+    environment:
+      CROSSREF_TEST_LOGIN_ID: ${CROSSREF_TEST_LOGIN_ID:-}
+      CROSSREF_TEST_LOGIN_PASSWORD: ${CROSSREF_TEST_LOGIN_PASSWORD:-}
+      CROSSREF_LOGIN_ID: ${CROSSREF_LOGIN_ID:-}
+      CROSSREF_LOGIN_PASSWORD: ${CROSSREF_LOGIN_PASSWORD:-}
+      ORCID_MEMBER_API: ${ORCID_MEMBER_API:-false}
+      ORCID_TOKEN_ENCRYPTION_KEY: ${ORCID_TOKEN_ENCRYPTION_KEY:-}

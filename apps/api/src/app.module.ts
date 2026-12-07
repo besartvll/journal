@@ -31,6 +31,8 @@ import { JelCodesModule } from "./modules/jel-codes/jel-codes.module";
 import { StorageModule } from "./storage/storage.module";
 import { RevisionsModule } from "./modules/revisions/revisions.module";
 import { BrandingModule } from "./modules/branding/branding.module";
+import { PlatformAdminModule } from "./modules/platform-admin/platform-admin.module";
+import { MaintenanceGuard } from "./modules/platform-admin/platform-admin.guards";
 
 @Module({
   imports: [
@@ -53,6 +55,7 @@ import { BrandingModule } from "./modules/branding/branding.module";
     BullModule.registerQueue({ name: "review-deadline-reminders" }),
     JwtModule.register({ global: true }),
     PrismaModule,
+    PlatformAdminModule,
     StorageModule,
     AuditModule,
     WorkflowModule,
@@ -80,6 +83,7 @@ import { BrandingModule } from "./modules/branding/branding.module";
     ReviewDeadlineReminderProcessor,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: RbacGuard },
+    { provide: APP_GUARD, useClass: MaintenanceGuard },
   ],
 })
 export class AppModule {}

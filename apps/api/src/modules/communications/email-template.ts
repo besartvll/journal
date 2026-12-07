@@ -7,6 +7,7 @@ export type JournalEmailAction = {
 
 export type JournalEmailInput = {
   category: EmailCategory;
+  journal?: { name: string; shortName: string } | null;
   recipientName?: string;
   title: string;
   preheader?: string;
@@ -28,6 +29,9 @@ export function renderJournalEmail(
   input: JournalEmailInput,
 ): RenderedJournalEmail {
   const categoryLabel = categoryName(input.category);
+  const journalLabel = input.journal
+    ? `${input.journal.name}${input.journal.shortName ? ` (${input.journal.shortName})` : ""}`
+    : "ILIRIAS Management System";
 
   const greeting = input.recipientName
     ? `Dear ${input.recipientName},`
@@ -96,7 +100,7 @@ export function renderJournalEmail(
     `
     : "";
 
-  const signOff = signOffHtml(input.signOff ?? "EDITORIAL");
+  const signOff = signOffHtml(input.signOff ?? "EDITORIAL", input.journal);
 
   const html = `<!doctype html>
 <html>
@@ -114,17 +118,7 @@ export function renderJournalEmail(
     <tr>
       <td align="center" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;background:#ffffff;border:1px solid #e7e5e4;">
-          <tr>
-            <td style="padding:26px 32px;border-bottom:1px solid #e7e5e4;">
-              <p style="margin:0;color:#52634f;font-size:24px;font-weight:800;letter-spacing:.04em;">JEA</p>
-              <p style="margin:4px 0 0;color:#292524;font-size:14px;font-weight:600;">
-                Journal of Economy and its Applications
-              </p>
-              <p style="margin:3px 0 0;color:#78716c;font-size:12px;">
-                Published by Ilirias Research Institute
-              </p>
-            </td>
-          </tr>
+
 
           <tr>
             <td style="padding:30px 32px 10px;">
@@ -159,11 +153,11 @@ export function renderJournalEmail(
           <tr>
             <td style="padding:20px 32px;background:#fafaf9;border-top:1px solid #e7e5e4;">
               <p style="margin:0;color:#78716c;font-size:11px;line-height:1.6;">
-                Journal of Economy and its Applications (JEA)<br />
+                ${escapeHtml(journalLabel)}<br />
                 Ilirias Research Institute
               </p>
               <p style="margin:8px 0 0;color:#a8a29e;font-size:10px;line-height:1.5;">
-                This is an official communication generated through the JEA Journal Management System.
+                This is an official communication generated through ILIRIAS Management System.
               </p>
             </td>
           </tr>
@@ -175,7 +169,7 @@ export function renderJournalEmail(
 </html>`;
 
   const textParts = [
-    "JEA - Journal of Economy and its Applications",
+    journalLabel,
     "Ilirias Research Institute",
     "",
     categoryLabel,
@@ -199,7 +193,7 @@ export function renderJournalEmail(
     );
   }
 
-  textParts.push("", signOffText(input.signOff ?? "EDITORIAL"));
+  textParts.push("", signOffText(input.signOff ?? "EDITORIAL", input.journal));
 
   return {
     html,
@@ -220,40 +214,52 @@ function categoryName(category: EmailCategory) {
   return labels[category];
 }
 
-function signOffHtml(type: "EDITORIAL" | "SYSTEM" | "PRODUCTION") {
+function signOffLines(
+  type: "EDITORIAL" | "SYSTEM" | "PRODUCTION",
+  journal?: JournalEmailInput["journal"],
+): string[] {
   const office =
-    type === "PRODUCTION"
-      ? "Production Office"
-      : type === "SYSTEM"
-        ? "Journal Management System"
+    type === "SYSTEM" || !journal
+      ? "ILIRIAS Management System"
+      : type === "PRODUCTION"
+        ? "Production Office"
         : "Editorial Office";
 
-  return `
-    <div style="margin-top:30px;color:#44403c;font-size:14px;line-height:1.7;">
-      <p style="margin:0;">Kind regards,</p>
-      <p style="margin:8px 0 0;font-weight:700;">${office}</p>
-      <p style="margin:0;">Journal of Economy and its Applications (JEA)</p>
-      <p style="margin:0;">Ilirias Research Institute</p>
-    </div>
-  `;
-}
-
-function signOffText(type: "EDITORIAL" | "SYSTEM" | "PRODUCTION") {
-  const office =
-    type === "PRODUCTION"
-      ? "Production Office"
-      : type === "SYSTEM"
-        ? "Journal Management System"
-        : "Editorial Office";
+  const journalLabel = journal
+    ? `${journal.name}${journal.shortName ? ` (${journal.shortName})` : ""}`
+    : null;
 
   return [
     "Kind regards,",
     office,
-    "Journal of Economy and its Applications (JEA)",
+    ...(journalLabel ? [journalLabel] : []),
     "Ilirias Research Institute",
-  ].join("\n");
+  ];
 }
 
+function signOffHtml(
+  type: "EDITORIAL" | "SYSTEM" | "PRODUCTION",
+  journal?: JournalEmailInput["journal"],
+) {
+  const lines = signOffLines(type, journal);
+  return `
+    <div style="margin-top:30px;color:#44403c;font-size:14px;line-height:1.7;">
+      ${lines
+        .map(
+          (line, index) =>
+            `<p style="margin:${index === 1 ? "8px 0 0" : "0"};${index === 1 ? "font-weight:700;" : ""}">${escapeHtml(line)}</p>`,
+        )
+        .join("\n")}
+    </div>
+  `;
+}
+
+function signOffText(
+  type: "EDITORIAL" | "SYSTEM" | "PRODUCTION",
+  journal?: JournalEmailInput["journal"],
+) {
+  return signOffLines(type, journal).join("\n");
+}
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => {
     const replacements: Record<string, string> = {
