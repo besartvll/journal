@@ -81,7 +81,10 @@ export function senderFor(identity: SenderIdentity): SenderDefinition {
       return {
         identity: SENDER_IDENTITIES.system,
         name: process.env.SYSTEM_FROM_NAME ?? "JEA Journal Management System",
-        email: process.env.SYSTEM_FROM_EMAIL ?? "no-reply@ilirias.com",
+        email:
+          process.env.SYSTEM_FROM_EMAIL?.trim() ||
+          process.env.SMTP_FROM?.trim() ||
+          "no-reply@ilirias.com",
         replyToEmail:
           process.env.SYSTEM_REPLY_TO ?? "editorial-office@ilirias.com",
       };

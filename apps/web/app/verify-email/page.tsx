@@ -167,9 +167,9 @@ function VerifyEmailContent() {
             </p>
 
             <p className="mt-2 leading-6 text-stone-600">
-              We have sent a verification link to your email address. Please
-              open that message and select <strong>Verify Email Address</strong>{" "}
-              to activate your account.
+              Check your inbox and spam folder for a verification link. When it
+              arrives, select <strong>Verify Email Address</strong> to activate
+              your account. If it does not arrive, request a new link below.
             </p>
 
             <p className="mt-2 text-xs leading-5 text-stone-500">
@@ -186,8 +186,8 @@ function VerifyEmailContent() {
 
         {resendSuccess ? (
           <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-            If an eligible unverified account exists for this email address, a
-            new verification message has been sent.
+            If an eligible unverified account exists for this email address, we
+            will try to send a new verification link.
           </p>
         ) : null}
 
