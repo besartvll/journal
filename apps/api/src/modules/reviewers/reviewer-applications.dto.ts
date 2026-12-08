@@ -33,35 +33,9 @@ export class ReviewerApplicationJelCodeDto {
 export class CreateReviewerApplicationDto {
   @IsUUID()
   journalId!: string;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  firstName!: string;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  lastName!: string;
-
-  @IsEmail()
-  @MaxLength(254)
-  email!: string;
 }
 
 export class UpdateReviewerApplicationDto {
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  firstName?: string;
-
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  lastName?: string;
-
   @IsOptional()
   @IsString()
   @MaxLength(120)

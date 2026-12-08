@@ -1,4 +1,12 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import {
+  CreateReviewerApplicationDto,
+  UpdateReviewerApplicationDto,
+} from "./reviewer-applications.dto";
+import {
+  BadRequestException,
+  NotFoundException,
+  ValidationPipe,
+} from "@nestjs/common";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ReviewerApplicationsService } from "./reviewer-applications.service";
 
@@ -457,5 +465,104 @@ describe("ReviewerApplicationsService CV workflow", () => {
 
     expect(result.expiresIn).toBe(300);
     expect(result.document.id).toBe(DOCUMENT_ID);
+  });
+});
+
+describe("Reviewer application identity", () => {
+  const journalId = "44444444-4444-4444-8444-444444444444";
+  const account = {
+    firstName: "Arta",
+    lastName: "Test",
+    email: USER.email,
+  };
+
+  function identityService(overrides = {}) {
+    const prisma = {
+      journal: { findFirst: jest.fn().mockResolvedValue({ id: journalId }) },
+      user: {
+        findFirst: jest.fn().mockResolvedValue({ ...account, ...overrides }),
+      },
+      reviewerApplication: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
+    };
+    const service = new ReviewerApplicationsService(
+      prisma as never,
+      {} as never,
+      {} as never,
+    );
+    return { service, prisma };
+  }
+
+  it("starts a draft with the owner's stored name, not form fields", async () => {
+    const { service, prisma } = identityService();
+    await service.create({ journalId }, USER);
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: USER.sub, active: true, deletedAt: null },
+      }),
+    );
+    expect(prisma.reviewerApplication.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          userId: USER.sub,
+          journalId,
+          ...account,
+          fullName: "Arta Test",
+        },
+      }),
+    );
+  });
+
+  it("requires complete identity in the account before starting a draft", async () => {
+    const { service, prisma } = identityService({ lastName: " " });
+    await expect(service.create({ journalId }, USER)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.reviewerApplication.create).not.toHaveBeenCalled();
+  });
+
+  it("updates editable details without rewriting applicant identity", async () => {
+    const { service, prisma } = identityService();
+    prisma.reviewerApplication.findFirst.mockResolvedValue(
+      editableApplication(),
+    );
+    await service.update(APPLICATION_ID, { institution: " University " }, USER);
+    expect(prisma.reviewerApplication.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { institution: "University" } }),
+    );
+  });
+
+  it("rejects applicant identity fields on create and update at the API boundary", async () => {
+    const validation = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+    await expect(
+      validation.transform(
+        { journalId },
+        { type: "body", metatype: CreateReviewerApplicationDto },
+      ),
+    ).resolves.toEqual({ journalId });
+    for (const metatype of [
+      CreateReviewerApplicationDto,
+      UpdateReviewerApplicationDto,
+    ]) {
+      for (const key of ["firstName", "lastName", "fullName", "email"]) {
+        const valid =
+          metatype === CreateReviewerApplicationDto
+            ? { journalId }
+            : { institution: "University" };
+        await expect(
+          validation.transform(
+            { ...valid, [key]: "Uneditable" },
+            { type: "body", metatype },
+          ),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+    }
   });
 });

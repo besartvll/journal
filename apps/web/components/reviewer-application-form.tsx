@@ -98,8 +98,6 @@ type ReviewerApplication = {
 };
 
 type FormState = {
-  firstName: string;
-  lastName: string;
   country: string;
   institution: string;
   department: string;
@@ -125,8 +123,6 @@ type FormState = {
 };
 
 const EMPTY_FORM: FormState = {
-  firstName: "",
-  lastName: "",
   country: "",
   institution: "",
   department: "",
@@ -340,8 +336,6 @@ export function ReviewerApplicationForm() {
     setApplication(next);
 
     setForm({
-      firstName: next.firstName ?? "",
-      lastName: next.lastName ?? "",
       country: next.country ?? "",
       institution: next.institution ?? "",
       department: next.department ?? "",
@@ -474,33 +468,11 @@ export function ReviewerApplicationForm() {
       setError(null);
       setMessage(null);
 
-      const firstName =
-        "firstName" in user && typeof user.firstName === "string"
-          ? user.firstName
-          : "";
-
-      const lastName =
-        "lastName" in user && typeof user.lastName === "string"
-          ? user.lastName
-          : "";
-
-      const email =
-        "email" in user && typeof user.email === "string" ? user.email : "";
-
-      if (!firstName || !lastName || !email) {
-        throw new Error(
-          "Your account profile must contain first name, last name, and email before starting a reviewer application.",
-        );
-      }
-
       const created = await parseResponse<ReviewerApplication>(
         await authFetch("/reviewer-applications", {
           method: "POST",
           body: JSON.stringify({
             journalId: selectedJournalId,
-            firstName,
-            lastName,
-            email,
           }),
         }),
       );
@@ -535,8 +507,6 @@ export function ReviewerApplicationForm() {
         await authFetch(`/reviewer-applications/${application.id}`, {
           method: "PATCH",
           body: JSON.stringify({
-            firstName: form.firstName.trim(),
-            lastName: form.lastName.trim(),
             country: form.country.trim(),
             institution: form.institution.trim(),
             department: form.department.trim(),
@@ -1067,25 +1037,25 @@ export function ReviewerApplicationForm() {
         </h3>
 
         <p className="mt-1 text-sm text-stone-500">
-          Provide your current academic and institutional information.
+          Your name is taken from your account and cannot be edited in this
+          application. Provide your current academic and institutional
+          information below.
         </p>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="First name">
             <input
-              disabled={!editable}
-              className={fieldClassName(!editable)}
-              value={form.firstName}
-              onChange={(event) => updateForm("firstName", event.target.value)}
+              readOnly
+              className={fieldClassName(true)}
+              value={application.firstName}
             />
           </Field>
 
           <Field label="Last name">
             <input
-              disabled={!editable}
-              className={fieldClassName(!editable)}
-              value={form.lastName}
-              onChange={(event) => updateForm("lastName", event.target.value)}
+              readOnly
+              className={fieldClassName(true)}
+              value={application.lastName}
             />
           </Field>
 
