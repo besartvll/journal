@@ -24,7 +24,9 @@ function setup(
     id: "application-1",
     userId: "reviewer-user",
     email: "applicant@example.org",
-    fullName: "Applicant",
+    firstName: "Test",
+    lastName: "Applicant",
+    fullName: "Test Applicant",
     status: "SUBMITTED",
     journalId,
     updatedAt: new Date(),
@@ -70,6 +72,9 @@ function setup(
         .mockResolvedValue({ name: "Journal A", shortName: "JA" }),
     },
     user: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ firstName: "Test", lastName: "Applicant" }),
       findUnique: jest.fn().mockResolvedValue({
         email: "account@example.org",
         fullName: "Account Owner",
